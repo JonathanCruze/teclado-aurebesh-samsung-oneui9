@@ -129,7 +129,7 @@ final class Prefs {
         switch (splitWidth(c)) {
             case "narrow": return 0.33f;
             case "wide": return 0.42f;
-            default: return 0.375f;
+            default: return 0.385f;                  // 320 dp por mitad en los 832 dp del Fold: teclas de 58,2 dp, como Samsung
         }
     }
     static int clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }

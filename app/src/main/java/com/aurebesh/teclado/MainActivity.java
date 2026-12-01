@@ -337,8 +337,15 @@ public final class MainActivity extends Activity {
         if (searchField != null) out.putString(STATE_QUERY, searchField.getText().toString());
     }
 
+    /**
+     * Atras, como en cualquier app: primero se recoge el teclado que haya en pantalla (el modo de ajuste con tiradores
+     * y despues la copia del teclado del panel inferior; el del sistema lo cierra Android por su cuenta antes de llegar
+     * aqui), luego se vuelve de la pagina abierta a la principal y, por ultimo, se sale.
+     */
     @Override
     public void onBackPressed() {
+        if (preview != null && preview.isResizeMode()) { preview.setResizeMode(false); return; }
+        if (previewPanel != null && isPanelOpen()) { setPanelOpen(false); return; }
         if (openPage != null) { closePage(true); return; }
         super.onBackPressed();
     }

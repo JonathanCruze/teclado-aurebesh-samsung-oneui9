@@ -272,6 +272,7 @@ public class Settings2Test {
                     && resultRow(a, saber, style) != v.getParent()) saberRow = (TextView) v;
         }
         assertNotNull("la fila Sable de luz se ve en la pagina", saberRow);
+        if (a.isPanelOpen()) a.onBackPressed();     // el primer Atras recoge el teclado de la app
         a.onBackPressed();
         assertEquals(null, a.openPageKey());
         assertEquals("vibracion al pulsar", MainActivity.normalize("Vibración  AL pulsar "));

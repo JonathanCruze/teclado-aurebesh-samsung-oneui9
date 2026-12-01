@@ -282,7 +282,7 @@ public class Lote24Test {
         assertEquals("h", field.getText().toString().toLowerCase(java.util.Locale.ROOT));
         assertTrue("relleno inferior de la pagina >= panel", pageContent(a).getPaddingBottom() >= panel.getHeight());
         save(snapshot(a), "lote24_panel_estilo.png");
-        a.onBackPressed();
+        a.closePage(false);
         layoutActivity(a);
         assertSame("y la misma al volver", preview, previewOf(a));
 

@@ -384,7 +384,7 @@ public final class AurebeshKeyboardView extends View {
 
     /** Fraccion del ancho de cada mitad del teclado dividido (0,33 / 0,375 / 0,42). */
     void setSplitBox(float fraction) { if (splitBox != fraction) { splitBox = fraction; requestLayout(); invalidate(); } }
-    private float splitBox = 0.375f;
+    private float splitBox = 0.385f;
 
     /** Teclas especiales segun el campo: FIELD_EMAIL anade @ y .com, FIELD_URL anade / y .com; FIELD_NONE lo normal. */
     void setFieldVariant(int variant) { if (fieldVariant != variant) { fieldVariant = variant; rebuildLayouts(); } }
@@ -1111,7 +1111,8 @@ public final class AurebeshKeyboardView extends View {
      */
     private void bottomRow(List<List<Key>> layout, String modeLabel) {
         List<Key> r = new ArrayList<>();
-        r.add(special(modeLabel, CODE_MODE, 1.5f));
+        // dividido, como Samsung Keyboard en el Fold: la tecla de signos mide una tecla y el espacio de su mitad, 3,5
+        r.add(special(modeLabel, CODE_MODE, split ? 1f : 1.5f));
         String open = "es".equals(language) ? "\u00bf" : "!";
         if (fieldVariant == FIELD_EMAIL) r.add(sym("@", 1f, ",", open));
         else if (fieldVariant == FIELD_URL) r.add(sym("/", 1f, ",", "-", "_"));
@@ -1121,7 +1122,7 @@ public final class AurebeshKeyboardView extends View {
         float space = 5f;
         if (languageSwitch) { r.add(special("", CODE_GLOBE, 1f)); space -= 1f; }
         if (split) {                                       // dos mitades de 5,5 unidades, como Samsung Keyboard en el Fold
-            r.add(special("", CODE_SPACE, space - 2f));    // ?123 (1,5) + , (1) [+ globo (1)] + espacio = 5,5
+            r.add(special("", CODE_SPACE, space - 1.5f));  // ?123 (1) + , (1) [+ globo (1)] + espacio (3,5) = 5,5
             r.add(special("", CODE_GAP, 0f));
             r.add(special("", CODE_SPACE, dotCom != null ? 1.5f : 3f));   // espacio (3) [o 1,5 + .com] + . (1) + intro (1,5) = 5,5
         } else {
@@ -1296,8 +1297,16 @@ public final class AurebeshKeyboardView extends View {
         boolean digits = isDigitRow(layout, ri);
         if (hc == 0) return (digits ? 30 : 36) * dp * Math.min(scale, 1f) * fitScale;
         if (hc == 1) return (digits ? 34 : 42) * dp * Math.min(scale, 1f) * fitScale;
+        // Pantallas anchas (Fold desplegado, tabletas): los pasos de Samsung Keyboard ahi, 52,4 / 63,2 dp
+        if (wideScreen()) return (digits ? 52.4f : 63.2f) * dp * scale * fitScale;
         return (digits ? 56 : 64) * dp * scale * fitScale;
     }
+
+    /** Vista de 600 dp de ancho o mas: Fold desplegado y tabletas, con las medidas de Samsung Keyboard para ese tamaño. */
+    private boolean wideScreen() { return getWidth() / dp >= 600; }
+
+    /** Aire entre la celda de una tecla y su cara dibujada, en px: {horizontal, vertical} por lado (para pruebas). */
+    float[] faceInsets() { return new float[]{insetX(), insetY()}; }
 
     /** Factor (0,5-1) que reduce los pasos de fila cuando el teclado no cabe en el tope de la pantalla real; 1 si cabe. */
     private float fitScale = 1f;
@@ -1311,17 +1320,20 @@ public final class AurebeshKeyboardView extends View {
 
     /**
      * Aire horizontal de la cara de la tecla dentro de su celda: 3 dp por lado (6 dp entre caras, como Samsung) por
-     * debajo de 600 dp de ancho; en pantallas anchas el 11 % de la unidad de la pagina actual, entre 3 y 7 dp
-     * (Fold desplegado: paso de 60 dp, 6,6 dp por lado y caras casi cuadradas, como Samsung Keyboard).
+     * debajo de 600 dp de ancho; en pantallas anchas el 9,6 % de la unidad de la pagina actual, entre 3 y 7 dp
+     * (Fold desplegado: paso de 58,2 dp, 5,6 dp por lado y cara de 47 dp, medido en Samsung Keyboard).
      */
     private float insetX() {
         float unit = pageUnit[pageIndex(current)];
-        if (getWidth() / dp < 600 || unit <= 0) return 3 * dp;
-        return Math.max(3 * dp, Math.min(7 * dp, unit * 0.11f));
+        if (!wideScreen() || unit <= 0) return 3 * dp;
+        return Math.max(3 * dp, Math.min(7 * dp, unit * 0.096f));
     }
 
-    /** Aire vertical de la cara: 7,25 dp por lado en pantallas normales (cara de 49,5 dp en el paso de 64) y 2,5 dp en las bajas. */
-    private float insetY() { return (heightClass() == 2 ? 7.25f : 2.5f) * dp; }
+    /**
+     * Aire vertical de la cara: 7,25 dp por lado en pantallas normales (cara de 49,5 dp en el paso de 64), 4,65 dp en
+     * las anchas (cara de 54 dp en el paso de 63,2, como Samsung Keyboard en el Fold) y 2,5 dp en las bajas.
+     */
+    private float insetY() { return (heightClass() != 2 ? 2.5f : wideScreen() ? 4.65f : 7.25f) * dp; }
 
     private float keysHeight() { return keysHeight(heightScale); }
 
@@ -1364,12 +1376,13 @@ public final class AurebeshKeyboardView extends View {
 
     /**
      * Margen lateral de las teclas (no de la cinta de herramientas, que va de borde a borde), como en
-     * Samsung Keyboard: un 2,1 % del ancho en telefonos (8,8 dp en 411 dp) y un 5 % en pantallas de 600 dp o
-     * mas (Fold desplegado, tabletas), nunca menos de 8 dp.
+     * Samsung Keyboard: un 2,1 % del ancho en telefonos (8,8 dp en 411 dp) y, en pantallas de 600 dp o mas (Fold
+     * desplegado, tabletas), un 5 % con el teclado entero y un 2,2 % con el dividido; nunca menos de 8 dp.
      */
     float keyMargin() {
         float wdp = getWidth() / dp;
-        float pct = wdp >= 600 ? 0.05f : 0.021f;
+        // dividido, las mitades van casi al borde (18 dp en los 832 dp del Fold, como Samsung Keyboard)
+        float pct = wdp >= 600 ? (split ? 0.0218f : 0.05f) : 0.021f;
         return Math.max(8 * dp, getWidth() * pct);
     }
 

@@ -571,8 +571,9 @@ public class AltCharsTest {
         Application app = (Application) RuntimeEnvironment.getApplication();
         float dp = app.getResources().getDisplayMetrics().density;
         Themes.Theme t = Themes.NOCHE;
+        final float AIR = 0.096f;                  // aire horizontal por lado en pantallas anchas, medido en Samsung Keyboard
 
-        // Fold desplegado (2176 px = 725 dp) dividido, como la captura dividido_fold: unidad de 49,5 dp, aire del 11 % (5,4 dp)
+        // Fold desplegado (2176 px = 725 dp) dividido: unidad de 50,8 dp, aire del 9,6 % (4,9 dp), como Samsung Keyboard
         AurebeshKeyboardView fold = view(app, FOLD_W, t.id, true);
         fold.setSplitMode(1);
         Bitmap fb = render(fold, FOLD_W);
@@ -580,25 +581,25 @@ public class AltCharsTest {
         check(fold.isSplit(), "Fold: dividido");
         AurebeshKeyboardView.Key q = fold.keyFor("q");
         float unit = q.rect.width();
-        float inset = clamp(0.11f * unit, 3 * dp, 7 * dp);
-        check(inset > 3 * dp + 0.5f && inset < 7 * dp - 0.5f, "Fold dividido: el 11 % de la unidad queda entre los topes: " + inset / dp + " dp");
+        float inset = clamp(AIR * unit, 3 * dp, 7 * dp);
+        check(inset > 3 * dp + 0.5f && inset < 7 * dp - 0.5f, "Fold dividido: el 9,6 % de la unidad queda entre los topes: " + inset / dp + " dp");
         check(dist(pixel(fb, q.rect.left + inset + 7 * dp, q.rect.top + INSET_Y_DP * dp + 7 * dp), t.keyBg) <= 24, "Fold dividido: muestra del fondo de la tecla");
-        near("Fold dividido: cara de unidad - 2 x 0,11 x unidad", faceWidth(fb, q, dp, t), unit - 2 * inset, 4f);
+        near("Fold dividido: cara de unidad - 2 x 0,096 x unidad", faceWidth(fb, q, dp, t), unit - 2 * inset, 4f);
         check(isBg(pixel(fb, q.rect.left + inset / 2f, q.rect.top + INSET_Y_DP * dp + 7 * dp), t), "Fold dividido: a medio aire asoma el fondo");
         check(isBg(pixel(fb, q.rect.right, q.rect.top + INSET_Y_DP * dp + 7 * dp), t), "Fold dividido: entre la q y la w asoma el fondo");
         // Las demas filas comparten el aire de la pagina: la a mide lo mismo
         AurebeshKeyboardView.Key a = fold.keyFor("a");
         near("Fold dividido: la a con el mismo aire", faceWidth(fb, a, dp, t), a.rect.width() - 2 * inset, 4f);
 
-        // Sin dividir: unidad de 65 dp, el 11 % (7,2 dp) se acota a 7 dp
+        // Sin dividir: unidad de 65 dp, el 9,6 % son 6,3 dp por lado
         fold.setSplitMode(2);
         Bitmap ub = render(fold, FOLD_W);
         save(ub, "aire_fold_entero.png");
         check(!fold.isSplit(), "Fold: sin dividir");
         q = fold.keyFor("q");
         float unit2 = q.rect.width();
-        check(0.11f * unit2 > 7 * dp, "Fold entero: el 11 % de la unidad (" + 0.11f * unit2 / dp + " dp) supera el tope de 7 dp");
-        near("Fold entero: cara de unidad - 14 dp (tope de 7 dp por lado)", faceWidth(ub, q, dp, t), unit2 - 14 * dp, 4f);
+        float inset2 = clamp(AIR * unit2, 3 * dp, 7 * dp);
+        near("Fold entero: cara de unidad - 2 x 0,096 x unidad", faceWidth(ub, q, dp, t), unit2 - 2 * inset2, 4f);
 
         // Fold a densidad 2 (xhdpi, 840 dp): dividido 57 dp de unidad (6,3 dp de aire); entero el tope de 72 dp por tecla y 7 dp de aire
         RuntimeEnvironment.setQualifiers(FOLD_XHDPI);
@@ -610,9 +611,9 @@ public class AltCharsTest {
             Bitmap xb = render(x, FOLD_XHDPI_W);
             save(xb, "aire_fold_xhdpi.png");
             AurebeshKeyboardView.Key xq = x.keyFor("q");
-            float xu = xq.rect.width(), xi = clamp(0.11f * xu, 3 * d2, 7 * d2);
+            float xu = xq.rect.width(), xi = clamp(AIR * xu, 3 * d2, 7 * d2);
             check(xi > 3 * d2 + 0.5f && xi < 7 * d2 - 0.5f, "xhdpi dividido: aire entre los topes: " + xi / d2 + " dp");
-            near("xhdpi dividido: cara de unidad - 2 x 0,11 x unidad", faceWidth(xb, xq, d2, t), xu - 2 * xi, 4f);
+            near("xhdpi dividido: cara de unidad - 2 x 0,096 x unidad", faceWidth(xb, xq, d2, t), xu - 2 * xi, 4f);
             x.setSplitMode(2);
             Bitmap xe = render(x, FOLD_XHDPI_W);
             xq = x.keyFor("q");
@@ -626,7 +627,7 @@ public class AltCharsTest {
         AurebeshKeyboardView phone = view(app, W, t.id, true);
         Bitmap pb = render(phone, W);
         AurebeshKeyboardView.Key pq = phone.keyFor("q");
-        check(0.11f * pq.rect.width() > 3 * dp, "telefono: el 11 % de la unidad superaria los 3 dp, pero no se aplica");
+        check(AIR * pq.rect.width() > 3 * dp, "telefono: el 9,6 % de la unidad superaria los 3 dp, pero no se aplica");
         near("telefono: cara de unidad - 6 dp", faceWidth(pb, pq, dp, t), pq.rect.width() - 6 * dp, 4f);
         // Y en la pagina ?123 del telefono igual
         phone.setListener(new SizeTest.Recorder());

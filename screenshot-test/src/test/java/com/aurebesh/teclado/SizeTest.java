@@ -259,8 +259,10 @@ public class SizeTest {
         split.setSplitMode(1);
         layout(split, 2176);
         float sm = split.keyMargin();
-        near("dividido 37,5 %: borde interior izquierdo al 42,5 %", split.keyFor("g").rect.right, 2176 * 0.425f);
-        near("dividido 37,5 %: borde interior derecho al 57,5 %", split.keyFor("h").rect.left, 2176 * 0.575f);
+        // de fabrica, las medidas de Samsung Keyboard en el Fold: mitades del 38,5 % pegadas a un margen del 2,2 %
+        near("dividido 38,5 %: margen del 2,2 %", sm, 2176 * 0.0218f);
+        near("dividido 38,5 %: mitad izquierda junto a su margen", split.keyFor("g").rect.right, sm + 2176 * 0.385f);
+        near("dividido 38,5 %: h pegada a su mitad", split.keyFor("h").rect.left, 2176 - sm - 2176 * 0.385f);
         split.setSplitBox(0.42f);
         layout(split, 2176);
         near("dividido 42 %: mitad de 0,42 del ancho", split.keyFor("g").rect.right, sm + 2176 * 0.42f);
@@ -270,14 +272,14 @@ public class SizeTest {
         layout(split, 2176);
         near("dividido 33 %: mitad de 0,33 del ancho", split.keyFor("g").rect.right, sm + 2176 * 0.33f);
         near("dividido 33 %: h pegada a su mitad", split.keyFor("h").rect.left, 2176 - sm - 2176 * 0.33f);
-        split.setSplitBox(0.375f);
+        split.setSplitBox(0.385f);
 
         // 3000 px (1000 dp) dividido: manda el tope de 64 dp y cada mitad sigue pegada a su borde
         AurebeshKeyboardView wide = view(app, 3000);
         wide.setSplitMode(1);
         save(render(wide, 3000), "tamano_dividido_tope.png");
         float wm = wide.keyMargin();
-        check(3000 * 0.375f / 5.5f > 64 * dp, "a 1000 dp la mitad del 37,5 % superaria los 64 dp por tecla");
+        check(3000 * 0.385f / 5.5f > 64 * dp, "a 1000 dp la mitad del 38,5 % superaria los 64 dp por tecla");
         near("tope dividido: tecla de 64 dp", wide.keyFor("q").rect.width(), 64 * dp);
         near("tope dividido: q al margen", wide.keyFor("q").rect.left, wm);
         near("tope dividido: p al margen derecho", wide.keyFor("p").rect.right, 3000 - wm);

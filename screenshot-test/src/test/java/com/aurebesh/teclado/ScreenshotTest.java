@@ -315,16 +315,16 @@ public class ScreenshotTest {
         Bitmap wb = Bitmap.createBitmap(2176, wide.getMeasuredHeight(), Bitmap.Config.ARGB_8888);
         wide.draw(new Canvas(wb));
         save(wb, "dividido_fold.png");
-        // Fold (725 dp): margen del 5 % como Samsung, mitades del 37,5 % del ancho y hueco central del 15 %
+        // Fold (725 dp) dividido: margen del 2,2 % y mitades del 38,5 % del ancho, como Samsung Keyboard (captura del dueño)
         float mw = wide.keyMargin();
-        assertNear("Fold: margen = 5 % del ancho", mw, 2176 * 0.05f);
-        if (!(mw > 8 * dp)) throw new AssertionError("Fold: el 5 % deberia superar los 8 dp: " + mw);
+        assertNear("Fold: margen = 2,2 % del ancho", mw, 2176 * 0.0218f);
+        if (!(mw > 8 * dp)) throw new AssertionError("Fold: el 2,2 % deberia superar los 8 dp: " + mw);
         assertNear("Fold: q al margen", wide.keyFor("q").rect.left, mw);
         assertNear("Fold: mayusculas al margen", wide.keyFor(AurebeshKeyboardView.CODE_SHIFT).rect.left, mw);
         assertNear("Fold: p al margen derecho", wide.keyFor("p").rect.right, 2176 - mw);
         assertNear("Fold: borrar al margen derecho", wide.keyFor(AurebeshKeyboardView.CODE_DELETE).rect.right, 2176 - mw);
-        assertNear("Fold: borde interior izquierdo al 42,5 %", wide.keyFor("g").rect.right, 2176 * 0.425f);
-        assertNear("Fold: borde interior derecho al 57,5 %", wide.keyFor("h").rect.left, 2176 * 0.575f);
+        assertNear("Fold: la mitad izquierda acaba a margen + 38,5 %", wide.keyFor("g").rect.right, mw + 2176 * 0.385f);
+        assertNear("Fold: la derecha empieza a margen + 38,5 % del borde", wide.keyFor("h").rect.left, 2176 - mw - 2176 * 0.385f);
         kb.setSplitMode(2);
         render(kb);
         if (kb.isSplit()) throw new AssertionError("dividido apagado");

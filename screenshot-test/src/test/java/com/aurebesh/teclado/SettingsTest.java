@@ -161,6 +161,7 @@ public class SettingsTest {
         for (int i = 0; i < titles.length; i++) {
             openCategory(a, titles[i], keys[i]);
             assertTrue("la barra de la pagina lleva su titulo", hasText(a, a.getString(titles[i])));
+            if (a.isPanelOpen()) a.onBackPressed();     // el primer Atras recoge el teclado de la app
             a.onBackPressed();
             assertEquals("atras cierra la pagina", null, a.openPageKey());
         }
@@ -168,6 +169,7 @@ public class SettingsTest {
         assertTrue("con Estilo abierta, sus filas estan en el arbol", hasText(a, a.getString(R.string.aj_saber)));
         openCategory(a, R.string.cat_size, MainActivity.PAGE_SIZE);
         assertFalse("solo la pagina abierta cuelga de la columna", hasText(a, a.getString(R.string.aj_saber)));
+        if (a.isPanelOpen()) a.onBackPressed();     // el primer Atras recoge el teclado de la app
         a.onBackPressed();
         // El extra "section" del intent abre la pagina pedida (el engrane del teclado manda "ai"; se aceptan las antiguas)
         assertEquals(MainActivity.PAGE_AI, MainActivity.pageKeyFor("ai"));
@@ -231,6 +233,7 @@ public class SettingsTest {
         MainActivity b = Robolectric.buildActivity(MainActivity.class).setup(state).get();
         assertEquals("la pagina abierta sobrevive al giro", MainActivity.PAGE_STYLE, b.openPageKey());
         assertTrue(hasText(b, a.getString(R.string.aj_saber)));
+        if (b.isPanelOpen()) b.onBackPressed();     // el primer Atras recoge el teclado de la app
         b.onBackPressed();
         assertEquals(null, b.openPageKey());
         assertTrue("de vuelta en la lista", hasText(b, a.getString(R.string.cat_list_title)));

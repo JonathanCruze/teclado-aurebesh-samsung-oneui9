@@ -381,4 +381,28 @@ public class AmigableTest {
         ShadowLooper.shadowMainLooper().idle();
         assertNotNull(visibleText(a, a.getString(R.string.sum_size_height, 100) + " · " + a.getString(R.string.sum_margin_custom)));
     }
+
+    /** Atras recoge primero el teclado de la app (la copia del panel inferior); despues cierra la pagina. */
+    @Test
+    public void atrasRecogePrimeroElTeclado() {
+        Prefs.migrate(app);
+        MainActivity a = create();
+        a.setPanelOpen(true);
+        SettingsTest.openCategory(a, R.string.cat_style, MainActivity.PAGE_STYLE);
+        assertTrue(a.isPanelOpen());
+        a.onBackPressed();
+        assertFalse("el primer Atras recoge el teclado", a.isPanelOpen());
+        assertEquals("y la pagina sigue abierta", MainActivity.PAGE_STYLE, a.openPageKey());
+        a.onBackPressed();
+        assertNull("el segundo vuelve a la principal", a.openPageKey());
+        assertFalse(a.isFinishing());
+        a.onBackPressed();
+        assertTrue("y el tercero sale de la app", a.isFinishing());
+        // Con el teclado ya recogido, un solo Atras cierra la pagina
+        MainActivity b = create();
+        assertFalse("recogido se queda recogido", b.isPanelOpen());
+        SettingsTest.openCategory(b, R.string.cat_style, MainActivity.PAGE_STYLE);
+        b.onBackPressed();
+        assertNull(b.openPageKey());
+    }
 }

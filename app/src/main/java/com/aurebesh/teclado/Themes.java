@@ -48,56 +48,62 @@ final class Themes {
         }
     }
 
+    /**
+     * Esquina de tecla comun a todos los temas: los 4 dp de Imperial, que es tambien la de Samsung Keyboard. Los temas
+     * se siguen distinguiendo por relleno, canto, sombra y halo, pero la tecla tiene la misma forma en todos.
+     */
+    static final float KEY_RADIUS = 4f;
+
     /** Acero mate, teclas blancas con sombra, tinta azul noche. El acento es la propia tinta. */
     static final Theme ESTELAR = new Theme("estelar", R.string.theme_estelar,
             0xFFE3E8EE, 0xFFFFFFFF, 0, 0xFF1B2838, 0, 0xFF3E4C5B,
             0xFF1B2838, 0xFFFFFFFF, 0xFFCBD3DC, 0xFFFFFFFF, 0xFFB9C3CE, 0xFF1B2838,
-            0xFFFFFFFF, 0xFFB9C3CE, 0xFF7A8794, 7f, true);
+            0xFFFFFFFF, 0xFFB9C3CE, 0xFF7A8794, KEY_RADIUS, true);
 
     /** Oscuro neutro; cian apagado solo en Enter y mayusculas. */
     static final Theme NOCHE = new Theme("noche", R.string.theme_noche,
             0xFF0E1419, 0xFF18222B, 0, 0xFFDCE6EE, 0, 0xFFA7B4C0,
             0xFF6FB6CF, 0xFF0E1419, 0xFF131B22, 0xFF18222B, 0xFF2C3A46, 0xFF24303A,
-            0xFFFFFFFF, 0xFF8FA0AE, 0xFF6B7987, 7f, false);
+            0xFFFFFFFF, 0xFF8FA0AE, 0xFF6B7987, KEY_RADIUS, false);
 
     /** Pantalla de datapad: fondo casi negro, teclas solo trazadas, glifos azul luminoso con halo. */
     static final Theme DATAPAD = new Theme("datapad", R.string.theme_datapad,
             0xFF060A0E, 0xFF0A1219, 0xFF1C4556, 0xFF7FD3F0, 0xFF7FD3F0, 0xFF5FAFC9,
             0xFF7FD3F0, 0xFF06202A, 0xFF0C1920, 0xFF0A1219, 0xFF16384A, 0xFF0E2430,
-            0xFFA8E8FB, 0xFF3F8AA3, 0xFF2F6E84, 3f, false);
+            0xFFA8E8FB, 0xFF3F8AA3, 0xFF2F6E84, KEY_RADIUS, false);
 
-    /** Grafito, glifos blancos, esquinas duras y un solo rojo apagado. */
+    /** Grafito, glifos blancos y un solo rojo apagado. */
     static final Theme IMPERIAL = new Theme("imperial", R.string.theme_imperial,
             0xFF1C1F23, 0xFF2B3035, 0, 0xFFF2F4F6, 0, 0xFFC7CCD2,
             0xFFB2302F, 0xFFFFFFFF, 0xFF24282C, 0xFF2B3035, 0xFF3F454C, 0xFF3A3F45,
-            0xFFFFFFFF, 0xFF9AA2AA, 0xFF7E868E, 4f, false);
+            0xFFFFFFFF, 0xFF9AA2AA, 0xFF7E868E, KEY_RADIUS, false);
 
-    /** Arena de Tatooine: tonos calidos, teclas hueso redondeadas, acento naranja de atardecer. */
+    /** Arena de Tatooine: tonos calidos, teclas hueso, acento naranja de atardecer. */
     static final Theme ARENA = new Theme("arena", R.string.theme_arena,
             0xFFE6DCC8, 0xFFF8F2E7, 0, 0xFF3A2C1E, 0, 0xFF6B5A48,
             0xFFC8541F, 0xFFFFF4EA, 0xFFD6C9AF, 0xFFF8F2E7, 0xFFC9BBA0, 0xFF3A2C1E,
-            0xFFFFF4EA, 0xFFB8A78E, 0xFF9A8A72, 10f, true);
+            0xFFFFF4EA, 0xFFB8A78E, 0xFF9A8A72, KEY_RADIUS, true);
 
     /**
      * Santuario Jedi: tema claro y sereno, con la calma de un jardin zen. Fondo de marmol calido, teclas de arena,
-     * glifos de madera; teclas de funcion en arena mas oscura, sin sombra ni borde, esquinas de 12 dp y el verde
+     * glifos de madera; teclas de funcion en arena mas oscura, sin sombra ni borde y el verde
      * salvia solo en intro y mayusculas activas. Los tres materiales van del mas claro al mas oscuro (marmol, arena,
      * madera) para que la tinta se lea (5,5:1 sobre la tecla) sin un solo color saturado.
      */
     static final Theme SANTUARIO = new Theme("santuario", R.string.theme_santuario,
             0xFFF6F2EA, 0xFFE7DAC0, 0, 0xFF6F4D2E, 0, 0xFF6F4D2E,
             0xFF6B8F71, 0xFFFFFFFF, 0xFFD9C8A5, 0xFFEDE2CC, 0xFFCDBB96, 0xFF6F4D2E,
-            0xFFFBF6EA, 0xFFD9C8A5, 0xFF85694A, 12f, false);
+            0xFFFBF6EA, 0xFFD9C8A5, 0xFF85694A, KEY_RADIUS, false);
 
     /**
      * Templo Sith: negro rojizo, teclas de obsidiana con canto rojo, tinta roja con un halo rojo oscuro tenue y el rojo
-     * vivo en intro y mayusculas activas; esquinas de 5 dp, sin sombra. Rojo sobre negro, inconfundible frente al gris
+     * vivo en intro y mayusculas activas, sin sombra. Rojo sobre negro, inconfundible frente al gris
      * neutro de Imperial.
      */
     static final Theme SITH = new Theme("sith", R.string.theme_sith,
             0xFF050304, 0xFF130708, 0xFF6E1118, 0xFFFF5A5A, 0xFF7A1010, 0xFFFF7A7A,
             0xFFE51C23, 0xFF1A0000, 0xFF1F0A0D, 0xFF0E0506, 0xFF4A0F15, 0xFF130708,
-            0xFFFF5A5A, 0xFFB36B6B, 0xFFB36B6B, 5f, false);
+            0xFFFF5A5A, 0xFFB36B6B, 0xFFB36B6B, KEY_RADIUS, false);
 
     /**
      * Contraste (accesibilidad): fondo negro, teclas blancas con borde negro de 2 dp, glifo negro, acento amarillo
@@ -106,7 +112,7 @@ final class Themes {
     static final Theme CONTRASTE = new Theme("contraste", R.string.theme_contraste,
             0xFF000000, 0xFFFFFFFF, 0xFF000000, 0xFF000000, 0, 0xFF000000,
             0xFFFFD600, 0xFF000000, 0xFFE6E6E6, 0xFFFFFFFF, 0xFFBDBDBD, 0xFFFFFFFF,
-            0xFF000000, 0xFF000000, 0xFF000000, 4f, false, 2f);
+            0xFF000000, 0xFF000000, 0xFF000000, KEY_RADIUS, false, 2f);
 
     static final Theme[] ALL = {ESTELAR, NOCHE, DATAPAD, IMPERIAL, ARENA, SANTUARIO, SITH, CONTRASTE};   // Contraste siempre el ultimo (accesibilidad)
     static final Theme DEFAULT = ESTELAR;

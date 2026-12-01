@@ -350,6 +350,7 @@ public class AppTemaTest {
             int before = checked[0];
             for (String s : poorContrast(a, pal, minText, minOnAccent, checked)) bad.add(PAGES[i] + ": " + s);
             assertTrue("[" + pal.themeId + "] textos examinados en " + PAGES[i] + ": " + (checked[0] - before), checked[0] - before >= 5);
+            if (a.isPanelOpen()) a.onBackPressed();     // el primer Atras recoge el teclado de la app
             a.onBackPressed();
             settle();
         }
@@ -632,6 +633,7 @@ public class AppTemaTest {
         assertEquals(MainActivity.PAGE_STYLE, d.openPageKey());
         assertDressed(d, Themes.DATAPAD);
         // Atras cierra la pagina en la actividad viva y la principal sigue vestida de Datapad
+        if (d.isPanelOpen()) d.onBackPressed();     // el primer Atras recoge el teclado de la app
         d.onBackPressed();
         assertEquals(null, d.openPageKey());
         assertEquals(hex(Themes.DATAPAD.bg), hex(solidColor(homeScroll(d).getBackground())));
