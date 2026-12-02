@@ -311,41 +311,48 @@ final class AiSettingsCard {
             final String k = key.getText().toString();
             final String named = model.getText().toString().trim();
             if (u.isEmpty()) { testResult.setText(a.getString(R.string.ai_test_fail, "URL")); return; }
+            final boolean local = AiRemote.localHost(u.contains("://") ? u.substring(u.indexOf("://") + 3) : u);
             testResult.setText(R.string.ai_connecting);
             Thread t = new Thread(new Runnable() {
                 @Override public void run() {
                     String msg;
                     try {
-                        List<String> list = AiRemote.models(u, k);
-                        msg = a.getString(R.string.ai_test_ok, list.size());
-                        if (!list.isEmpty()) {
-                            final String first = list.get(0);
-                            main.post(new Runnable() {
-                                @Override public void run() {
-                                    if (model.getText().toString().trim().isEmpty()) model.setText(first);
-                                }
-                            });
+                        List<String> list = null;
+                        AiRemote.HttpStatus noList = null;
+                        try {
+                            list = AiRemote.models(u, k);
+                        } catch (AiRemote.HttpStatus e) {
+                            noList = e;                 // el servidor contesto: puede que no publique su lista de modelos
+                        }
+                        if (!named.isEmpty() && (list == null || !list.contains(named))) {
+                            // No hay lista, o el nombre escrito no esta en ella (puede venir por paginas): se prueba de
+                            // verdad con una peticion minuscula; si falla sale el error del servidor (modelo, clave, saldo)
+                            AiRemote.ping(u, k, named);
+                            msg = a.getString(R.string.ai_test_ok_chat);
+                        } else if (list == null) {
+                            msg = a.getString(R.string.ai_test_fail, noList.getMessage()) + "\n" + a.getString(R.string.ai_test_need_model);
+                        } else {
+                            msg = a.getString(R.string.ai_test_ok, list.size());
+                            if (named.isEmpty() && !list.isEmpty() && (local || list.size() == 1)) {
+                                final String only = list.get(0);
+                                main.post(new Runnable() {
+                                    @Override public void run() {
+                                        if (model.getText().toString().trim().isEmpty()) model.setText(only);
+                                    }
+                                });
+                            } else if (named.isEmpty() && !list.isEmpty()) {
+                                // Fuera de la red local los modelos son de pago y de precios muy distintos: no se elige por el usuario
+                                msg += "\n" + android.text.TextUtils.join(", ", list.subList(0, Math.min(8, list.size())));
+                            }
                         }
                     } catch (IOException e) {
                         msg = a.getString(R.string.ai_test_fail, e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
-                        // Hay servicios que no publican su lista de modelos: si el servidor contesto (aunque fuera con un
-                        // error) se prueba con una peticion minuscula al modelo escrito
-                        if (e instanceof AiRemote.HttpStatus) {
-                            if (named.isEmpty()) {
-                                msg += "\n" + a.getString(R.string.ai_test_need_model);
-                            } else {
-                                try {
-                                    AiRemote.ping(u, k, named);
-                                    msg = a.getString(R.string.ai_test_ok_chat);
-                                } catch (IOException e2) {
-                                    msg = a.getString(R.string.ai_test_fail, e2.getMessage() == null ? e2.getClass().getSimpleName() : e2.getMessage());
-                                }
-                            }
-                        }
+                        // Se probo por https (hay clave y la direccion no parece local) y el servidor no lo habla
+                        if (e instanceof javax.net.ssl.SSLException && !u.contains("://")) msg += "\n" + a.getString(R.string.ai_test_try_http);
                     } catch (RuntimeException e) {
                         msg = a.getString(R.string.ai_test_fail, e.getClass().getSimpleName());
                     }
-                    final String m = msg;
+                    final String m = AiRemote.keyInClear(u, k) ? msg + "\n" + a.getString(R.string.ai_key_in_clear) : msg;
                     main.post(new Runnable() {
                         @Override public void run() { testResult.setText(m); }
                     });

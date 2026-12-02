@@ -203,7 +203,9 @@ public final class MainActivity extends Activity {
     private static final long MAX_SOUND_BYTES = 2L * 1024 * 1024;
     private static final long MAX_IMPORT_BYTES = 4L * 1024 * 1024;
     private static final String EXPORT_APP = "aurebesh";   // marca del JSON de ajustes
-    private static final int EXPORT_FORMAT = 2;            // 2 desde la 2.9: las aprendidas ya van sin lo que esa version trae de fabrica
+    // 2 desde la 2.9: las aprendidas ya van sin lo que esa version trae de fabrica. 3 desde la 2.9.2: la direccion del
+    // servidor sin esquema ya no significa siempre http
+    private static final int EXPORT_FORMAT = 3;
     private static final String STATE_PAGE = "page";
     private static final String STATE_HOME_SCROLL = "home_scroll";
     private static final String STATE_PAGE_SCROLL = "page_scroll";
@@ -1974,6 +1976,8 @@ public final class MainActivity extends Activity {
             }
         }
         e.apply();
+        // Archivo anterior a la 2.9.2: su direccion de servidor sin esquema se hablaba por http y asi se queda
+        if (in.optInt("format", 1) < 3 && settings.has(AiModels.REMOTE_URL)) Prefs.keepHttp(this);
         JSONObject shortcuts = in.optJSONObject("shortcuts");
         if (shortcuts != null) {
             java.util.Iterator<String> sk = shortcuts.keys();

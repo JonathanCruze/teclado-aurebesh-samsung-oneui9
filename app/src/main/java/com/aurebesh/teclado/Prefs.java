@@ -426,7 +426,7 @@ final class Prefs {
     static void migrate(Context c) {
         SharedPreferences ui = ui(c);
         int done = ui.getInt(MIGRATED, 0);
-        if (done >= 4) return;
+        if (done >= 5) return;
         if (done < 1) {
             StringBuilder b = new StringBuilder();
             boolean changed = false;
@@ -447,32 +447,46 @@ final class Prefs {
                 p.edit().putString(HINT_MODE, "off").putBoolean(HINTS, false).apply();
             }
         }
-        // 3 (version 2.8): los nombres propios y las marcas llevan su mayuscula. Los que el teclado habia aprendido por
-        // repeticion en versiones anteriores ("guadalajara", "tiktok", "lalo": entonces eran palabras desconocidas) salen
-        // del diccionario personal, donde desde ahora significarian "la quiero en minusculas"; siguen siendo conocidas.
-        String learned = p.getString(LEARNED, "");
-        if (!learned.isEmpty()) {
-            java.util.Set<String> proper = properKeys(c);
-            StringBuilder b = new StringBuilder();
-            boolean changed = false;
-            for (String w : learned.split("\n")) {
-                if (w.isEmpty()) continue;
-                if (proper.contains(w) || proper.contains(Dictionary.deaccent(w))) { changed = true; continue; }
-                if (b.length() > 0) b.append('\n');
-                b.append(w);
+        if (done < 4) {
+            // 3 (version 2.8): los nombres propios y las marcas llevan su mayuscula. Los que el teclado habia aprendido por
+            // repeticion en versiones anteriores ("guadalajara", "tiktok", "lalo": entonces eran palabras desconocidas) salen
+            // del diccionario personal, donde desde ahora significarian "la quiero en minusculas"; siguen siendo conocidas.
+            String learned = p.getString(LEARNED, "");
+            if (!learned.isEmpty()) {
+                java.util.Set<String> proper = properKeys(c);
+                StringBuilder b = new StringBuilder();
+                boolean changed = false;
+                for (String w : learned.split("\n")) {
+                    if (w.isEmpty()) continue;
+                    if (proper.contains(w) || proper.contains(Dictionary.deaccent(w))) { changed = true; continue; }
+                    if (b.length() > 0) b.append('\n');
+                    b.append(w);
+                }
+                if (changed) p.edit().putString(LEARNED, b.toString()).apply();
             }
-            if (changed) p.edit().putString(LEARNED, b.toString()).apply();
+            // 4 (version 2.9): salen de las aprendidas las palabras juntas y los apodos que la 2.9 trae de fabrica. En la 2.8
+            // eran palabras desconocidas que el corrector cambiaba por otra ("nimodo", "pame"), asi que quien las usa las
+            // tiene aprendidas, y aprendidas no actua ni la tabla ni la mayuscula. Una sola vez: lo que se guarde despues
+            // a proposito se respeta
+            dropNewIn29(c);
         }
-        // 4 (version 2.9): salen de las aprendidas las palabras juntas y los apodos que la 2.9 trae de fabrica. En la 2.8
-        // eran palabras desconocidas que el corrector cambiaba por otra ("nimodo", "pame"), asi que quien las usa las
-        // tiene aprendidas, y aprendidas no actua ni la tabla ni la mayuscula. Una sola vez: lo que se guarde despues
-        // a proposito se respeta
-        dropNewIn29(c);
-        ui.edit().putInt(MIGRATED, 4).apply();
+        // 5 (version 2.9.2): una direccion de servidor guardada sin esquema se hablaba siempre por http; desde esta
+        // version, sin esquema y con clave puede ir por https. La ya guardada conserva el http:// que venia usando
+        keepHttp(c);
+        ui.edit().putInt(MIGRATED, 5).apply();
     }
 
     /** Claves (minusculas, y sin tildes) de las listas de nombres propios de todos los idiomas; vacio si no se pueden leer. */
     private static java.util.Set<String> properKeys(Context c) { return properKeys(c, null); }
+
+    /**
+     * Escribe el http:// que venia usando una direccion de servidor guardada sin esquema (migracion 5, y al importar un
+     * archivo de ajustes anterior a la 2.9.2). El usuario lo ve en el campo; lo que escriba despues sigue la regla nueva.
+     */
+    static void keepHttp(Context c) {
+        String u = get(c).getString(AiModels.REMOTE_URL, "").trim();
+        if (!u.isEmpty() && !u.contains("://")) get(c).edit().putString(AiModels.REMOTE_URL, "http://" + u).apply();
+    }
 
     /**
      * Quita de las palabras aprendidas lo que la 2.9 trae de fabrica: las palabras juntas nuevas de la tabla y los

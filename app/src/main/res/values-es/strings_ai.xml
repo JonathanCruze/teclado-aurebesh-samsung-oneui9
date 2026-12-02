@@ -92,6 +92,8 @@
     <string name="ai_test_fail">No se pudo conectar: %1$s</string>
     <string name="ai_test_ok_chat">Conectado · el modelo responde</string>
     <string name="ai_test_need_model">Si el servidor no publica su lista de modelos, escribe el nombre del modelo y prueba otra vez.</string>
+    <string name="ai_test_try_http">Si tu servidor no usa https, escribe http:// delante de la dirección.</string>
+    <string name="ai_key_in_clear">Atención: con http:// la clave viaja sin cifrar. Para un servicio en internet usa https://.</string>
     <string name="ai_remote_warning">Con un servidor, el texto que proceses se envía a esa dirección. Usa solo servidores tuyos o de confianza.</string>
     <string name="ai_privacy_footer">Todo se procesa en tu teléfono. Internet solo se usa para descargar un modelo cuando tú lo pides o para tu propio servidor. No se recopila ningún dato.</string>
     <string name="ai_credits">Modelos: Qwen2.5 y Qwen3 (Alibaba, Apache-2.0), SmolLM2 (Hugging Face, Apache-2.0). Formato GGUF de ggml.</string>

@@ -93,6 +93,8 @@
     <string name="ai_test_fail">Couldn\'t connect: %1$s</string>
     <string name="ai_test_ok_chat">Connected · the model answers</string>
     <string name="ai_test_need_model">If the server does not publish its model list, type the model name and try again.</string>
+    <string name="ai_test_try_http">If your server does not use https, type http:// in front of the address.</string>
+    <string name="ai_key_in_clear">Warning: over http:// the key travels unencrypted. For a service on the internet use https://.</string>
     <string name="ai_remote_warning">With a server, the text you process is sent to that address. Only use servers you own or trust.</string>
     <string name="ai_privacy_footer">Everything is processed on your phone. The internet is used only to download a model when you ask, or for your own server. No data is collected.</string>
     <string name="ai_credits">Models: Qwen2.5 and Qwen3 (Alibaba, Apache-2.0), SmolLM2 (Hugging Face, Apache-2.0). GGUF format by ggml.</string>

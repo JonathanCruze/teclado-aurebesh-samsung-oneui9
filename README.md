@@ -12,12 +12,12 @@
 
 <p align="center">
   <a href="https://github.com/JonathanCruze/teclado-aurebesh-samsung-oneui9/raw/main/releases/TecladoAurebesh.apk">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20%20DESCARGAR%20APK%20%E2%80%94%20Teclado%20Aurebesh%202.9.1-1B2838?style=for-the-badge&logoColor=white&labelColor=1B2838&color=7FD3F0" alt="Descargar APK">
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20%20DESCARGAR%20APK%20%E2%80%94%20Teclado%20Aurebesh%202.9.2-1B2838?style=for-the-badge&logoColor=white&labelColor=1B2838&color=7FD3F0" alt="Descargar APK">
   </a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-2.9.1-7FD3F0?style=flat-square" alt="versión 2.9.1">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-2.9.2-7FD3F0?style=flat-square" alt="versión 2.9.2">
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square" alt="Android 8+">
   <img src="https://img.shields.io/badge/Samsung-One%20UI%209.0-1428A0?style=flat-square" alt="Samsung One UI 9.0">
   <img src="https://img.shields.io/badge/sin%20anuncios-%E2%9C%93-2E7D32?style=flat-square" alt="sin anuncios">
@@ -62,6 +62,19 @@ Para actualizar, descarga el nuevo APK e instálalo encima: conserva tus ajustes
 > nada, el código está en este repositorio, el APK va firmado con la clave del proyecto (nueva desde la 2.9) y su huella SHA-256 está en
 > [releases/README.md](releases/README.md) para comprobar que el archivo es el publicado aquí. Instálala solo si la
 > descargaste de esta página.
+
+### Novedades de la 2.9.2
+- **«Servidor propio» también con servicios en la nube.** El asistente de IA ya hablaba con Ollama, LM Studio o
+  llama.cpp en tu computadora. Ahora también con servicios alojados que usan el mismo dialecto (compatible con OpenAI)
+  y que rechazan los parámetros de muestreo: si el servidor contesta con un error 400, la petición se repite una vez
+  en su forma mínima (modelo, mensajes y un tope de salida con margen) y se recuerda para las siguientes.
+- **La clave no viaja en claro.** Una dirección escrita sin `http://` ni `https://` usa `https://` salvo que sea de
+  la red local (una IP privada, `localhost`, un nombre `.local`).
+- **Probar conexión** ya no depende de que el servidor publique su lista de modelos: si no la da, se comprueba con
+  una petición minúscula al modelo que hayas escrito.
+
+  Con un servidor en la nube, el texto que le pases al asistente sale del teléfono hacia ese servicio; el resto del
+  teclado (corrector, deslizado, sugerencias) sigue funcionando solo en el teléfono.
 
 ### Novedades de la 2.9.1
 - **La esquina de Datapad en todos los temas.** Las teclas de todos los temas llevan ahora la esquina de 3 dp de

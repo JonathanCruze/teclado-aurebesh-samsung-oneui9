@@ -178,20 +178,85 @@ public class ServidorPropioTest {
     }
 
     @Test
-    public void fueraDeLaRedLocalLaDireccionEsHttps() {
-        assertEquals("https://api.ejemplo.com/v1", AiRemote.normalize("api.ejemplo.com"));
-        assertEquals("https://api.ejemplo.com/v1", AiRemote.normalize("api.ejemplo.com/v1/chat/completions"));
-        assertEquals("https://api.ejemplo.com:8443/v1", AiRemote.normalize("api.ejemplo.com:8443"));
-        assertEquals("https://8.8.8.8/v1", AiRemote.normalize("8.8.8.8"));
-        assertEquals("un esquema escrito a mano se respeta", "http://api.ejemplo.com/v1", AiRemote.normalize("http://api.ejemplo.com"));
+    public void laPruebaDeConexionCuestaUnosPocosTokens() throws Exception {
+        sinLista = true;
+        estricto = true;
+        AiRemote.ping(base, "", "modelo-a");
+        assertEquals(2, bodies.size());
+        assertEquals("completa: tope minusculo", 16, bodies.get(0).getInt("max_tokens"));
+        assertEquals("minima: sin el margen de razonar", 16, bodies.get(1).getInt("max_completion_tokens"));
+    }
+
+    @Test
+    public void elModoMinimoSeRecuerdaPorDireccionYModelo() throws Exception {
+        estricto = true;
+        assertEquals("Hola mundo", chat("k"));                       // modelo-a: completa (400) + minima
+        assertEquals(2, bodies.size());
+        estricto = false;                                            // otro modelo de la misma direccion admite el muestreo
+        List<ChatMessage> m = new ArrayList<>();
+        m.add(new ChatMessage("user", "hola"));
+        new AiRemote().chat(base, "k", "modelo-b", m, new LlmEngine.Options(), new LlmEngine.TokenListener() {
+            @Override public boolean onToken(String piece) { return true; }
+        });
+        assertEquals(3, bodies.size());
+        assertTrue("al otro modelo se le manda la peticion completa", bodies.get(2).has("temperature"));
+    }
+
+    @Test
+    public void sinEsquemaHttpsSoloCuandoHayClaveQueProtegerFueraDeLaRedLocal() {
+        // con clave y fuera de la red local: https
+        assertEquals("https://api.ejemplo.com/v1", AiRemote.normalize("api.ejemplo.com", "clave"));
+        assertEquals("https://api.ejemplo.com/v1", AiRemote.normalize("api.ejemplo.com/v1/chat/completions", "clave"));
+        assertEquals("https://api.ejemplo.com:8443/v1", AiRemote.normalize("api.ejemplo.com:8443", "clave"));
+        assertEquals("https://8.8.8.8/v1", AiRemote.normalize("8.8.8.8", "clave"));
+        assertEquals("https://[2001:db8::10]:8443/v1", AiRemote.normalize("[2001:db8::10]:8443", "clave"));
+        // sin clave, http como siempre (Ollama y compania no hablan TLS)
+        assertEquals("http://micasa.duckdns.org:11434/v1", AiRemote.normalize("micasa.duckdns.org:11434", ""));
+        assertEquals("http://api.ejemplo.com/v1", AiRemote.normalize("api.ejemplo.com", null));
+        assertEquals("http://api.ejemplo.com/v1", AiRemote.normalize("api.ejemplo.com"));
+        // un esquema escrito a mano se respeta
+        assertEquals("http://api.ejemplo.com/v1", AiRemote.normalize("http://api.ejemplo.com", "clave"));
+        // la red local va por http tambien con clave
         for (String local : new String[]{"192.168.1.20:11434", "10.0.0.5", "172.16.3.4:8080", "127.0.0.1:1234", "localhost:1234",
-                "mi-pc:11434", "servidor.local", "100.101.102.103:11434", "169.254.1.2"}) {
-            assertTrue(local, AiRemote.normalize(local).startsWith("http://"));
+                "LOCALHOST:1234", "mi-pc:11434", "servidor.local", "nas.local.", "100.101.102.103:11434", "169.254.1.2",
+                "0.0.0.0:11434", "mi-pc.fritz.box:11434", "pc.tail1234.ts.net:11434", "servidor.localdomain:8080",
+                "[::1]:11434", "[fe80::1]:11434", "[fd12:3456::1]:11434"}) {
+            assertTrue(local, AiRemote.normalize(local, "clave").startsWith("http://"));
         }
-        assertEquals("http://192.168.1.20:11434/v1", AiRemote.normalize("192.168.1.20:11434"));
-        assertEquals("http://192.168.1.20:11434/v1", AiRemote.normalize("http://192.168.1.20:11434/v1/"));
+        assertEquals("http://192.168.1.20:11434/v1", AiRemote.normalize("192.168.1.20:11434", "clave"));
+        assertEquals("http://192.168.1.20:11434/v1", AiRemote.normalize("http://192.168.1.20:11434/v1/", "clave"));
         assertFalse(AiRemote.localHost("172.32.0.1"));
         assertFalse(AiRemote.localHost("100.128.0.1"));
-        assertTrue(AiRemote.localHost("[fe80::1]:11434"));
+        assertFalse(AiRemote.localHost("192.168.1.300"));
+        assertFalse(AiRemote.localHost("ollama.midominio.com"));
+    }
+
+    @Test
+    public void seAvisaCuandoLaClaveIriaEnClaro() {
+        assertTrue(AiRemote.keyInClear("http://api.ejemplo.com", "clave"));
+        assertFalse("sin clave no hay nada que avisar", AiRemote.keyInClear("http://api.ejemplo.com", ""));
+        assertFalse(AiRemote.keyInClear("api.ejemplo.com", "clave"));              // sin esquema ya va por https
+        assertFalse(AiRemote.keyInClear("https://api.ejemplo.com", "clave"));
+        assertFalse("en la red local es lo normal", AiRemote.keyInClear("http://192.168.1.20:11434", "clave"));
+    }
+
+    @Test
+    public void laDireccionYaGuardadaSinEsquemaConservaSuHttp() throws Exception {
+        android.app.Application app = (android.app.Application) org.robolectric.RuntimeEnvironment.getApplication();
+        Prefs.get(app).edit().clear().putString(AiModels.REMOTE_URL, "micasa.duckdns.org:11434").putString(AiModels.REMOTE_KEY, "k").apply();
+        Prefs.ui(app).edit().clear().putInt("migrated", 4).apply();              // usuario de la 2.9.1
+        Prefs.migrate(app);
+        assertEquals("http://micasa.duckdns.org:11434", AiModels.remoteUrl(app));
+        assertEquals("y se le sigue hablando por http", "http://micasa.duckdns.org:11434/v1",
+                AiRemote.normalize(AiModels.remoteUrl(app), AiModels.remoteKey(app)));
+        // lo que se escriba despues sigue la regla nueva, y la migracion no se repite
+        Prefs.get(app).edit().putString(AiModels.REMOTE_URL, "api.ejemplo.com").apply();
+        Prefs.migrate(app);
+        assertEquals("api.ejemplo.com", AiModels.remoteUrl(app));
+        assertEquals("https://api.ejemplo.com/v1", AiRemote.normalize(AiModels.remoteUrl(app), AiModels.remoteKey(app)));
+        // una con esquema o vacia no se toca
+        Prefs.get(app).edit().putString(AiModels.REMOTE_URL, "https://x.ejemplo.com").apply();
+        Prefs.keepHttp(app);
+        assertEquals("https://x.ejemplo.com", AiModels.remoteUrl(app));
     }
 }

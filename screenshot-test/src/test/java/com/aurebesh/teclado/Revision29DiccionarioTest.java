@@ -91,7 +91,7 @@ public class Revision29DiccionarioTest extends ArnesServicio {
         Prefs.get(app).edit().remove(Prefs.LEARNED).apply();
         assertEquals(0, a.importJson(viejo.replace("\"format\":1", "\"format\":2")));
         assertTrue(Prefs.learnedWords(app).contains("pame"));
-        assertTrue("lo que exporta esta version lleva el formato nuevo", a.exportJson(false).contains("\"format\": 2"));
+        assertTrue("lo que exporta esta version lleva el formato nuevo", a.exportJson(false).contains("\"format\": 3"));
     }
 
     /** H3: "=follow", "=follows", "=follower" y "=followers" son de la lista ("conocida y se completa") y la raiz "follo" las veta. */
