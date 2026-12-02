@@ -84,12 +84,14 @@
     <string name="ai_download_failed">Download fehlgeschlagen</string>
     <string name="ai_verify_failed">Die heruntergeladene Datei ist beschädigt</string>
     <string name="ai_server_title">Eigener Server</string>
-    <string name="ai_server_sub">Ollama, LM Studio oder llama.cpp auf deinem Computer. OpenAI-kompatible API.</string>
+    <string name="ai_server_sub">Ollama, LM Studio oder llama.cpp auf deinem Computer, oder ein Cloud-Dienst mit deinem Schlüssel. OpenAI-kompatible API.</string>
     <string name="ai_key_optional">API-Schlüssel (optional)</string>
     <string name="ai_remote_model">Modellname</string>
     <string name="ai_test">Verbindung testen</string>
     <string name="ai_test_ok">Verbunden · %1$d Modelle</string>
     <string name="ai_test_fail">Keine Verbindung: %1$s</string>
+    <string name="ai_test_ok_chat">Verbunden · das Modell antwortet</string>
+    <string name="ai_test_need_model">Wenn der Server seine Modellliste nicht veröffentlicht, gib den Modellnamen ein und versuche es erneut.</string>
     <string name="ai_remote_warning">Mit einem Server wird der verarbeitete Text an diese Adresse gesendet. Nutze nur eigene oder vertrauenswürdige Server.</string>
     <string name="ai_privacy_footer">Alles wird auf deinem Telefon verarbeitet. Das Internet wird nur genutzt, um auf Wunsch ein Modell herunterzuladen oder für deinen eigenen Server. Es werden keine Daten gesammelt.</string>
     <string name="ai_credits">Modelle: Qwen2.5 und Qwen3 (Alibaba, Apache-2.0), SmolLM2 (Hugging Face, Apache-2.0). GGUF-Format von ggml.</string>

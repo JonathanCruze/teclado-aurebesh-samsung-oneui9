@@ -21,14 +21,32 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Cliente minimo de un servidor compatible con la API de OpenAI (Ollama, LM Studio, llama.cpp):
- * {@code POST {base}/chat/completions} con {@code stream:true} leido como SSE, y
+ * Cliente minimo de un servidor compatible con la API de OpenAI (Ollama, LM Studio, llama.cpp, o un servicio en la
+ * nube que hable ese dialecto): {@code POST {base}/chat/completions} con {@code stream:true} leido como SSE, y
  * {@code GET {base}/models} para la lista de modelos. La cabecera Authorization solo se envia si
  * hay clave. Tiempos de espera de 60 s. Solo se habla con la direccion que configuro el usuario.
+ * <p>
+ * Hay servidores que rechazan con un 400 los parametros de muestreo (temperature, top_p) o las secuencias de parada:
+ * son modelos alojados que razonan antes de responder y solo admiten sus valores de fabrica. Con ellos la peticion se
+ * repite una vez en su forma minima ({@link #body}), con margen de salida para ese razonamiento, y se recuerda para
+ * no pagar el viaje de mas en cada peticion.
  */
 final class AiRemote {
 
     private static final int TIMEOUT_MS = 60000;
+    /** Margen que se suma al tope de salida en la peticion minima: lo que el modelo gasta razonando cuenta en ese tope. */
+    static final int STRICT_ROOM = 2048;
+    /** Direccion (ya normalizada) del ultimo servidor que rechazo la peticion completa y acepto la minima. */
+    private static volatile String strictBase;
+
+    /** Olvida que servidor pidio la peticion minima (para pruebas y al cambiar de servidor). */
+    static void forgetStrict() { strictBase = null; }
+
+    /** Respuesta HTTP que no es 2xx, con su codigo: un 400 es el que da pie a repetir con la peticion minima. */
+    static final class HttpStatus extends IOException {
+        final int code;
+        HttpStatus(int code, String message) { super(message); this.code = code; }
+    }
     static final String[] STOP = {"<|im_end|>", "<|im_start|>", "<|endoftext|>", "\n\n\n"};
 
     private final AtomicBoolean cancelled = new AtomicBoolean();
@@ -55,6 +73,24 @@ final class AiRemote {
      */
     String chat(String baseUrl, String key, String model, List<ChatMessage> messages, LlmEngine.Options o,
                 LlmEngine.TokenListener listener) throws IOException {
+        String base = normalize(baseUrl);
+        boolean strict = base.equals(strictBase);
+        try {
+            return send(baseUrl, key, body(model, messages, o, strict), listener);
+        } catch (HttpStatus e) {
+            if (strict || e.code != 400 || cancelled.get()) throw e;
+            String text = send(baseUrl, key, body(model, messages, o, true), listener);   // si tambien falla, sale su error
+            strictBase = base;
+            return text;
+        }
+    }
+
+    /**
+     * Cuerpo de la peticion. Completa: con temperature, top_p, max_tokens y las secuencias de parada de los modelos
+     * locales. Minima ({@code strict}): solo modelo, mensajes y un tope de salida con margen
+     * ({@link #STRICT_ROOM}); el largo de la respuesta lo fija entonces la instruccion, no el tope.
+     */
+    static JSONObject body(String model, List<ChatMessage> messages, LlmEngine.Options o, boolean strict) throws IOException {
         JSONObject body = new JSONObject();
         try {
             body.put("model", model == null || model.trim().isEmpty() ? "default" : model.trim());
@@ -67,15 +103,24 @@ final class AiRemote {
             }
             body.put("messages", msgs);
             body.put("stream", true);
-            body.put("temperature", o.temperature);
-            body.put("top_p", o.topP);
-            body.put("max_tokens", o.maxTokens);
-            JSONArray stop = new JSONArray();
-            for (String s : STOP) stop.put(s);
-            body.put("stop", stop);
+            if (strict) {
+                body.put("max_completion_tokens", o.maxTokens + STRICT_ROOM);
+            } else {
+                body.put("temperature", o.temperature);
+                body.put("top_p", o.topP);
+                body.put("max_tokens", o.maxTokens);
+                JSONArray stop = new JSONArray();
+                for (String s : STOP) stop.put(s);
+                body.put("stop", stop);
+            }
         } catch (JSONException e) {
             throw new IOException(e.getMessage());
         }
+        return body;
+    }
+
+    /** Envia un cuerpo ya construido y lee la respuesta; lanza {@link HttpStatus} si el servidor no responde 2xx. */
+    private String send(String baseUrl, String key, JSONObject body, LlmEngine.TokenListener listener) throws IOException {
         HttpURLConnection h = open(endpoint(baseUrl, "chat/completions"), key);
         conn = h;
         StringBuilder full = new StringBuilder();
@@ -89,7 +134,7 @@ final class AiRemote {
             out.write(payload);
             out.close();
             int code = h.getResponseCode();
-            if (code / 100 != 2) throw new IOException(httpError(h, code));
+            if (code / 100 != 2) throw new HttpStatus(code, httpError(h, code));
             String type = h.getContentType();
             InputStream in = h.getInputStream();
             if (type != null && type.contains("application/json") && !type.contains("stream")) {
@@ -143,7 +188,7 @@ final class AiRemote {
         try {
             h.setRequestMethod("GET");
             int code = h.getResponseCode();
-            if (code / 100 != 2) throw new IOException(httpError(h, code));
+            if (code / 100 != 2) throw new HttpStatus(code, httpError(h, code));
             String text = readAll(h.getInputStream());
             List<String> out = new ArrayList<>();
             try {
@@ -167,16 +212,31 @@ final class AiRemote {
         }
     }
 
+    /**
+     * Comprueba el servidor con una peticion de chat minuscula, para los que no publican {@code GET {base}/models}:
+     * si responde, la direccion, la clave y el nombre del modelo valen. Lanza el error del servidor si no.
+     */
+    static void ping(String baseUrl, String key, String model) throws IOException {
+        List<ChatMessage> m = new ArrayList<>();
+        m.add(new ChatMessage("user", "ping"));
+        LlmEngine.Options o = new LlmEngine.Options();
+        o.maxTokens = 8;
+        new AiRemote().chat(baseUrl, key, model, m, o, new LlmEngine.TokenListener() {
+            @Override public boolean onToken(String piece) { return false; }      // con el primer trozo basta
+        });
+    }
+
     // ------------------------------------------------------------------ utilidades
 
     /**
-     * Normaliza la direccion base escrita por el usuario: anade http:// si falta el esquema,
-     * quita barras finales y un "/chat/completions" pegado, y anade "/v1" si no hay ruta.
+     * Normaliza la direccion base escrita por el usuario: anade el esquema si falta (http:// para un equipo de la red
+     * local, https:// para cualquier otro: la clave no debe viajar en claro por internet), quita barras finales y un
+     * "/chat/completions" pegado, y anade "/v1" si no hay ruta. Un esquema escrito a mano se respeta.
      */
     static String normalize(String url) {
         String u = url == null ? "" : url.trim();
         if (u.isEmpty()) return u;
-        if (!u.contains("://")) u = "http://" + u;
+        if (!u.contains("://")) u = (localHost(u) ? "http://" : "https://") + u;
         while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
         if (u.endsWith("/chat/completions")) u = u.substring(0, u.length() - "/chat/completions".length());
         if (u.endsWith("/models")) u = u.substring(0, u.length() - "/models".length());
@@ -184,6 +244,35 @@ final class AiRemote {
         int slash = u.indexOf('/', scheme);
         if (slash < 0) u = u + "/v1";
         return u;
+    }
+
+    /**
+     * La direccion (sin esquema) es de la red local: localhost, un nombre sin puntos o de dominio local, una IP
+     * privada, de enlace local o de la red compartida de un operador o una VPN (100.64/10), o una IPv6 literal.
+     */
+    static boolean localHost(String address) {
+        String h = address;
+        int slash = h.indexOf('/');
+        if (slash >= 0) h = h.substring(0, slash);
+        int at = h.lastIndexOf('@');
+        if (at >= 0) h = h.substring(at + 1);
+        if (h.startsWith("[")) return true;                              // IPv6 literal
+        int colon = h.lastIndexOf(':');
+        if (colon >= 0 && h.indexOf(':') == colon) h = h.substring(0, colon);
+        else if (colon >= 0) return true;                                // IPv6 sin corchetes
+        h = h.toLowerCase(java.util.Locale.ROOT);
+        if (h.isEmpty() || h.indexOf('.') < 0) return true;              // "localhost", "mi-pc"
+        if (h.endsWith(".local") || h.endsWith(".lan") || h.endsWith(".home") || h.endsWith(".internal")
+                || h.endsWith(".home.arpa") || h.endsWith(".localhost")) return true;
+        String[] p = h.split("\\.");
+        if (p.length != 4) return false;
+        int[] n = new int[4];
+        for (int i = 0; i < 4; i++) {
+            try { n[i] = Integer.parseInt(p[i]); } catch (NumberFormatException e) { return false; }
+            if (n[i] < 0 || n[i] > 255) return false;
+        }
+        return n[0] == 10 || n[0] == 127 || (n[0] == 192 && n[1] == 168) || (n[0] == 172 && n[1] >= 16 && n[1] <= 31)
+                || (n[0] == 169 && n[1] == 254) || (n[0] == 100 && n[1] >= 64 && n[1] <= 127);
     }
 
     static String endpoint(String baseUrl, String path) {

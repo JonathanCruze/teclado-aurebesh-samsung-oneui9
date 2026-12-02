@@ -309,6 +309,7 @@ final class AiSettingsCard {
         private void testConnection() {
             final String u = url.getText().toString().trim();
             final String k = key.getText().toString();
+            final String named = model.getText().toString().trim();
             if (u.isEmpty()) { testResult.setText(a.getString(R.string.ai_test_fail, "URL")); return; }
             testResult.setText(R.string.ai_connecting);
             Thread t = new Thread(new Runnable() {
@@ -327,6 +328,20 @@ final class AiSettingsCard {
                         }
                     } catch (IOException e) {
                         msg = a.getString(R.string.ai_test_fail, e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+                        // Hay servicios que no publican su lista de modelos: si el servidor contesto (aunque fuera con un
+                        // error) se prueba con una peticion minuscula al modelo escrito
+                        if (e instanceof AiRemote.HttpStatus) {
+                            if (named.isEmpty()) {
+                                msg += "\n" + a.getString(R.string.ai_test_need_model);
+                            } else {
+                                try {
+                                    AiRemote.ping(u, k, named);
+                                    msg = a.getString(R.string.ai_test_ok_chat);
+                                } catch (IOException e2) {
+                                    msg = a.getString(R.string.ai_test_fail, e2.getMessage() == null ? e2.getClass().getSimpleName() : e2.getMessage());
+                                }
+                            }
+                        }
                     } catch (RuntimeException e) {
                         msg = a.getString(R.string.ai_test_fail, e.getClass().getSimpleName());
                     }

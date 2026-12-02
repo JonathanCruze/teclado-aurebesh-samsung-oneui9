@@ -84,13 +84,15 @@
     <string name="ai_download_failed">Download failed</string>
     <string name="ai_verify_failed">The downloaded file is corrupted</string>
     <string name="ai_server_title">Your own server</string>
-    <string name="ai_server_sub">Ollama, LM Studio or llama.cpp on your computer. OpenAI-compatible API.</string>
+    <string name="ai_server_sub">Ollama, LM Studio or llama.cpp on your computer, or a cloud service with your key. OpenAI-compatible API.</string>
     <string name="ai_url_hint" translatable="false">http://192.168.1.20:11434/v1</string>
     <string name="ai_key_optional">API key (optional)</string>
     <string name="ai_remote_model">Model name</string>
     <string name="ai_test">Test connection</string>
     <string name="ai_test_ok">Connected · %1$d models</string>
     <string name="ai_test_fail">Couldn\'t connect: %1$s</string>
+    <string name="ai_test_ok_chat">Connected · the model answers</string>
+    <string name="ai_test_need_model">If the server does not publish its model list, type the model name and try again.</string>
     <string name="ai_remote_warning">With a server, the text you process is sent to that address. Only use servers you own or trust.</string>
     <string name="ai_privacy_footer">Everything is processed on your phone. The internet is used only to download a model when you ask, or for your own server. No data is collected.</string>
     <string name="ai_credits">Models: Qwen2.5 and Qwen3 (Alibaba, Apache-2.0), SmolLM2 (Hugging Face, Apache-2.0). GGUF format by ggml.</string>
