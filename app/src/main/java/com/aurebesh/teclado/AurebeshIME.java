@@ -122,6 +122,10 @@ public class AurebeshIME extends InputMethodService
     // cuyo final se acaba de teclear: lo pegado, lo que ya estaba en el campo o una correccion deshecha se respetan.
     private final StringBuilder typedRun = new StringBuilder();
     private static final int TYPED_RUN_MAX = 64;
+    /** Tecleada en cualquier campo que no sea de contrasena, se cambia por la ficha de diagnostico del campo. */
+    static final String DIAG_WORD = "qqdiag";
+    private static final long ENTER_CHECK_MS = 700;
+    private String lastEnterDiag = "-";                 // que hizo la ultima pulsacion de intro (para el diagnostico)
     private long lastDeleteAt = -10000;           // ultimo borrado hecho con el teclado (reloj de uptimeMillis)
     // Correcciones que el usuario deshizo (borrar justo despues o el chip entre comillas), en minusculas: mientras viva
     // el servicio esa palabra no se vuelve a cambiar sola (la correccion sigue a un toque en la cinta)
@@ -271,6 +275,12 @@ public class AurebeshIME extends InputMethodService
         root = new FrameLayout(ui);
         view = new AurebeshKeyboardView(ui);
         view.setListener(this);
+        view.setGlideContext(new AurebeshKeyboardView.GlideContext() {
+            @Override public String previousWord() {             // el deslizado prefiere la palabra que suele seguir a la anterior
+                InputConnection ic = getCurrentInputConnection();
+                return ic == null || uriField ? null : AurebeshIME.this.previousWord(ic, "");
+            }
+        });
         tray = new KeyboardTray(ui);
         tray.setHost(this);
         tray.setVisibility(View.GONE);
@@ -399,9 +409,17 @@ public class AurebeshIME extends InputMethodService
      */
     @Override
     public boolean onEvaluateFullscreenMode() {
-        Configuration c = getResources().getConfiguration();
-        boolean phoneLandscape = c.orientation == Configuration.ORIENTATION_LANDSCAPE && c.screenHeightDp < 480;
-        return phoneLandscape && super.onEvaluateFullscreenMode();
+        return wideLandscape(getResources().getConfiguration()) && super.onEvaluateFullscreenMode();
+    }
+
+    /**
+     * Telefono apaisado de verdad: bajo (menos de 480 dp) y claramente mas ancho que alto (3:2 o mas). Una pantalla
+     * casi cuadrada que el sistema declara apaisada no lo es: alli el editor a pantalla completa taparia la app, y
+     * las apps que colocan su barra de escribir segun el alto del teclado no sabrian que hay uno.
+     */
+    static boolean wideLandscape(Configuration c) {
+        return c.orientation == Configuration.ORIENTATION_LANDSCAPE && c.screenHeightDp < 480
+                && c.screenWidthDp * 2 >= c.screenHeightDp * 3;
     }
 
     /**
@@ -718,9 +736,19 @@ public class AurebeshIME extends InputMethodService
         updateSuggestions(ic);
     }
 
-    private static int enterAction(EditorInfo info) {
+    /**
+     * Icono de la tecla intro: 0 = intro, 1 = buscar, 2 = enviar/ir, 3 = siguiente, 4 = listo. IME_FLAG_NO_ENTER_ACTION
+     * manda; si el editor trae una accion a medida (actionLabel), la tecla es de accion aunque imeOptions no diga cual.
+     */
+    static int enterAction(EditorInfo info) {
         if ((info.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0) return 0;
-        switch (info.imeOptions & EditorInfo.IME_MASK_ACTION) {
+        int action = info.imeOptions & EditorInfo.IME_MASK_ACTION;
+        if (info.actionLabel != null) {
+            int id = info.actionId;                     // un codigo estandar o un identificador propio de la app
+            action = id == EditorInfo.IME_ACTION_SEARCH || id == EditorInfo.IME_ACTION_NEXT
+                    || id == EditorInfo.IME_ACTION_DONE || id == EditorInfo.IME_ACTION_GO ? id : EditorInfo.IME_ACTION_SEND;
+        }
+        switch (action) {
             case EditorInfo.IME_ACTION_SEARCH: return 1;
             case EditorInfo.IME_ACTION_SEND:
             case EditorInfo.IME_ACTION_GO: return 2;
@@ -1352,6 +1380,19 @@ public class AurebeshIME extends InputMethodService
     }
 
     /**
+     * La palabra deslizada se cambio a mano por otra de la cinta: se aprende la pareja (palabra anterior + la elegida),
+     * como si se hubiera tecleado, y la proxima vez el mismo trazo detras de esa palabra prefiere la elegida. Con las
+     * mismas reservas que al teclear: ni en incognito ni en campos privados o sin sugerencias, ni al empezar frase.
+     */
+    private void learnGlideChoice(InputConnection ic, String word) {
+        if (!learn || incognito || bigrams == null || !suggestionsAllowed || privateField || uriField) return;
+        if (word.length() < 2 || word.indexOf(' ') >= 0 || looksLikeAcronym(word)) return;
+        String prev = previousWord(ic, word + " ");
+        if (prev == null || "<s>".equals(prev)) return;
+        bigrams.learn(this, prev, word.toLowerCase(Locale.ROOT));
+    }
+
+    /**
      * Palabra reconocida al deslizar: cierra la palabra que se estuviera escribiendo a toques (con su
      * correccion), separa con espacio si hace falta y escribe la palabra mas un espacio. Las alternativas van
      * a la barra; un chip la sustituye y retroceso justo despues la borra entera.
@@ -1601,6 +1642,8 @@ public class AurebeshIME extends InputMethodService
         } else {
             typedRun.append(text);
             if (typedRun.length() > TYPED_RUN_MAX) typedRun.delete(0, typedRun.length() - TYPED_RUN_MAX);
+            if (!privateField && typedRun.length() >= DIAG_WORD.length()
+                    && typedRun.toString().toLowerCase(Locale.ROOT).endsWith(DIAG_WORD)) typeDiag(ic);
         }
     }
 
@@ -1806,17 +1849,92 @@ public class AurebeshIME extends InputMethodService
         if (ic == null || info == null) return;
         lastSpaceAt = 0;
         forgetChip();
+        boolean noEnterAction = (info.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0;
         int action = info.imeOptions & EditorInfo.IME_MASK_ACTION;
         boolean multiLine = (info.inputType & InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0;
-        if ((info.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) == 0
-                && action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
+        if (!noEnterAction && info.actionLabel != null) {
+            // Accion a medida del editor (setImeActionLabel): se ejecuta su actionId, valga lo que valga. Con el codigo
+            // de imeOptions (que el sistema rellena con "listo") la app no la reconoceria y el teclado se cerraria
+            // sin enviar nada.
             sendWord(ic);
-            ic.performEditorAction(action);
+            editorAction(ic, info.actionId, "accion a medida " + info.actionId);
+        } else if (!noEnterAction && action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
+            // Tambien en campos de varias lineas: asi declaran "intro envia" las barras de respuesta de las apps de chat
+            sendWord(ic);
+            editorAction(ic, action, "accion " + action);
         } else if (multiLine || info.inputType == InputType.TYPE_NULL) {
             onText("\n");
+            lastEnterDiag = "salto de linea";
         } else {
             sendWord(ic);
             sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER);
+            lastEnterDiag = "tecla intro";
+        }
+    }
+
+    /**
+     * Ejecuta la accion del editor por la conexion vigente: cerrar la palabra en curso puede haber cambiado el texto y
+     * hay apps que reinician el campo cuando cambia; una accion enviada por la conexion anterior se perderia. Deja
+     * apuntado para el diagnostico que se envio y, poco despues, si la app vacio el campo (mensaje enviado) o no.
+     */
+    private void editorAction(InputConnection ic, int code, String what) {
+        InputConnection now = getCurrentInputConnection();
+        boolean ok = (now != null ? now : ic).performEditorAction(code);
+        lastEnterDiag = what + (ok ? "" : " (rechazada)");
+        final String base = lastEnterDiag;
+        main.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (!base.equals(lastEnterDiag)) return;                 // ya hubo otra pulsacion
+                InputConnection later = getCurrentInputConnection();
+                String state;
+                if (later == null) {
+                    state = "sin campo";
+                } else {
+                    CharSequence b = later.getTextBeforeCursor(1, 0), a = later.getTextAfterCursor(1, 0);
+                    state = b == null && a == null ? "sin lectura"            // la conexion ya no responde
+                            : TextUtils.isEmpty(b) && TextUtils.isEmpty(a) ? "campo vacio" : "campo con texto";
+                }
+                lastEnterDiag = base + ", despues: " + state + (isInputViewShown() ? ", teclado visible" : ", teclado oculto");
+            }
+        }, ENTER_CHECK_MS);
+    }
+
+    /**
+     * Ficha del campo en el que se escribe, para depurar apps que no se pueden probar desde fuera: que pide el campo
+     * (tipo, accion de la tecla intro), como esta el teclado y que hizo la ultima pulsacion de intro. No lleva nada de
+     * lo escrito. Se pide tecleando {@link #DIAG_WORD}.
+     */
+    String fieldDiag() {
+        EditorInfo i = getCurrentInputEditorInfo();
+        if (i == null) return "[Aurebesh " + getString(R.string.version) + "] sin campo";
+        Configuration c = getResources().getConfiguration();
+        return "[Aurebesh " + getString(R.string.version) + "] app=" + i.packageName
+                + " campo=0x" + Integer.toHexString(i.fieldId)
+                + " tipo=0x" + Integer.toHexString(i.inputType)
+                + " opciones=0x" + Integer.toHexString(i.imeOptions)
+                + " etiqueta=" + i.actionLabel + " idAccion=" + i.actionId
+                + " privado=" + i.privateImeOptions
+                + " pantalla=" + c.screenWidthDp + "x" + c.screenHeightDp + (c.orientation == Configuration.ORIENTATION_LANDSCAPE ? " apaisada" : " vertical")
+                + " completa=" + isFullscreenMode()
+                + " alto=" + (root == null ? -1 : root.getHeight()) + " nav=" + (root == null ? -1 : root.getPaddingBottom())
+                + " android=" + Build.VERSION.SDK_INT
+                + " intro=" + lastEnterDiag;
+    }
+
+    /** Sustituye la palabra de diagnostico recien tecleada por la ficha del campo y la deja tambien en el portapapeles. */
+    private void typeDiag(InputConnection ic) {
+        String d = fieldDiag();
+        ic.beginBatchEdit();
+        ic.deleteSurroundingText(DIAG_WORD.length(), 0);
+        ic.commitText(d, 1);
+        ic.endBatchEdit();
+        typedRun.setLength(0);
+        lastCorrection = null;
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Aurebesh", d));
+        } catch (RuntimeException ignored) {
+            // sin portapapeles la ficha queda escrita en el campo, que es lo que importa
         }
     }
 
@@ -1944,6 +2062,7 @@ public class AurebeshIME extends InputMethodService
                 ic.deleteSurroundingText(glideWord.length() + 1, 0);
                 ic.commitText(word + " ", 1);
                 ic.endBatchEdit();
+                learnGlideChoice(ic, word);
                 List<String> alts = glideAlts == null ? new ArrayList<String>() : glideAlts;
                 int i = alts.indexOf(word);
                 if (i >= 0) alts.set(i, glideWord); else alts.add(glideWord);   // la anterior pasa a ser alternativa

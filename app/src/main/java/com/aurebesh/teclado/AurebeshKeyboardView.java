@@ -289,6 +289,7 @@ public final class AurebeshKeyboardView extends View {
     private BlurMaskFilter trailBlur;                                 // halo difuminado, solo sin aceleracion por hardware
     private volatile SwipeDecoder decoder;          // indice del idioma y la geometria actuales (se rehace si cambian)
     private Future<?> glideTask;                    // ultima tarea de reconocimiento (para pruebas)
+    private GlideContext glideContext;              // quien sabe la palabra anterior (el servicio), o null
     private static ExecutorService glideExecutor;
 
     public AurebeshKeyboardView(Context context) {
@@ -547,6 +548,15 @@ public final class AurebeshKeyboardView extends View {
     }
 
     boolean isGlideEnabled() { return glideEnabled; }
+
+    /** Contexto del deslizado: lo que hay escrito justo antes, para preferir la palabra que suele seguirle. */
+    public interface GlideContext {
+        /** Palabra anterior al cursor en minusculas, "&lt;s&gt;" al inicio de frase, o null si no se sabe o no aplica. */
+        String previousWord();
+    }
+
+    /** Fuente del contexto del deslizado (null = reconocer sin contexto). Se consulta al soltar cada trazo. */
+    public void setGlideContext(GlideContext c) { glideContext = c; }
 
     /** Color de la hoja del sable de la estela (ARGB; el nucleo siempre es blanco). Cambia en vivo. */
     public void setSaber(int argb) {
@@ -3110,8 +3120,12 @@ public final class AurebeshKeyboardView extends View {
         final float[] x = java.util.Arrays.copyOf(strokeX, n), y = java.util.Arrays.copyOf(strokeY, n);
         final long[] t = java.util.Arrays.copyOf(strokeT, n);
         boolean shortStroke = len < 2.5f * downKey.rect.width();
+        String prev = null;
+        if (glideContext != null) {
+            try { prev = glideContext.previousWord(); } catch (RuntimeException ignored) { prev = null; }   // sin contexto se reconoce igual
+        }
         glideTask = glideExecutor().submit(new GlideJob(getContext().getApplicationContext(), language, geo, x, y, t, caseMode,
-                shortStroke ? tapKey : null));
+                shortStroke ? tapKey : null, prev));
     }
 
     /**
@@ -3148,10 +3162,13 @@ public final class AurebeshKeyboardView extends View {
         private final long[] t;
         private final int caseMode;
         private final Key fallback;          // tecla que se escribe si un trazo corto no da ninguna palabra
+        private final String prev;           // palabra anterior (contexto), o null
 
-        GlideJob(Context ctx, String lang, SwipeDecoder.Geometry geo, float[] x, float[] y, long[] t, int caseMode, Key fallback) {
+        GlideJob(Context ctx, String lang, SwipeDecoder.Geometry geo, float[] x, float[] y, long[] t, int caseMode, Key fallback,
+                 String prev) {
             this.ctx = ctx; this.lang = lang; this.geo = geo; this.x = x; this.y = y; this.t = t; this.caseMode = caseMode;
             this.fallback = fallback;
+            this.prev = prev;
         }
 
         @Override public void run() {
@@ -3163,7 +3180,11 @@ public final class AurebeshKeyboardView extends View {
                     dec = new SwipeDecoder(d, geo);
                     decoder = dec;
                 }
-                words = dec.decode(x, y, t, x.length);
+                Bigrams context = null;
+                if (prev != null) {
+                    try { context = Bigrams.get(ctx, lang); } catch (RuntimeException ignored) { context = null; }
+                }
+                words = dec.decode(x, y, t, x.length, prev, context);
             } catch (Exception ex) {
                 words = Collections.emptyList();            // sin diccionario no hay deslizado; el teclado sigue
             }

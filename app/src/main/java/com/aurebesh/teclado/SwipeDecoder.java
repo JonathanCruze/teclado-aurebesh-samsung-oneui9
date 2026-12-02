@@ -6,8 +6,10 @@ import java.util.Set;
 
 /**
  * Reconocedor de escritura deslizando el dedo (estilo SHARK2): compara el trazo del usuario con la
- * polilinea ideal de cada palabra del nucleo del diccionario (los centros de sus teclas) en dos canales, posicion
- * y forma, y suma la frecuencia de la palabra en la misma escala que {@code Dictionary} (ln del rango).
+ * polilinea ideal de cada palabra del diccionario (los centros de sus teclas) en posicion y forma, y suma la
+ * frecuencia de la palabra en la misma escala que {@code Dictionary} (ln del rango). Tolera que el trazo empiece o
+ * acabe en la tecla vecina ({@link #END_RADIUS}, {@link #END_SIGMA}), da mas peso a la geometria en los trazos largos
+ * ({@link #LEN_GAIN_KEYS}) y, si se le dice la palabra anterior, prefiere la que suele seguirla ({@link #CTX_WEIGHT}).
  * <p>
  * El indice se construye una vez por (diccionario, geometria de teclas): secuencias de teclas empaquetadas
  * en un {@code byte[]}, longitud ideal de cada palabra y cubos por (primera letra, ultima letra). Una vez
@@ -35,8 +37,18 @@ final class SwipeDecoder {
     static final float SIGMA_FAR = 1.0f;
     /** Peso de los dos primeros y los dos ultimos puntos en el canal de posicion. */
     static final float END_WEIGHT = 3f;
-    /** Radio, en anchos de tecla, para elegir las posibles primera y ultima tecla del trazo. */
-    static final float END_RADIUS = 0.8f;
+    /**
+     * Radio, en anchos de tecla, para elegir las posibles primera y ultima tecla del trazo. Con 0.8 (hasta la 2.8) la
+     * palabra ni se consideraba si el dedo empezaba o acababa en la mitad lejana de la tecla vecina: era la primera
+     * causa de fallo con ruido de dedo creible. 1.5 cubre la vecina entera; lo que cuesta alejarse lo pone END_SIGMA.
+     */
+    static final float END_RADIUS = 1.5f;
+    /**
+     * En los trazos cortos el radio sigue siendo el de siempre: hasta END_SHORT_KEYS teclas de largo vale END_RADIUS_SHORT
+     * y crece hasta END_RADIUS a las END_LONG_KEYS. En una palabra de dos letras los extremos son toda la informacion
+     * (y un toque que resbala no debe encontrar mas palabras que antes).
+     */
+    static final float END_RADIUS_SHORT = 0.8f, END_SHORT_KEYS = 2.5f, END_LONG_KEYS = 3.5f;
     /** Tolerancia de longitud: max(LEN_TOL_KEYS * keyW, LEN_TOL_FRAC * longitud del trazo). */
     static final float LEN_TOL_KEYS = 1.5f;
     static final float LEN_TOL_FRAC = 0.30f;
@@ -46,9 +58,15 @@ final class SwipeDecoder {
     /** Pausa minima (ms) y desplazamiento maximo (anchos de tecla) que insinuan una letra doble. */
     static final long DWELL_MS = 150;
     static final float DWELL_MOVE = 0.25f;
+    /** Las pausas a menos de esto (anchos de tecla) del principio o del final del trazo no cuentan. */
+    static final float DWELL_END = 0.8f;
     /** La pausa se atribuye a la tecla cuyo centro queda a menos de esto (anchos de tecla). */
     static final float DWELL_RADIUS = 0.6f;
-    /** Ajuste de puntuacion por pausa: a favor de la letra doble, en contra de la simple. */
+    /**
+     * Ajuste de puntuacion por pausa: a favor de la palabra que lleva esa letra doble. A la que la lleva simple ya no
+     * se le resta nada: pararse a buscar la letra siguiente es lo normal en una palabra dificil, y ese castigo hacia
+     * ganar a palabras que ni pasaban por la tecla.
+     */
     static final float DWELL_BONUS = 2.0f;
     /** Lado del bucle con el que se dibuja una letra doble en la plantilla (fraccion de la tecla). */
     static final float LOOP = 0.25f;
@@ -60,8 +78,27 @@ final class SwipeDecoder {
     static final int PERSONAL_RANK = 2000;
     /** Rango ficticio de una entrada larga del lexico Star Wars (mas de cinco letras), como SW_LONG_SCORE del diccionario. */
     static final int SAGA_RANK = 800;
+    /**
+     * Desviacion (anchos de tecla, fuera del tunel) de un termino propio para la distancia entre los extremos del trazo
+     * y la primera y ultima tecla de la palabra; 0 lo apaga. Con el radio de {@link #END_RADIUS} ampliado, es lo que hace
+     * que empezar en la tecla vecina cueste, pero no impida, la palabra.
+     */
+    static final float END_SIGMA = 0.3f;
+    /**
+     * Los trazos de mas de estas teclas de largo multiplican su puntuacion geometrica por longitud / LEN_GAIN_KEYS
+     * (hasta {@link #LEN_GAIN_MAX}); 0 lo apaga. El error de posicion es una media sobre todo el trazo: en una palabra
+     * larga, una letra de mas o de menos se diluia y ganaba la forma mas frecuente ("interrumpida" -> "interrumpa").
+     */
+    static final float LEN_GAIN_KEYS = 6f;
+    static final float LEN_GAIN_MAX = 3f;
+    /** Peso de la bonificacion de {@link Bigrams#bonus} (contexto de la palabra anterior) en la puntuacion; 0 lo apaga. */
+    static final float CTX_WEIGHT = 2f;
+    /** Seguidoras de la palabra anterior que se consultan como mucho. */
+    static final int CTX_MAX = 24;
+    /** Rango ficticio de un nombre propio de la lista del idioma que no esta en el diccionario (o esta mas abajo). */
+    static final int PROPER_RANK = 3000;
 
-    private static final int TOP = MAX_RESULTS + 4;     // candidatos conservados antes de filtrar
+    private static final int TOP = MAX_RESULTS + 8;     // candidatos conservados antes de filtrar
     private static final int MAX_DWELLS = 4;
     private static final int TEMPLATE_CAP = MAX_WORD * 4 + 4;
 
@@ -115,6 +152,14 @@ final class SwipeDecoder {
     private final float[] idealLen;          // longitud de la polilinea ideal, en px
     private final byte[] doubles;            // numero de letras dobles de cada palabra
     private final int[][] bucket;            // [primera * keys + ultima] -> rangos, de mas a menos frecuente
+    private final String[] properWord;       // nombres propios fuera del indice (minusculas, con tildes)
+    private final byte[][] properSeq;        // sus secuencias de teclas
+    private final float[] properLen;         // y la longitud ideal de cada una
+    private final byte[] properDbl;
+
+    // Ajustes por instancia: valen las constantes; el banco de pruebas los cambia en su propio reconocedor para comparar
+    float endRadius = END_RADIUS, endSigma = END_SIGMA, lenGainKeys = LEN_GAIN_KEYS, ctxWeight = CTX_WEIGHT;
+    private boolean v28;                     // reproduce el reconocedor de la 2.8 (solo para el banco de pruebas)
 
     // Buffers de trabajo (reutilizados; de ahi que decode este sincronizado)
     private final float[] ux = new float[N], uy = new float[N], nux = new float[N], nuy = new float[N];
@@ -126,18 +171,23 @@ final class SwipeDecoder {
     private final int[] dwellKeys = new int[MAX_DWELLS];
     private final int[] startKeys = new int[8], endKeys = new int[8];
     private final byte[] tmpSeq = new byte[MAX_WORD];
+    private final int[] ctxRank = new int[CTX_MAX];
     private float lastLoc;                                   // error de posicion del ultimo candidato puntuado
+    private float gain = 1f;                                 // factor de longitud del trazo en curso
 
     /**
      * Construye el indice para un diccionario y una geometria (unas decenas de ms; hacerlo fuera del hilo principal).
-     * Entran las palabras de {@link Dictionary#glideSize}: el nucleo y las formas nuevas mas usadas de la lista
-     * espanola ampliada; las mas raras alargarian cada trazo sin que casi nadie las deslice.
+     * Entran las palabras de {@link Dictionary#glideSize} (toda la lista) y, aparte, los nombres propios del idioma
+     * que la lista no trae ({@link Dictionary#glideProper}).
      */
-    SwipeDecoder(Dictionary dict, Geometry geo) {
+    SwipeDecoder(Dictionary dict, Geometry geo) { this(dict, geo, dict.glideSize()); }
+
+    /** Como el anterior, indexando solo las {@code count} palabras mas frecuentes (para pruebas). */
+    SwipeDecoder(Dictionary dict, Geometry geo, int count) {
         this.dict = dict;
         this.geo = geo;
         keys = geo.letter.length;
-        int count = dict.glideSize();
+        count = Math.max(0, Math.min(count, dict.size()));
         offset = new int[count + 1];
         idealLen = new float[count];
         doubles = new byte[count];
@@ -190,6 +240,64 @@ final class SwipeDecoder {
             int b = seq[offset[r]] * keys + seq[offset[r + 1] - 1];
             bucket[b][fill[b]++] = r;
         }
+        // Nombres propios y marcas del idioma que la lista no trae (o trae muy abajo): pocos, se recorren enteros
+        String[] props = dict.glideProper();
+        ArrayList<String> pw = new ArrayList<>();
+        ArrayList<byte[]> ps = new ArrayList<>();
+        for (int i = 0; i < props.length; i++) {
+            String p = props[i];
+            int own = dict.rankOf(p), twin = dict.rankOf(Dictionary.deaccent(p));
+            if ((own >= 0 && own < count && own <= PROPER_RANK) || (twin >= 0 && twin < count && twin <= PROPER_RANK)) continue;
+            int m = keySeq(p, tmpSeq);
+            if (m < 2) continue;
+            pw.add(p);
+            ps.add(java.util.Arrays.copyOf(tmpSeq, m));
+        }
+        properWord = pw.toArray(new String[0]);
+        properSeq = ps.toArray(new byte[0][]);
+        properLen = new float[properWord.length];
+        properDbl = new byte[properWord.length];
+        for (int i = 0; i < properWord.length; i++) {
+            byte[] s = properSeq[i];
+            properLen[i] = polylineLength(s, s.length);
+            int dbl = 0;
+            for (int k = 1; k < s.length; k++) if (s[k] == s[k - 1]) dbl++;
+            properDbl[i] = (byte) dbl;
+        }
+    }
+
+    /** Secuencia de teclas de una palabra en {@code out}; devuelve su longitud, o -1 si alguna letra no tiene tecla. */
+    private int keySeq(String word, byte[] out) {
+        String plain = Dictionary.deaccent(word);
+        int m = 0;
+        for (int i = 0; i < plain.length(); i++) {
+            char ch = plain.charAt(i);
+            if (ch == '\u00df') {
+                int k = geo.indexOf('s');
+                if (k < 0 || m + 2 > out.length) return -1;
+                out[m++] = (byte) k;
+                out[m++] = (byte) k;
+                continue;
+            }
+            if (ch == '\u00fc' && geo.indexOf('\u00fc') < 0) ch = 'u';
+            int k = geo.indexOf(ch);
+            if (k < 0 || m >= out.length) return -1;
+            out[m++] = (byte) k;
+        }
+        return m;
+    }
+
+    /**
+     * Deja este reconocedor como el de la version 2.8: extremos a 0.8 teclas, sin ganancia por longitud, sin contexto,
+     * sin nombres propios aparte y con el castigo por pausa. Solo para que el banco de pruebas compare antes y despues
+     * con los mismos trazos (construyase ademas con las palabras que indexaba la 2.8: nucleo + 40 000).
+     */
+    void comoLa28() {
+        endRadius = 0.8f;
+        endSigma = 0f;
+        lenGainKeys = 0f;
+        ctxWeight = 0f;
+        v28 = true;
     }
 
     /** El indice sirve para este diccionario y esta geometria tal cual. */
@@ -215,7 +323,15 @@ final class SwipeDecoder {
      * palabras, la mejor primero, en la forma del diccionario (con tildes; las contracciones inglesas con
      * apostrofo). Lista vacia si el gesto no se parece a ninguna palabra. Sin reservas en el bucle caliente.
      */
-    synchronized List<String> decode(float[] x, float[] y, long[] t, int n) {
+    synchronized List<String> decode(float[] x, float[] y, long[] t, int n) { return decode(x, y, t, n, null, null); }
+
+    /**
+     * Como {@link #decode(float[], float[], long[], int)}, con contexto: {@code prev} es la palabra anterior ("&lt;s&gt;" al
+     * inicio de frase; null si no se sabe) y {@code bigrams} la tabla del idioma (null = sin contexto). Las seguidoras
+     * habituales de {@code prev} que casan con el trazo ganan {@link #CTX_WEIGHT} x {@link Bigrams#bonus}: tras "muchas",
+     * un trazo dudoso es "gracias".
+     */
+    synchronized List<String> decode(float[] x, float[] y, long[] t, int n, String prev, Bigrams bigrams) {
         List<String> out = new ArrayList<>(MAX_RESULTS + 1);
         if (n < 2 || keys == 0) return out;
         float keyW = geo.keyW;
@@ -227,13 +343,40 @@ final class SwipeDecoder {
         if (len <= 0) return out;
         resample(x, y, n, ux, uy);
         normalize(ux, uy, nux, nuy, keyW);
-        int ns = keysNear(x[0], y[0], END_RADIUS * keyW, startKeys);
-        int ne = keysNear(x[n - 1], y[n - 1], END_RADIUS * keyW, endKeys);
+        float radius = endRadius;
+        if (radius > END_RADIUS_SHORT) {                    // los trazos cortos, con el radio corto
+            float f = (len / keyW - END_SHORT_KEYS) / (END_LONG_KEYS - END_SHORT_KEYS);
+            radius = END_RADIUS_SHORT + Math.max(0f, Math.min(1f, f)) * (radius - END_RADIUS_SHORT);
+        }
+        int ns = keysNear(x[0], y[0], radius * keyW, startKeys);
+        int ne = keysNear(x[n - 1], y[n - 1], radius * keyW, endKeys);
         int dwells = findDwells(x, y, t, n, keyW, dwellKeys);
         float lenTol = Math.max(LEN_TOL_KEYS * keyW, LEN_TOL_FRAC * len);
         float loopLen = 2 * LOOP * (geo.keyW + geo.keyH) * 2;     // perimetro aproximado de un bucle
         int maxLetters = (int) (len / keyW) + 3;
+        gain = lenGainKeys > 0 ? Math.max(1f, Math.min(LEN_GAIN_MAX, len / (lenGainKeys * keyW))) : 1f;
         int found = 0;
+        // Contexto: las seguidoras habituales de la palabra anterior se puntuan primero, con su bonificacion
+        int ctxN = 0;
+        if (prev != null && bigrams != null && ctxWeight > 0) {
+            List<String> next = bigrams.next(prev, CTX_MAX);
+            for (int i = 0; i < next.size() && ctxN < ctxRank.length; i++) {
+                String w = next.get(i);
+                float bonus = (float) bigrams.bonus(prev, w);
+                if (bonus <= 0) continue;
+                int r = dict.rankOf(w);
+                if (r >= 0 && r < idealLen.length && offset[r + 1] > offset[r]) {
+                    ctxRank[ctxN++] = r;
+                    if (!eligible(r, ns, ne, len, lenTol, loopLen, maxLetters)) continue;
+                    boolean learned = r >= dict.coreSize() && r > PERSONAL_RANK && dict.personal().contains(w);
+                    float s = score(offset[r], offset[r + 1] - offset[r], doubles[r], dwells)
+                            + (float) Math.log((learned ? PERSONAL_RANK : r) + 1) - ctxWeight * bonus;
+                    found = insert(found, r, null, s, lastLoc);
+                } else if (r < 0 && (dict.personal().contains(w) || dict.properForm(w) != null)) {
+                    found = extra(w, (float) Math.log(PERSONAL_RANK + 1) - ctxWeight * bonus, found, maxLetters, ns, ne, len, lenTol, loopLen, dwells);
+                }
+            }
+        }
         for (int a = 0; a < ns; a++) {
             for (int b = 0; b < ne; b++) {
                 int[] ranks = bucket[startKeys[a] * keys + endKeys[b]];
@@ -246,6 +389,7 @@ final class SwipeDecoder {
                             || (doubles[r] > 0 && Math.abs(il + doubles[r] * loopLen - len) <= lenTol);
                     if (!lenOk) continue;
                     if (found >= TOP && Math.log(r + 1) - DWELL_BONUS * dwells >= topScore[TOP - 1]) continue;   // ni perfecto entraria
+                    if (ctxN > 0 && contains(ctxRank, ctxN, r)) continue;                                       // ya puntuada con su contexto
                     float s = score(off, wl, doubles[r], dwells);
                     s += (float) Math.log(r + 1);
                     found = insert(found, r, null, s, lastLoc);
@@ -271,6 +415,19 @@ final class SwipeDecoder {
             if (own >= 0 && own <= rank) continue;                       // ya indexada con mejor rango
             found = extra(w, (float) Math.log(rank + 1), found, maxLetters, ns, ne, len, lenTol, loopLen, dwells);
         }
+        if (!v28 && properWord.length > 0) {
+            float prLog = (float) Math.log(PROPER_RANK + 1);
+            for (int i = 0; i < properWord.length; i++) {
+                byte[] s = properSeq[i];
+                int wl = s.length, dbl = properDbl[i];
+                if (wl > maxLetters || !contains(startKeys, ns, s[0]) || !contains(endKeys, ne, s[wl - 1])) continue;
+                float il = properLen[i];
+                if (Math.abs(il - len) > lenTol && !(dbl > 0 && Math.abs(il + dbl * loopLen - len) <= lenTol)) continue;
+                if (dict.properForm(properWord[i]) == null) continue;      // el usuario la guardo en minusculas: va con las aprendidas
+                float sc = scoreSeq(s, 0, wl, dbl, dwells) + prLog;
+                found = insert(found, -1, properWord[i], sc, lastLoc);
+            }
+        }
         if (found == 0) return out;
         // Filtro de palabras vetadas y rechazo del gesto
         int first = -1;
@@ -280,7 +437,7 @@ final class SwipeDecoder {
             first = i;
             break;
         }
-        if (first < 0 || topScore[first] > REJECT_SCORE || topLoc[first] > REJECT_LOC) return out;
+        if (first < 0 || topScore[first] > REJECT_SCORE * gain || topLoc[first] > REJECT_LOC) return out;
         for (int i = first; i < found && out.size() < MAX_RESULTS; i++) {
             String w = topWord[i] != null ? topWord[i] : dict.word(topRank[i]);
             if (dict.vetoed(w) || out.contains(w)) continue;
@@ -344,7 +501,7 @@ final class SwipeDecoder {
     private int findDwells(float[] x, float[] y, long[] t, int n, float keyW, int[] out) {
         int count = 0;
         float maxMove2 = DWELL_MOVE * DWELL_MOVE;            // distancias al cuadrado en teclas
-        float end2 = END_RADIUS * END_RADIUS;
+        float end2 = DWELL_END * DWELL_END;
         int i = 0;
         while (i < n - 1 && count < out.length) {
             int j = i + 1;
@@ -409,21 +566,31 @@ final class SwipeDecoder {
                 if (s[off + i] == k) { has = true; if (i > 0 && s[off + i - 1] == k) twice = true; }
             }
             if (twice) best -= DWELL_BONUS;
-            else if (has) best += DWELL_BONUS;
+            else if (has && v28) best += DWELL_BONUS;
         }
         return best;
     }
 
-    /** Dos canales gaussianos sobre la plantilla tx,ty[0..m); deja el error de posicion en lastLoc. */
+    /** La palabra de rango {@code r} puede ser este trazo: empieza y acaba cerca de sus extremos y su longitud cabe. */
+    private boolean eligible(int r, int ns, int ne, float len, float lenTol, float loopLen, int maxLetters) {
+        int off = offset[r], wl = offset[r + 1] - off;
+        if (wl == 0 || wl > maxLetters) return false;
+        if (!contains(startKeys, ns, seq[off]) || !contains(endKeys, ne, seq[off + wl - 1])) return false;
+        float il = idealLen[r];
+        return Math.abs(il - len) <= lenTol || (doubles[r] > 0 && Math.abs(il + doubles[r] * loopLen - len) <= lenTol);
+    }
+
+    /** Canales gaussianos sobre la plantilla tx,ty[0..m); deja el error de posicion en lastLoc. */
     private float channels(int m) {
         resample(tx, ty, m, rx, ry);
         normalize(rx, ry, ntx, nty, geo.keyW);
         float keyW = geo.keyW;
-        float loc = 0, wsum = 0, shape = 0, far = 0;
+        float loc = 0, wsum = 0, shape = 0, far = 0, ends = 0;
         for (int i = 0; i < N; i++) {
             float w = (i < 2 || i >= N - 2) ? END_WEIGHT : 1f;
             float ex = (ux[i] - rx[i]) / keyW, ey = (uy[i] - ry[i]) / geo.keyY;   // en teclas, cada eje con su tamano
             float d = (float) Math.sqrt(ex * ex + ey * ey) - TUNNEL;
+            if (d > 0 && (i == 0 || i == N - 1)) ends += d * d;
             if (d > 0) { loc += w * d; if (d > far) far = d; }
             wsum += w;
             float sx = nux[i] - ntx[i], sy = nuy[i] - nty[i];
@@ -433,7 +600,9 @@ final class SwipeDecoder {
         shape /= N;
         lastLoc = loc;
         float a = loc / SIGMA_LOC, b = shape / SIGMA_SHAPE, f = far / SIGMA_FAR;
-        return 0.5f * (a * a + b * b + f * f);
+        float cost = 0.5f * (a * a + b * b + f * f);
+        if (endSigma > 0) cost += 0.5f * ends / (endSigma * endSigma);
+        return cost * gain;
     }
 
     /**

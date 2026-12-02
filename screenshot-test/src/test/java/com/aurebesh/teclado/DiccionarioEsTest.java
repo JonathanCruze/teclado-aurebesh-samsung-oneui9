@@ -238,13 +238,12 @@ public class DiccionarioEsTest {
     }
 
     @Test
-    public void elDeslizadoTomaLasFormasNuevasMasUsadas() throws IOException {
+    public void elDeslizadoTomaTodaLaLista() throws IOException {
         Application app = (Application) RuntimeEnvironment.getApplication();
-        assertTrue(es.glideSize() > es.coreSize() && es.glideSize() < es.size());
-        for (String w : new String[]{"platicamos", "depositaron", "checando", "rentamos", "estaciono"}) {
+        assertEquals("se desliza toda la lista, tambien las formas menos usadas", es.size(), es.glideSize());
+        for (String w : new String[]{"platicamos", "depositaron", "checando", "rentamos", "estaciono", "chéquelo", "tianguis", "jitomate"}) {
             assertTrue(w + " se puede deslizar: " + es.rankOf(w), es.rankOf(w) >= es.coreSize() && es.rankOf(w) < es.glideSize());
         }
-        assertTrue("las ultimas, sin uso en los subtitulos, no", es.rankOf("chéquelo") >= es.glideSize());
         for (String lang : new String[]{"en", "de"}) assertEquals(lang, 40000, Dictionary.get(app, lang).glideSize());
     }
 
