@@ -75,20 +75,20 @@ public class LearningTest {
     @Test
     public void newWordTypedOnceIsNotLearned() {
         Learning l = fresh(T0);
-        assertFalse(session(l, "xochitl", Prefs.learnUses(app)));   // 3 por defecto
-        assertEquals(1, l.uses("xochitl"));
-        assertFalse(es.isPersonal("xochitl"));
+        assertFalse(session(l, "tzintzun", Prefs.learnUses(app)));   // 3 por defecto
+        assertEquals(1, l.uses("tzintzun"));
+        assertFalse(es.isPersonal("tzintzun"));
     }
 
     @Test
     public void learnedAfterThreeDistinctSessionsByDefault() {
         assertEquals(3, Prefs.learnUses(app));
         Learning l = fresh(T0);
-        assertFalse(session(l, "Xochitl", 3));           // con mayuscula inicial: cuenta igual, en minusculas
-        assertFalse(session(l, "xochitl", 3));
-        assertEquals(2, l.uses("xochitl"));
-        assertTrue(session(l, "xochitl", 3));            // tercer mensaje: entra y deja de ser candidata
-        assertEquals(0, l.uses("xochitl"));
+        assertFalse(session(l, "Tzintzun", 3));           // con mayuscula inicial: cuenta igual, en minusculas
+        assertFalse(session(l, "tzintzun", 3));
+        assertEquals(2, l.uses("tzintzun"));
+        assertTrue(session(l, "tzintzun", 3));            // tercer mensaje: entra y deja de ser candidata
+        assertEquals(0, l.uses("tzintzun"));
     }
 
     @Test
@@ -102,8 +102,8 @@ public class LearningTest {
         Prefs.get(app).edit().putInt(Prefs.LEARN_USES, 5).apply();
         assertEquals(5, Prefs.learnUses(app));
         Learning five = fresh(T0);
-        for (int i = 0; i < 4; i++) assertFalse("uso " + (i + 1), session(five, "xochitl", Prefs.learnUses(app)));
-        assertTrue(session(five, "xochitl", Prefs.learnUses(app)));
+        for (int i = 0; i < 4; i++) assertFalse("uso " + (i + 1), session(five, "tzintzun", Prefs.learnUses(app)));
+        assertTrue(session(five, "tzintzun", Prefs.learnUses(app)));
 
         Prefs.get(app).edit().putInt(Prefs.LEARN_USES, 4).apply();   // valor fuera del contrato: vuelve al 3
         assertEquals(3, Prefs.learnUses(app));
@@ -113,14 +113,14 @@ public class LearningTest {
     public void twoUsesInTheSameSessionCountOnce() {
         Learning l = fresh(T0);
         l.beginSession();
-        assertFalse(l.note(es, "xochitl", 2, false));
-        assertFalse(l.note(es, "xochitl", 2, false));     // misma sesion, misma palabra: no suma
-        assertFalse(l.note(es, "Xochitl", 2, false));
-        assertEquals(1, l.uses("xochitl"));
+        assertFalse(l.note(es, "tzintzun", 2, false));
+        assertFalse(l.note(es, "tzintzun", 2, false));     // misma sesion, misma palabra: no suma
+        assertFalse(l.note(es, "Tzintzun", 2, false));
+        assertEquals(1, l.uses("tzintzun"));
         l.newMessage();                                   // intro o accion: otro mensaje en el mismo campo
-        assertTrue(l.note(es, "xochitl", 2, false));
+        assertTrue(l.note(es, "tzintzun", 2, false));
         l.endSession();
-        assertEquals(0, l.uses("xochitl"));
+        assertEquals(0, l.uses("tzintzun"));
     }
 
     @Test
@@ -144,7 +144,7 @@ public class LearningTest {
         assertTrue(Learning.looksLikeTypo(es, "holaa"));          // una letra de mas
         assertTrue(Learning.looksLikeTypo(es, "cancion"));        // la misma sin tilde
         assertTrue(Learning.looksLikeTypo(es, "hóla"));           // con una tilde de mas
-        assertFalse(Learning.looksLikeTypo(es, "xochitl"));
+        assertFalse(Learning.looksLikeTypo(es, "tzintzun"));
         assertFalse(Learning.looksLikeTypo(es, "aurebesh"));
         Learning l = fresh(T0);
         for (int i = 0; i < 5; i++) assertFalse(session(l, "holq", 2));
@@ -189,7 +189,7 @@ public class LearningTest {
         assertFalse(Learning.wellFormed("hola mundo"));
         assertFalse(Learning.wellFormed(null));
         assertFalse(Learning.wellFormed("abcdefghijklmnopqrstuvwxyzabcde"));   // mas de 30
-        assertTrue(Learning.wellFormed("Xochitl"));
+        assertTrue(Learning.wellFormed("Tzintzun"));
         assertTrue(Learning.wellFormed("señorón"));
         assertTrue(Learning.wellFormed("groß"));
         assertTrue(Learning.wellFormed("über"));
@@ -215,8 +215,8 @@ public class LearningTest {
         assertFalse(Learning.eligible(es, "coruscant"));
         es.setStarWars(true);
         assertFalse(Learning.eligible(es, "coruscant"));
-        assertFalse(Learning.eligible(null, "xochitl"));          // sin diccionario no se decide
-        assertTrue(Learning.eligible(es, "xochitl"));
+        assertFalse(Learning.eligible(null, "tzintzun"));          // sin diccionario no se decide
+        assertTrue(Learning.eligible(es, "tzintzun"));
         Learning l = fresh(T0);
         assertFalse(session(l, "hola", 1));
         assertEquals(0, l.pendingCount());
@@ -227,40 +227,40 @@ public class LearningTest {
     @Test
     public void candidatesLiveInTheirOwnFileAndSurviveReload() {
         Learning l = fresh(T0);
-        assertFalse(session(l, "xochitl", 3));
+        assertFalse(session(l, "tzintzun", 3));
         File f = new File(app.getFilesDir(), Learning.FILE);
         assertTrue("archivo propio tras cerrar la sesion", f.exists());
         assertTrue("no toca las preferencias", Prefs.get(app).getString(Prefs.CANDIDATES, "").isEmpty());
         assertTrue(Prefs.learnedWords(app).isEmpty());
 
         Learning again = fresh(T0 + DAY);                          // otro arranque del servicio
-        assertEquals(1, again.uses("xochitl"));
-        assertFalse(session(again, "xochitl", 3));
-        assertEquals(2, again.uses("xochitl"));
+        assertEquals(1, again.uses("tzintzun"));
+        assertFalse(session(again, "tzintzun", 3));
+        assertEquals(2, again.uses("tzintzun"));
 
         Learning.clear(app);
         assertFalse(f.exists());
-        assertEquals(0, fresh(T0 + DAY).uses("xochitl"));
+        assertEquals(0, fresh(T0 + DAY).uses("tzintzun"));
     }
 
     @Test
     public void candidatesUnseenForThirtyDaysAreForgotten() {
         Learning l = fresh(T0);
-        assertFalse(session(l, "xochitl", 3));                    // vista el dia 0
+        assertFalse(session(l, "tzintzun", 3));                    // vista el dia 0
         l.setClock(T0 + 20 * DAY);
         assertFalse(session(l, "aurebesh", 3));                   // vista el dia 20
-        assertEquals(1, l.uses("xochitl"));
+        assertEquals(1, l.uses("tzintzun"));
 
         Learning later = fresh(T0 + 31 * DAY);                    // 31 dias despues
         later.beginSession();
-        assertEquals("sin verse en 30 dias se olvida", 0, later.uses("xochitl"));
+        assertEquals("sin verse en 30 dias se olvida", 0, later.uses("tzintzun"));
         assertEquals("la vista hace 11 dias sigue", 1, later.uses("aurebesh"));
         assertEquals(1, later.pendingCount());
         later.endSession();
 
         // y la cuenta vuelve a empezar desde cero para la olvidada
-        assertFalse(session(later, "xochitl", 3));
-        assertEquals(1, later.uses("xochitl"));
+        assertFalse(session(later, "tzintzun", 3));
+        assertEquals(1, later.uses("tzintzun"));
     }
 
     @Test
