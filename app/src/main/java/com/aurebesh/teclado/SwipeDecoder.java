@@ -156,6 +156,9 @@ final class SwipeDecoder {
     private final byte[][] properSeq;        // sus secuencias de teclas
     private final float[] properLen;         // y la longitud ideal de cada una
     private final byte[] properDbl;
+    private final float[] properLog;         // ln(rango ficticio + 1) de cada una
+    private final boolean[] properRegional;  // es de la lista de Mexico, no un nombre propio
+    private final java.util.BitSet dailyRank = new java.util.BitSet();      // rangos del indice que deslizan con Dictionary.GLIDE_DAILY
 
     // Ajustes por instancia: valen las constantes; el banco de pruebas los cambia en su propio reconocedor para comparar
     float endRadius = END_RADIUS, endSigma = END_SIGMA, lenGainKeys = LEN_GAIN_KEYS, ctxWeight = CTX_WEIGHT;
@@ -253,11 +256,30 @@ final class SwipeDecoder {
             pw.add(p);
             ps.add(java.util.Arrays.copyOf(tmpSeq, m));
         }
+        int properCount = pw.size();
+        // Palabras de la lista de Mexico: las que la lista general no trae van con los propios; las de su cola, con mejor nota
+        String[] regional = dict.glideRegional();
+        for (int i = 0; i < regional.length; i++) {
+            String p = regional[i];
+            int own = dict.rankOf(p);
+            if (own >= 0) {                              // de la cola de la lista: solo las de uso diario mejoran su nota
+                if (own > Dictionary.GLIDE_DAILY && own < count && dict.regionalDaily(p)) dailyRank.set(own);
+                continue;
+            }
+            int m = keySeq(p, tmpSeq);
+            if (m < 2) continue;
+            pw.add(p);
+            ps.add(java.util.Arrays.copyOf(tmpSeq, m));
+        }
         properWord = pw.toArray(new String[0]);
         properSeq = ps.toArray(new byte[0][]);
         properLen = new float[properWord.length];
         properDbl = new byte[properWord.length];
+        properLog = new float[properWord.length];
+        properRegional = new boolean[properWord.length];
         for (int i = 0; i < properWord.length; i++) {
+            properRegional[i] = i >= properCount;
+            properLog[i] = (float) Math.log((properRegional[i] ? dict.glideRegionalRank(properWord[i]) : PROPER_RANK) + 1);
             byte[] s = properSeq[i];
             properLen[i] = polylineLength(s, s.length);
             int dbl = 0;
@@ -370,7 +392,7 @@ final class SwipeDecoder {
                     if (!eligible(r, ns, ne, len, lenTol, loopLen, maxLetters)) continue;
                     boolean learned = r >= dict.coreSize() && r > PERSONAL_RANK && dict.personal().contains(w);
                     float s = score(offset[r], offset[r + 1] - offset[r], doubles[r], dwells)
-                            + (float) Math.log((learned ? PERSONAL_RANK : r) + 1) - ctxWeight * bonus;
+                            + (learned ? (float) Math.log(PERSONAL_RANK + 1) : prior(r)) - ctxWeight * bonus;
                     found = insert(found, r, null, s, lastLoc);
                 } else if (r < 0 && (dict.personal().contains(w) || dict.properForm(w) != null)) {
                     found = extra(w, (float) Math.log(PERSONAL_RANK + 1) - ctxWeight * bonus, found, maxLetters, ns, ne, len, lenTol, loopLen, dwells);
@@ -388,10 +410,11 @@ final class SwipeDecoder {
                     boolean lenOk = Math.abs(il - len) <= lenTol
                             || (doubles[r] > 0 && Math.abs(il + doubles[r] * loopLen - len) <= lenTol);
                     if (!lenOk) continue;
-                    if (found >= TOP && Math.log(r + 1) - DWELL_BONUS * dwells >= topScore[TOP - 1]) continue;   // ni perfecto entraria
+                    float prior = prior(r);
+                    if (found >= TOP && prior - DWELL_BONUS * dwells >= topScore[TOP - 1]) continue;             // ni perfecto entraria
                     if (ctxN > 0 && contains(ctxRank, ctxN, r)) continue;                                       // ya puntuada con su contexto
                     float s = score(off, wl, doubles[r], dwells);
-                    s += (float) Math.log(r + 1);
+                    s += prior;
                     found = insert(found, r, null, s, lastLoc);
                 }
             }
@@ -416,15 +439,15 @@ final class SwipeDecoder {
             found = extra(w, (float) Math.log(rank + 1), found, maxLetters, ns, ne, len, lenTol, loopLen, dwells);
         }
         if (!v28 && properWord.length > 0) {
-            float prLog = (float) Math.log(PROPER_RANK + 1);
             for (int i = 0; i < properWord.length; i++) {
                 byte[] s = properSeq[i];
                 int wl = s.length, dbl = properDbl[i];
                 if (wl > maxLetters || !contains(startKeys, ns, s[0]) || !contains(endKeys, ne, s[wl - 1])) continue;
                 float il = properLen[i];
                 if (Math.abs(il - len) > lenTol && !(dbl > 0 && Math.abs(il + dbl * loopLen - len) <= lenTol)) continue;
-                if (dict.properForm(properWord[i]) == null) continue;      // el usuario la guardo en minusculas: va con las aprendidas
-                float sc = scoreSeq(s, 0, wl, dbl, dwells) + prLog;
+                // la que el usuario guardo por su cuenta va con las aprendidas
+                if (properRegional[i] ? !dict.regionalGlide(properWord[i]) : dict.properForm(properWord[i]) == null) continue;
+                float sc = scoreSeq(s, 0, wl, dbl, dwells) + properLog[i];
                 found = insert(found, -1, properWord[i], sc, lastLoc);
             }
         }
@@ -569,6 +592,11 @@ final class SwipeDecoder {
             else if (has && v28) best += DWELL_BONUS;
         }
         return best;
+    }
+
+    /** Nota de frecuencia de la palabra de rango {@code r}: ln(rango + 1), o la de una corriente si es de uso diario en Mexico. */
+    private float prior(int r) {
+        return (float) Math.log((!v28 && dailyRank.get(r) ? Dictionary.GLIDE_DAILY : r) + 1);
     }
 
     /** La palabra de rango {@code r} puede ser este trazo: empieza y acaba cerca de sus extremos y su longitud cabe. */

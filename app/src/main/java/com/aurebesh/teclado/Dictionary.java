@@ -112,7 +112,28 @@ final class Dictionary {
      * ({@link #PERSONAL_SCORE}), porque parecerse a "palpatine" o "coruscant" rara vez es casualidad.
      */
     static final double SW_LONG_SCORE = Math.log(800);
-    /** Coste maximo hacia una entrada larga del lexico: dos errores caros ("palatino" -> "palpatine"). */
+    /**
+     * Puntuacion base, como destino de correccion, de una palabra de la lista del espanol de Mexico
+     * (res/raw/mexico_es.txt): la de una palabra de rango ~6000. Las que words_es.txt no trae valen eso; las que trae
+     * en su cola ("chido", "chamba", "neta": la lista sale de subtitulos y las deja en rangos de palabra rara) valen eso
+     * si su rango es peor, y solo a una edicion de lo escrito ({@link #regionalBoost}). Con el limite de {@link #limit}
+     * solo llega a aplicarse sola una errata barata (tecla vecina, letras bailadas, letra doblada) de una palabra de
+     * cinco letras o mas. Medido: con ln(6000) se corrigen 158 de 300 erratas de palabras nuevas sin estropear ninguna
+     * de 3000 erratas de palabras frecuentes; con ln(1500), 276 pero se estropean 17.
+     */
+    static final double REGIONAL_SCORE = Math.log(6000);
+    /**
+     * Ediciones (sin ponderar: letra de mas, de menos, cambiada o dos bailadas; las tildes no cuentan) que como mucho
+     * separan lo escrito de una correccion que se aplica sola, en espanol. La distancia ponderada dejaba pasar tres y
+     * hasta seis teclas vecinas seguidas ("tecito" -> "tesoro", "calorón" -> "campeón", "michi" -> "mucho"): a mas de
+     * dos, la candidata se queda en la cinta y se elige entre las demas. Medido en 3450 erratas de una y dos faltas: no
+     * se pierde ninguna correccion buena. No afecta a las palabras aprendidas ni al lexico Star Wars.
+     */
+    private static final int MAX_EDITS = 2;
+    /**
+     * Coste maximo con el que una entrada larga del lexico entra en la cuenta. Desde la 2.9 solo se aplica sola la que
+     * pasa {@link #swAuto} (una edicion); las demas ("palatino" -> "palpatine") se quedan en la cinta.
+     */
     private static final double SW_ED2_CUTOFF = 4.0;
     /**
      * Puntuacion (ln del rango mas el coste de la edicion) por debajo de la cual una entrada del lexico escrita en
@@ -196,7 +217,8 @@ final class Dictionary {
                 "deacuerdo", "de acuerdo", "porsupuesto", "por supuesto", "atravez", "a través", "envez", "en vez",
                 "denuevo", "de nuevo", "nisiquiera", "ni siquiera", "enmedio", "en medio", "yahora", "y ahora",
                 "porcierto", "por cierto", "derepente", "de repente", "nose", "no sé", "llendo", "yendo",
-                "coje", "coge", "cojer", "coger", "ivamos", "íbamos"};
+                "coje", "coge", "cojer", "coger", "ivamos", "íbamos",
+                "deveras", "de veras", "nimodo", "ni modo", "afuerzas", "a fuerzas"};
         for (int i = 0; i + 1 < pairs.length; i += 2) FIXED.put(pairs[i], pairs[i + 1]);
     }
 
@@ -290,6 +312,17 @@ final class Dictionary {
     // Nombres propios y marcas del idioma (res/raw/propios_*.txt): minusculas, y sin tildes si no chocan con otra palabra,
     // -> forma con su caja ("juan" -> "Juan", "mexico" -> "México", "tiktok" -> "TikTok"). No dependen del lexico Star Wars.
     private final HashMap<String, String> proper = new HashMap<>();
+    // Espanol de Mexico (res/raw/mexico_es.txt): palabras corrientes alli que la lista no trae ("godín", "michi",
+    // "tecito") o trae en su cola. Son destino de correccion a una edicion ({@link #REGIONAL_SCORE}), salvo los
+    // anglicismos y abreviaturas marcados con "=" ("shirt" no es "short"); las que la lista no trae cuentan ademas como
+    // conocidas y se completan. No cambian el orden ni los rangos de words_es.txt.
+    private final HashSet<String> regional = new HashSet<>();
+    private final HashSet<String> regionalMute = new HashSet<>();            // las marcadas con "!": se respetan y nunca se proponen
+    private final HashSet<String> regionalPassive = new HashSet<>();         // las marcadas con "=": se completan, pero no corrigen a otra
+    private final HashSet<String> regionalDaily = new HashSet<>();           // las marcadas con "+": de uso diario (pesan mas al deslizar)
+    private final HashMap<String, String> regionalPlain = new HashMap<>();   // sin tildes -> la nueva con tildes ("toper" -> "tóper")
+    private String[] regionalWords = NO_WORDS, regionalFolded = NO_WORDS;    // las nuevas, en el orden del archivo, y su forma de comparacion
+    private String[] regionalOrder = NO_WORDS;                               // todas las de la lista, en el orden del archivo
     private final String[] swFolded;                                     // las mismas en la forma de comparacion ({@link #fold})
     /**
      * Entradas que en minusculas serian un error evidente de una palabra frecuente de este idioma ({@link #SW_CASE_LIMIT}):
@@ -443,6 +476,132 @@ final class Dictionary {
         ArrayList<String> glide = new ArrayList<>();
         for (String w : swWords) if (w.length() >= SW_MIN && !ordinary(w) && !swCaseOnly.contains(w)) glide.add(w);
         swGlide = glide.toArray(new String[0]);
+        // La lista de Mexico se carga al final: las tablas de arriba (swCaseOnly) se calculan solo con words_es.txt
+        if (spanish) {
+            ArrayList<String> mx = new ArrayList<>(2048), order = new ArrayList<>(4096);
+            r = new BufferedReader(new InputStreamReader(c.getResources().openRawResource(R.raw.mexico_es), "UTF-8"));
+            try {
+                String line;
+                while ((line = r.readLine()) != null) {
+                    String w = line.trim().toLowerCase(Locale.ROOT);
+                    if (w.startsWith("#")) continue;
+                    boolean mute = w.startsWith("!");            // "!palabra": se respeta si se escribe, nunca se propone
+                    boolean passive = w.startsWith("=");         // "=palabra": conocida y completable, nunca destino de correccion
+                    boolean daily = w.startsWith("+");           // "+palabra": de uso diario, al deslizar pesa como una corriente
+                    if (mute || passive || daily) w = w.substring(1);
+                    if (w.length() < 2 || regional.contains(w)) continue;
+                    // nombres propios, lexico y palabras juntas de la tabla siguen sus reglas
+                    if (proper.containsKey(w) || swCanon.containsKey(w) || FIXED.containsKey(w)) continue;
+                    boolean listed = rankOf(w) >= 0;
+                    if ((mute || passive) && listed) continue;   // las de la lista ya tienen su veto ({@link #vetoed}) y su rango
+                    regional.add(w);
+                    order.add(w);
+                    if (mute) regionalMute.add(w);
+                    if (passive) regionalPassive.add(w);
+                    if (daily) regionalDaily.add(w);
+                    if (!listed) mx.add(w);
+                }
+            } finally {
+                r.close();
+            }
+            regionalWords = mx.toArray(new String[0]);
+            regionalOrder = order.toArray(new String[0]);
+            regionalFolded = new String[regionalWords.length];
+            for (int i = 0; i < regionalWords.length; i++) {
+                String w = regionalWords[i], plain = fold(w);
+                regionalFolded[i] = plain;
+                if (plain.equals(w)) continue;
+                if (rankOf(plain) < 0 && accented(plain) == null && !regional.contains(plain) && !proper.containsKey(plain)
+                        && !swCanon.containsKey(plain) && !regionalPlain.containsKey(plain)) regionalPlain.put(plain, w);
+            }
+        }
+    }
+
+    /** Palabra de la lista de Mexico que words_es.txt no trae: conocida tal cual (en minusculas). */
+    private boolean regionalNew(String w) {
+        return regional.contains(w) && rankOf(w) < 0;
+    }
+
+    /** Palabra nueva de la lista de Mexico igual a la forma dada o a su forma sin tildes ("hackeo", "toper" -> "tóper"), o null. */
+    private String regionalWord(String v) {
+        if (regional.isEmpty()) return null;
+        if (regional.contains(v)) return rankOf(v) < 0 ? v : null;
+        return regionalPlain.get(fold(v));
+    }
+
+    /** Rangos con los que el deslizado trata las palabras de la lista de Mexico. Vease {@link #glideRegionalRank}. */
+    static final int GLIDE_DAILY = 6000, GLIDE_REGIONAL = 30000, GLIDE_PASSIVE = 60000;
+
+    /**
+     * Rango con el que se desliza una palabra de la lista de Mexico. Las de uso diario ("+": "chido", "chamba", "neta",
+     * "wey") estan en la cola de words_es.txt, que sale de subtitulos, y pesan como una palabra corriente
+     * ({@link #GLIDE_DAILY}); medido, dar esa nota a toda la lista hacia que una forma rara ganara a una frecuente de
+     * trazo parecido ("enchilamos" a "encontramos"). Las demas que la lista general no trae pesan como una forma rara
+     * ({@link #GLIDE_REGIONAL}), y las pasivas ("=": anglicismos, abreviaturas de chat), aun menos.
+     */
+    int glideRegionalRank(String w) {
+        if (regionalDaily.contains(w)) return GLIDE_DAILY;
+        return regionalPassive.contains(w) ? GLIDE_PASSIVE : GLIDE_REGIONAL;
+    }
+
+    /** La palabra esta marcada como de uso diario en la lista de Mexico. */
+    boolean regionalDaily(String w) { return regionalDaily.contains(w); }
+
+    /**
+     * Palabras de la lista de Mexico que el deslizado conoce: todas menos las que solo se respetan ("!"). Las que
+     * words_es.txt no trae ("godín", "michi") se reconocen aparte. En el orden del archivo.
+     */
+    String[] glideRegional() {
+        if (regional.isEmpty()) return NO_WORDS;
+        ArrayList<String> out = new ArrayList<>(regional.size());
+        for (String w : regionalOrder) if (!regionalMute.contains(w)) out.add(w);
+        return out.toArray(new String[0]);
+    }
+
+    /** Palabra de la lista de Mexico que no trae words_es.txt y que el usuario no ha guardado por su cuenta. */
+    boolean regionalGlide(String w) {
+        return w != null && regional.contains(w) && !regionalMute.contains(w) && rankOf(w) < 0 && !personal.contains(w);
+    }
+
+    /** Palabras de la lista de Mexico: todas las cargadas y, de ellas, las que words_es.txt no trae (para pruebas). */
+    int regionalCount() { return regional.size(); }
+    int regionalNewCount() { return regionalWords.length; }
+
+    /**
+     * Las candidatas que son palabras de la lista de Mexico y estan a UNA edicion de lo escrito puntuan al menos como
+     * {@link #REGIONAL_SCORE}: "chambq" es "chamba" aunque los subtitulos la dejen en el rango 65 000. A dos ediciones
+     * siguen con su rango (si no, "empaché" pasaba a "empaqué"), y las aprendidas y el lexico, con su nota de siempre.
+     */
+    private void regionalBoost(String w, Map<String, Double> cand) {
+        String fw = null;
+        for (Map.Entry<String, Double> e : cand.entrySet()) {
+            String c = e.getKey();
+            int r = rankOf(c);
+            if (r < 0 || !regional.contains(c) || personal.contains(c) || saga(c)) continue;
+            double base = Math.log(r + 1);
+            if (base <= REGIONAL_SCORE) continue;
+            if (fw == null) fw = fold(w);
+            if (ops(fw, fold(c)) == 1) e.setValue(e.getValue() - base + REGIONAL_SCORE);   // la misma errata, con mejor nota
+        }
+    }
+
+    /** Ediciones sin ponderar (letra de mas, de menos, cambiada o dos bailadas) entre dos formas ya sin tildes. */
+    private static int ops(String a, String b) {
+        int n = a.length(), m = b.length();
+        int[][] d = new int[n + 1][m + 1];
+        for (int i = 0; i <= n; i++) d[i][0] = i;
+        for (int j = 0; j <= m; j++) d[0][j] = j;
+        for (int i = 1; i <= n; i++) {
+            for (int j = 1; j <= m; j++) {
+                int best = d[i - 1][j - 1] + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1);
+                best = Math.min(best, Math.min(d[i - 1][j], d[i][j - 1]) + 1);
+                if (i > 1 && j > 1 && a.charAt(i - 1) == b.charAt(j - 2) && a.charAt(i - 2) == b.charAt(j - 1)) {
+                    best = Math.min(best, d[i - 2][j - 2] + 1);
+                }
+                d[i][j] = best;
+            }
+        }
+        return d[n][m];
     }
 
     // ---- tablas de la lista: palabra -> rango y forma sin tildes -> forma con tildes
@@ -602,8 +761,9 @@ final class Dictionary {
      * espanol, las formas de fuera del nucleo que empiezan como ellas ({@link #VETO_STEMS}). Si se escriben, se respetan.
      */
     boolean vetoed(String w) {
-        if (NO_SUGGEST.contains(w)) return true;
-        if (!spanish || rankOf(w) < core) return false;
+        if (NO_SUGGEST.contains(w) || regionalMute.contains(w)) return true;
+        int rk = rankOf(w);
+        if (!spanish || (rk >= 0 && rk < core) || (rk < 0 && !regional.contains(w))) return false;
         if (personal.contains(w)) return false;            // guardada por el usuario: se completa, se corrige hacia ella y se desliza
         String f = fold(w);
         for (String stem : VETO_STEMS) if (f.startsWith(stem)) return !VETO_EXCEPT.contains(w);
@@ -749,6 +909,88 @@ final class Dictionary {
         return lexicon(w) && !swCaseOnly.contains(w);
     }
 
+    /** Entrada del lexico Star Wars activo que no es palabra corriente del idioma (en minusculas): {@link #saga}. */
+    boolean sagaWord(String w) { return w != null && saga(w); }
+
+    /** Letras tecleadas minimas para que una entrada del lexico se aplique sola como correccion. Vease {@link #swAuto}. */
+    private static final int SW_AUTO_MIN = 5;
+    /** Letras tecleadas desde las que vale cualquier errata unica hacia el lexico; con menos, solo las baratas. */
+    private static final int SW_AUTO_ANY = 7;
+    /** Coste maximo de una errata barata: tecla vecina, dos letras bailadas, una letra que falta o una doble. */
+    private static final double SW_AUTO_CHEAP = 1.0;
+    /** Rango bajo el que una palabra del idioma que empieza por lo escrito va por delante del lexico en la cinta. */
+    private static final int SW_YIELD_RANK = 10000;
+    /** Letras tecleadas minimas para completar hacia el lexico con un error en el prefijo ("coruz" -> Coruscant). */
+    private static final int SW_FUZZY_MIN = 4;
+
+    /**
+     * La entrada {@code s} del lexico puede aplicarse sola como correccion de lo escrito {@code w} (errata de coste
+     * {@code cost}). El lexico trae seiscientos nombres raros, y casi cualquier apellido, toponimo, marca o apodo que el
+     * diccionario no conoce se parece a alguno ("simi" a "Shmi", "pame" a "Padmé", "palatino" a "Palpatine"); por eso
+     * solo se aplica lo que casi seguro es una errata de la entrada:
+     * <ul>
+     * <li>cinco letras o mas tecleadas ({@link #SW_AUTO_MIN}): con cuatro, todo se parece a algo;</li>
+     * <li>una sola edicion, sin contar las letras dobles de mas o de menos ("tattoine" y "wokie" siguen siendo
+     * "Tatooine" y "Wookiee"); a dos ediciones, nunca;</li>
+     * <li>con cinco o seis letras, solo erratas baratas ({@link #SW_AUTO_CHEAP}: "anakn", "vadwr", "kenobu"); desde
+     * siete ({@link #SW_AUTO_ANY}), cualquier edicion unica ("curuscant");</li>
+     * <li>nada si lo escrito lleva una tilde que la entrada no tiene: quien la tecleo sabia lo que escribia.</li>
+     * </ul>
+     * La que no pasa sigue en la cinta como sugerencia, sin aplicarse ni resaltarse. No afecta a la entrada escrita
+     * sin su tilde ("padme" -> "Padmé") ni a su caja ("anakin" -> "Anakin").
+     */
+    private boolean swAuto(String w, String s, double cost) {
+        int n = w.length();
+        if (n < SW_AUTO_MIN) return false;
+        String a = fold(w), b = fold(s);
+        if (!w.equals(a) && s.equals(b)) return false;
+        if (!oneEdit(a, b) && !oneEdit(squeeze(a), squeeze(b))) return false;   // "padaans": al quitar las dobles serian dos
+        return n >= SW_AUTO_ANY || cost <= SW_AUTO_CHEAP + 1e-9;
+    }
+
+    /**
+     * En la cinta el lexico cede ante el idioma: una entrada que no es la correccion no va por delante de las palabras
+     * frecuentes ({@link #SW_YIELD_RANK}) que empiezan por lo escrito. "manda" ofrece "mandar" y "mandado", no
+     * "Mandalore"; "mandal", "corus" o "kyb", que no son principio de ninguna palabra frecuente, siguen ofreciendo
+     * "Mandalorian", "Coruscant" y "kyber".
+     */
+    private void swYield(String w, Map<String, Double> cand) {
+        if (!starWars) return;
+        double floor = -1;
+        for (String s : completions(w, MAX_SUGGESTIONS)) {
+            int r = rankOf(s);
+            if (r < 0 || r >= SW_YIELD_RANK || saga(s)) continue;
+            Double v = cand.get(s);
+            if (v != null && v > floor) floor = v;
+        }
+        if (floor < 0) return;
+        for (Map.Entry<String, Double> e : cand.entrySet()) {
+            if (e.getValue() <= floor && saga(e.getKey())) e.setValue(floor + 0.01);
+        }
+    }
+
+    /** Sin letras repetidas seguidas ("tatooine" -> "tatoine"): una doble de mas o de menos no cuenta como errata. */
+    private static String squeeze(String s) {
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) if (i == 0 || s.charAt(i) != s.charAt(i - 1)) b.append(s.charAt(i));
+        return b.toString();
+    }
+
+    /** Las dos formas son iguales o estan a una sola edicion: letra de mas, de menos, cambiada, o dos seguidas bailadas. */
+    private static boolean oneEdit(String a, String b) {
+        int n = a.length(), m = b.length();
+        if (Math.abs(n - m) > 1) return false;
+        int i = 0;
+        while (i < n && i < m && a.charAt(i) == b.charAt(i)) i++;
+        if (i == n && i == m) return true;
+        if (n == m) {
+            if (a.regionMatches(i + 1, b, i + 1, n - i - 1)) return true;                     // una letra cambiada
+            return i + 1 < n && a.charAt(i) == b.charAt(i + 1) && a.charAt(i + 1) == b.charAt(i)
+                    && a.regionMatches(i + 2, b, i + 2, n - i - 2);                                // dos bailadas
+        }
+        return n > m ? a.regionMatches(i + 1, b, i, m - i) : a.regionMatches(i, b, i + 1, n - i);
+    }
+
     /** Entrada del lexico ({@link #saga}) igual a la forma dada o a su forma sin tildes ("padme" -> "padmé"), o null. */
     private String swWord(String v) {
         if (!starWars) return null;
@@ -822,7 +1064,7 @@ final class Dictionary {
 
     /** Palabra del idioma, aprendida o del lexico Star Wars activo (estas, aunque exijan su caja: no se aprenden). */
     boolean contains(String w) {
-        return rankOf(w) >= 0 || personal.contains(w) || lexicon(w) || proper.containsKey(w);
+        return rankOf(w) >= 0 || personal.contains(w) || lexicon(w) || proper.containsKey(w) || regionalNew(w);
     }
 
     /** Entrada del lexico Star Wars (en minusculas), este o no activo: esas no se aprenden como palabras del usuario. */
@@ -1012,6 +1254,7 @@ final class Dictionary {
     private double score(String word, double penalty) {
         int r = rankOf(word);
         double base = r < 0 ? PERSONAL_SCORE : Math.log(r + 1);
+        if (r < 0 && regional.contains(word) && !personal.contains(word)) base = REGIONAL_SCORE;   // nueva, de la lista de Mexico
         if (saga(word)) {
             double s = word.length() > 5 ? SW_LONG_SCORE : PERSONAL_SCORE;
             if (s < base) base = s;
@@ -1065,7 +1308,8 @@ final class Dictionary {
         int own = rankOf(w);
         // "av", "tb" o un nombre propio que la lista no trae ("tiktok", "rappi"): se respeta tal cual; la caja la pone el teclado
         boolean shortForm = (spanish && SHORT_FORMS.contains(w)) || (!learned && proper.containsKey(w));
-        res.known = own >= 0 || learned || inLexicon || shortForm;
+        boolean mexican = !learned && own < 0 && regionalNew(w);   // "godín", "michi": de la lista de Mexico, se respeta
+        res.known = own >= 0 || learned || inLexicon || shortForm || mexican;
         if (spanish && !res.known) {                       // "porfavor", "talvez": dos palabras escritas como una
             String fixed = FIXED.get(w);
             if (fixed != null) {
@@ -1076,7 +1320,7 @@ final class Dictionary {
         }
 
         HashMap<String, Double> cand = new HashMap<>();
-        String acc = learned || inLexicon || shortForm ? null : resolve(w);
+        String acc = learned || inLexicon || shortForm || mexican ? null : resolve(w);
         boolean accentFix = acc != null && !acc.equals(w);
         if (accentFix) put(cand, acc, score(acc, 0));
         String marked = null;                            // lo escrito con sus tildes, si asi es una palabra y tal cual no
@@ -1087,6 +1331,11 @@ final class Dictionary {
             if (pacc != null && !pacc.equals(w)) put(cand, pacc, score(pacc, 0));
             String sacc = swWord(w);                     // entrada del lexico con tildes ("padme" -> "padmé")
             if (sacc != null && !sacc.equals(w)) put(cand, sacc, score(sacc, 0));
+            String macc = regionalWord(w);               // de la lista de Mexico, con sus tildes ("toper" -> "tóper")
+            if (macc != null && !macc.equals(w)) {
+                if (vetoed(macc)) return res;            // como "cabron": ni se le pone la tilde ni se cambia
+                put(cand, macc, score(macc, 0));
+            }
             if (accentFix && vetoed(acc)) return res;    // "cabron": es la que es, sin su tilde; ni se le pone ni se cambia
             for (Map.Entry<String, Double> e : cand.entrySet()) {
                 if (vetoed(e.getKey())) continue;
@@ -1101,6 +1350,7 @@ final class Dictionary {
                 edits(w, cand);
             }
             if (n >= 5) scan(w, cand);                   // tambien a dos ediciones
+            if (!regional.isEmpty()) regionalBoost(w, cand);
         } else if (spanish && own >= core && !learned && !inLexicon) {
             // Forma rara pero valida: se respeta, y se ofrece (sin aplicarla) la otra lectura mas probable: la misma con
             // su tilde ("alcanzara": "alcanzará") o la palabra frecuente de la que seria un desliz ("lisos": "listos")
@@ -1111,6 +1361,11 @@ final class Dictionary {
                 edits(w, one);
                 hint = slipRival(w, w, one);
             }
+        } else if (mexican) {
+            // De la lista de Mexico con gemela con tilde en la otra ("merito" y "mérito", "coctel" y "cóctel"): se respeta
+            // y la gemela queda a un toque en la cinta
+            String twin = accented(w);
+            if (twin != null && !twin.equals(w) && !vetoed(twin)) hint = twin;
         } else if (spanish && learned && own >= 0) {
             // Palabra de la lista que el usuario guardo para que no se le cambie ("papa", "deposito", "seria"): se
             // respeta, y su gemela con tilde sigue a un toque en la cinta, sin aplicarse sola
@@ -1122,7 +1377,25 @@ final class Dictionary {
         double bestScore = Double.MAX_VALUE;
         for (Map.Entry<String, Double> e : cand.entrySet()) {
             if (e.getKey().equals(w) || vetoed(e.getKey())) continue;
+            if (!res.known && saga(e.getKey()) && !swAuto(w, e.getKey(), e.getValue() - score(e.getKey(), 0))) continue;
             if (e.getValue() < bestScore) { bestScore = e.getValue(); best = e.getKey(); }
+        }
+        if (spanish && !res.known && marked == null && best != null && !personal.contains(best) && !saga(best)) {
+            // En espanol, si la mejor es una palabra corriente a mas de MAX_EDITS ediciones de lo escrito, no se aplica
+            // sola (sigue en la cinta) y se elige entre las corrientes que si estan cerca: "angre" es "sangre" y no
+            // "antes", "ssilla" es "silla" y no "sola". El lexico no hereda el puesto: sus entradas siguen como estaban
+            String folded = fold(w);
+            if (ops(folded, fold(best)) > MAX_EDITS) {
+                best = null;
+                bestScore = Double.MAX_VALUE;
+                for (Map.Entry<String, Double> e : cand.entrySet()) {
+                    String k = e.getKey();
+                    if (k.equals(w) || vetoed(k) || e.getValue() >= bestScore || saga(k)) continue;
+                    if (!personal.contains(k) && ops(folded, fold(k)) > MAX_EDITS) continue;
+                    bestScore = e.getValue();
+                    best = k;
+                }
+            }
         }
         if (marked != null) {
             // La tilde manda: a lo escrito solo le faltan las tildes para ser una palabra, y se le ponen aunque esa
@@ -1138,8 +1411,8 @@ final class Dictionary {
                 // la dejara fuera: el usuario la guardo a proposito
                 boolean personalEdit = n >= 3 && (rankOf(best) < 0 || rankOf(best) >= core) && personal.contains(best)
                         && bestScore - PERSONAL_SCORE <= MAX_EDIT;
-                // lo mismo para una entrada del lexico Star Wars; las largas admiten hasta dos errores caros
-                // ("palatino" -> "palpatine"): pocas palabras normales se les parecen tanto
+                // lo mismo para una entrada del lexico Star Wars: aqui solo llega como mejor la que paso swAuto (una
+                // sola edicion de lo escrito), asi que el corte largo ya no deja aplicar dos errores
                 boolean sagaEdit = n >= 3 && saga(best)
                         && bestScore - score(best, 0) <= (best.length() > 5 ? SW_ED2_CUTOFF : MAX_EDIT);
                 if (bestScore <= limit(n) || personalEdit || sagaEdit) res.correction = best;
@@ -1149,6 +1422,17 @@ final class Dictionary {
 
         for (String s : completions(w, MAX_SUGGESTIONS)) put(cand, s, score(s, 0.5));
         for (String p : personal) if (p.startsWith(w) && !p.equals(w)) put(cand, p, 1.0);
+        if (regionalWords.length > 0) {                  // nuevas de la lista de Mexico que empiezan asi, se teclee o no su
+            String fw = fold(w), a = null, b = null;     // tilde: como mucho dos, las mas cortas
+            for (int i = 0; i < regionalWords.length; i++) {
+                String s = regionalWords[i];
+                if (!regionalFolded[i].startsWith(fw) || s.length() <= n || vetoed(s)) continue;
+                if (a == null || s.length() < a.length()) { b = a; a = s; }
+                else if (b == null || s.length() < b.length()) b = s;
+            }
+            if (a != null) put(cand, a, REGIONAL_SCORE + 0.5 + 0.1 * (a.length() - n));
+            if (b != null) put(cand, b, REGIONAL_SCORE + 0.5 + 0.1 * (b.length() - n));
+        }
         if (starWars) {                                  // entradas del lexico que empiezan asi: como mucho dos, las mas cortas, con
             double pen = n >= 5 ? 0.5 : n == 4 ? 1.2 : 2.0;   // prefijos cortos por detras de las palabras corrientes ("man" no trae Mandalore)
             String a = null, b = null;
@@ -1174,6 +1458,7 @@ final class Dictionary {
             if (b != null) put(cand, b, PERSONAL_SCORE + pen + 0.1 * (b.length() - n));
         }
         fuzzyCompletions(w, cand);
+        swYield(w, cand);
         List<Map.Entry<String, Double>> list = new ArrayList<>(cand.entrySet());
         Collections.sort(list, new Comparator<Map.Entry<String, Double>>() {
             @Override public int compare(Map.Entry<String, Double> a, Map.Entry<String, Double> b) {
@@ -1181,6 +1466,7 @@ final class Dictionary {
             }
         });
         if (res.correction != null) res.suggestions.add(res.correction);
+        if (res.known && hint != null && saga(hint)) hint = null;   // una palabra valida no es el desliz de un nombre del lexico ("herma" no ofrece Hera)
         if (hint != null && !hint.equals(res.correction)) res.suggestions.add(hint);
         for (Map.Entry<String, Double> e : list) {
             if (res.suggestions.size() >= MAX_SUGGESTIONS) break;
@@ -1412,7 +1698,7 @@ final class Dictionary {
                 if (variants.contains(p.substring(0, len))) { put(cand, p, score(p, 1.2)); break; }
             }
         }
-        if (!starWars) return;
+        if (!starWars || n < SW_FUZZY_MIN) return;       // con tres letras y un error, medio lexico empieza asi ("lui" no es Luke)
         // Entradas del lexico Star Wars que extienden una variante de igual longitud o una letra mas larga (no la de
         // una letra de menos: para una palabra completa como "hola" abriria todas las que empiezan por "hol"), con
         // mas penalizacion que las aprendidas porque son muchas mas
@@ -1435,6 +1721,8 @@ final class Dictionary {
         if (p != null && !p.equals(r)) put(cand, p, score(p, penalty));
         String s = swWord(variant);
         if (s != null && !s.equals(r) && !s.equals(p)) put(cand, s, score(s, penalty));
+        String m = regionalWord(variant);                // nueva de la lista de Mexico
+        if (m != null && !regionalPassive.contains(m) && !m.equals(r) && !m.equals(p) && !m.equals(s)) put(cand, m, score(m, penalty));
     }
 
     private static void put(Map<String, Double> cand, String word, double score) {

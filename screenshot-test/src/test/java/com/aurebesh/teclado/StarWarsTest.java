@@ -79,13 +79,19 @@ public class StarWarsTest {
         }
     }
 
+    /**
+     * A dos ediciones el lexico ya no se aplica solo: "palatino" (una letra de menos y otra cambiada) es ademas una
+     * palabra que la lista no trae. "Palpatine" sigue a un toque en la cinta, y a una edicion se sigue corrigiendo.
+     */
     @Test
-    public void correctsPalpatineAtTwoEdits() throws IOException {
+    public void palpatineAtTwoEditsStaysInTheStrip() throws IOException {
         for (String l : new String[]{"en", "es"}) {
             Dictionary d = Dictionary.get(app, l);
-            Dictionary.Result r = d.suggest("palatino");         // una letra de menos y otra cambiada: dos ediciones caras
+            Dictionary.Result r = d.suggest("palatino");
             assertFalse(l, r.known);
-            assertEquals(l + " " + r.suggestions, "palpatine", r.correction);
+            assertNotEquals(l + " " + r.suggestions, "palpatine", r.correction);
+            assertTrue(l + " " + r.suggestions, r.suggestions.contains("palpatine"));
+            assertEquals(l, "palpatine", d.suggest("palpatin").correction);
             assertEquals(l, "Palpatine", d.canonical("palpatine"));
         }
     }

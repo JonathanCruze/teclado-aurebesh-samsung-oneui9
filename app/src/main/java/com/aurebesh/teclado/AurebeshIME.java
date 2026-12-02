@@ -1078,6 +1078,7 @@ public class AurebeshIME extends InputMethodService
                 String best = r.correction;
                 double bestBonus = best != null ? bigrams.bonus(prev, best) : 0;
                 for (String s : r.suggestions) {
+                    if (dict != null && dict.sagaWord(s)) continue;   // el lexico Star Wars no gana por contexto: solo si el diccionario lo eligio
                     double b = bigrams.bonus(prev, s);
                     if (b > bestBonus + 1.0) { best = s; bestBonus = b; }
                 }

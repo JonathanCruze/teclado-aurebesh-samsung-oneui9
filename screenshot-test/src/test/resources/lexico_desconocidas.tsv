@@ -1,0 +1,345 @@
+# Palabras legitimas que el diccionario no trae (apellidos, nombres, toponimos, marcas, mexicanismos, ingles, diminutivos,
+# verbos raros) y que en la version 2.8 traian alguna entrada del lexico Star Wars entre sus sugerencias. Tercera columna: lo
+# que hacia la 2.8 (A:x = las cambiaba sola por la entrada x; P:x = x era la primera sugerencia; S = x estaba en la cinta).
+apellido	Yáñez	A:yaddle
+apellido	Vizcarra	A:vizsla
+apellido	Vallejo	S
+apellido	Varela	S
+apellido	Tinoco	S
+apellido	Tamayo	A:tamson
+apellido	Ruelas	A:rugosa
+apellido	Quijano	A:quinlan
+apellido	Olvera	S [volverá]
+apellido	Nevárez	A:nevarro
+apellido	Macías	S
+apellido	Luján	S [luna]
+apellido	Jasso	S [jack]
+apellido	Gaytán	A:gungan
+apellido	Godoy	A:gideon
+apellido	Balderas	P:blasters
+apellido	Barraza	A:bracca
+apellido	Bonilla	S [bonita]
+apellido	Alanís	S
+apellido	Alcántar	A:acclamator
+apellido	Amezcua	A:amedda
+apellido	Anaya	A:aniseya
+apellido	Arreola	S [adiós]
+apellido	Arriaga	S [arriba]
+apellido	Ávalos	A:ahsoka
+apellido	Urzúa	A:utapau
+apellido	Tafoya	A:tarkin
+apellido	Pelayo	S
+apellido	Garduño	A:gardulla
+apellido	Antúnez	A:antilles
+apellido	Alatorre	A:acclamator
+apellido	Alaniz	S
+apellido	Cetina	A:cerean
+apellido	Couoh	A:cliegg
+apellido	Tamay	A:talzin
+apellido	Kantún	A:kashyyyk
+apellido	Batún	A:barriss
+apellido	Barbosa	A:barriss
+apellido	Barboza	A:barriss
+apellido	Bencomo	A:brendok
+apellido	Carreón	A:cassian
+apellido	Chagoya	A:chagrian
+apellido	Chavarría	A:chagrian
+apellido	Garfias	S [gracias]
+apellido	Gaxiola	A:gardulla
+apellido	Malagón	A:malachor
+apellido	Millán	S [mismo]
+apellido	Morfín	A:morgan
+apellido	Nevarez	A:nevarro
+apellido	Ocaña	A:organa
+apellido	Oñate	A:opress
+apellido	Rebollo	S [regalo]
+apellido	Roldán	A:rodian
+apellido	Sedano	S [serán]
+apellido	Vidales	A:vizsla
+apellido	Zayas	S [vayas]
+apellido	Bedoya	S
+nombre	Dilan	S [dylan]
+nombre	Gael	S
+nombre	Ramsés	A:rancisis
+nombre	Gumaro	A:gunray
+nombre	Nabor	A:naboo
+nombre	Nallely	P:narkina
+nombre	Nohemí	A:noghri
+nombre	Janeth	A:janson
+nombre	Anahí	S [abajo]
+nombre	Analí	A:anakin
+nombre	Pame	A:padmé
+nombre	Chabela	A:chandrila
+nombre	Richi	A:rishi
+nombre	Juanjo	A:jango
+nombre	Marilú	A:marrok
+nombre	Toñita	A:tipoca
+nombre	Simi	A:shmi
+nombre	Yareli	A:yarael
+nombre	Jareth	S
+nombre	Gerson	A:gideon
+nombre	Aniceto	A:aniseya
+nombre	Sugey	S [sujeto]
+nombre	Suhey	A:sullust
+nombre	Sinaí	S [sino]
+nombre	Odalis	P:orrelios
+nombre	Nicté	A:nute
+nombre	Nayla	A:aayla
+nombre	Mirtha	A:mothma
+nombre	Melany	S
+nombre	Mayrin	S [mataron]
+nombre	Josefa	A:jocasta
+nombre	Imelda	A:indara
+nombre	Gisela	A:gideon
+nombre	Aylin	A:anakin
+nombre	Arlette	A:armorer
+nombre	Aleida	S [américa]
+toponimo_mx	Cherán	A:cerean
+toponimo_mx	Mazunte	A:madine
+toponimo_mx	Motul	A:mothma
+toponimo_mx	Melchor	A:malachor
+toponimo_mx	Ajacuba	A:anakin
+toponimo_mx	Calnali	A:calamari
+toponimo_mx	Acatic	A:actis
+toponimo_mx	Jacona	S
+toponimo_mx	Aquila	A:aqualish
+toponimo_mundo	Managua	P:magnaguard
+toponimo_mundo	Bilbao	A:billaba
+toponimo_mundo	Gijón	S [guión]
+toponimo_mundo	Girona	A:gideon
+toponimo_mundo	Rabat	A:ravager
+toponimo_mundo	Dakar	S
+toponimo_mundo	Luanda	S [linda]
+toponimo_mundo	Accra	S [acerca]
+toponimo_mundo	Bamako	S
+toponimo_mundo	Tallin	A:talzin
+toponimo_mundo	Vilna	S
+toponimo_mundo	Skopie	A:sidious
+toponimo_mundo	Tiflis	S
+toponimo_mundo	Astaná	A:alderaan
+toponimo_mundo	Dortmund	A:dromund
+toponimo_mundo	Amberes	A:amedda
+toponimo_mundo	Calgary	A:calamari
+toponimo_mundo	Taipéi	A:twilek
+toponimo_mundo	Chennai	A:chewie
+toponimo_mundo	Maracay	A:maarva
+toponimo_mundo	Zulia	A:zuckuss
+toponimo_mundo	Pereira	S [pérdida]
+toponimo_mundo	Neiva	S [niega]
+toponimo_mundo	Tunja	S [tumba]
+toponimo_mundo	Ambato	A:ackbar
+toponimo_mundo	Tacna	A:tuskens
+toponimo_mundo	Tarija	S [traiga]
+toponimo_mundo	Chillán	S [china]
+toponimo_mundo	Calama	A:calamari
+toponimo_mundo	Paraná	A:padawan
+toponimo_mundo	Belém	S
+toponimo_mundo	Malmö	A:marrok
+toponimo_mundo	Poznan	A:panaka
+toponimo_mundo	Módena	S
+toponimo_mundo	Daegu	A:darth
+toponimo_mundo	Wuhan	A:wobani
+toponimo_mundo	Nankín	A:narkina
+toponimo_mundo	Urumqi	A:unduli
+toponimo_mundo	Bator	S
+toponimo_mundo	Almaty	A:acklay
+toponimo_mundo	Biskek	S
+toponimo_mundo	Alepo	A:appo
+toponimo_mundo	Basora	S [basta]
+toponimo_mundo	Shiraz	A:shaddaa
+toponimo_mundo	Surat	A:sundari
+toponimo_mundo	Davao	A:dewback
+marca	Aurrerá	S [afuera]
+marca	Sumesa	A:shaddaa
+marca	Barcel	A:brasso
+marca	Gamesa	S [grandes]
+marca	Maseca	A:maarva
+marca	Tajín	S [también]
+marca	Knorr	A:khofar
+marca	Femsa	S [formas]
+marca	Slack	S [salvo]
+marca	Yahoo	A:yavin
+marca	Firefox	A:ferrix
+marca	Nokia	S [novia]
+marca	Oppo	A:appo
+marca	Roblox	A:republic
+marca	Mazda	A:maarva
+marca	Subaru	A:sundari
+marca	Ducati	S
+marca	Tsuru	A:tarfful
+marca	Jetta	S [jefa]
+marca	Adidas	S
+marca	Flexi	A:felucia
+marca	Jafra	A:jarrus
+marca	Danone	A:dathomir
+marca	Takis	S [tantos]
+marca	Ruffles	A:rugosa
+marca	Tutsi	A:tyranus
+marca	Kranky	A:kenari
+marca	Suerox	S [sheriff]
+marca	Powerade	A:podracer
+marca	Pinol	S [pueblo]
+marca	Scribe	S [escribe]
+marca	Berel	A:brendok
+marca	Tefal	A:thermal
+marca	Mattel	A:mantell
+marca	Deezer	S [desde]
+marca	Shazam	A:shaddaa
+marca	Waze	S
+marca	Kahoot	A:krayt
+marca	Trello	A:trebor
+marca	Bitso	A:bogano
+marca	Klar	A:kolar
+marca	Kavak	A:kaas
+marca	Zyn	P:syndulla
+marca	Wix	P:wicket
+marca	Godaddy	A:gozanti
+marca	Codi	A:cody
+marca	Cofepris	A:corellia
+marca	Sedena	S [serena]
+marca	Segob	A:sebulba
+mexicanismo	morrita	S [maldita]
+mexicanismo	mirrey	S [mire]
+mexicanismo	chairo	S
+mexicanismo	godín	A:gideon
+mexicanismo	gordis	S [gordos]
+mexicanismo	machín	S [máquina]
+mexicanismo	briago	S
+mexicanismo	jícara	A:jocasta
+mexicanismo	guaje	A:gungans
+mexicanismo	gorrear	A:gerrera
+mexicanismo	jetear	A:jettster
+mexicanismo	rajón	S [razón]
+mexicanismo	carrilla	A:chandrila
+mexicanismo	charrasca	A:chewbacca
+mexicanismo	cherna	A:cerean
+mexicanismo	chilero	A:chimaera
+mexicanismo	chorear	A:chirrut
+mexicanismo	choya	S
+mexicanismo	cuija	S [china]
+mexicanismo	garrero	A:greedo
+mexicanismo	jaina	A:jarrus
+mexicanismo	macuarro	A:mapuzo
+mexicanismo	mamila	A:miraluka
+mexicanismo	marro	S [mal]
+mexicanismo	mitote	S
+mexicanismo	nango	A:jango
+mexicanismo	ñango	A:jango
+mexicanismo	pizcar	A:podracer
+mexicanismo	ruco	S [rico]
+mexicanismo	sacatón	S [sacaron]
+mexicanismo	tameme	A:tuskens
+mexicanismo	tanate	S [tantas]
+mexicanismo	traila	A:trilla
+mexicanismo	ulama	S [llama]
+tecnicismo	parsear	A:padawan
+tecnicismo	dataset	A:darksaber
+tecnicismo	amoled	A:antilles
+tecnicismo	kevlar	A:khofar
+tecnicismo	bureta	A:blurrg
+ingles	reel	A:reek
+ingles	reels	S [ropa]
+ingles	random	A:rancor
+ingles	crush	S [crimen]
+ingles	stalker	A:skywalker
+ingles	bulear	P:blurrg
+ingles	meeting	A:merrin
+ingles	budget	A:bridger
+ingles	pipeline	A:porkins
+ingles	bootcamp	A:bogano
+ingles	scrum	A:scarif
+ingles	kanban	A:kanan
+ingles	logout	A:lobot
+ingles	snack	A:sabacc
+ingles	snacks	A:shaddaa
+ingles	toppings	P:tipoca
+ingles	crossfit	A:crosshair
+ingles	hiking	A:holonet
+ingles	skater	S
+ingles	hoodie	A:hobbie
+ingles	blazer	A:bláster
+ingles	clutch	A:cliegg
+ingles	booking	A:boonta
+ingles	roomie	S
+ingles	bestie	A:beckett
+ingles	besties	A:barriss
+ingles	thanks	A:tuskens
+ingles	anyway	A:aniseya
+ingles	yup	P:yularen
+ingles	weekend	A:wrecker
+ingles	owner	S
+ingles	cfo	P:crosshair
+ingles	cto	S
+ingles	okr	S
+ingles	roi	S
+ingles	erp	S [era]
+ingles	saas	A:kaas
+ingles	claim	A:cassian
+ingles	tagline	A:tatooine
+ingles	widget	A:wicket
+ingles	slider	S [líder]
+ingles	header	S [hacer]
+ingles	footer	A:fett
+ingles	scroll	A:skoll
+ingles	swipe	S
+diminutivo	sillilla	A:sullust
+diminutivo	carrote	S [cállate]
+diminutivo	vasote	A:vandor
+diminutivo	tiitos	A:trilla
+diminutivo	tiota	A:tipoca
+diminutivo	tiilla	S [toma]
+diminutivo	jefilla	A:jedis
+diminutivo	momentillo	A:milenario
+diminutivo	tantote	A:tantive
+diminutivo	malito	S [maldito]
+diminutivo	malillo	A:mapuzo
+diminutivo	malazo	A:malachor
+diminutivo	panzota	A:panaka
+diminutivo	vinazo	S
+diminutivo	calditos	S
+diminutivo	caldote	A:clawdite
+diminutivo	limonzota	A:luminara
+diminutivo	sandiilla	A:syndulla
+diminutivo	ciruelilla	A:corellia
+diminutivo	besillo	A:besalisk
+diminutivo	besazo	A:brasso
+diminutivo	fotote	S [fotos]
+diminutivo	botota	A:boonta
+diminutivo	botazo	S [borracho]
+diminutivo	chamarrilla	A:chandrila
+diminutivo	camisilla	A:calrissian
+diminutivo	gorrilla	S
+diminutivo	gorrazo	A:gozanti
+diminutivo	puertilla	A:purrgil
+diminutivo	patiillo	A:paploo
+diminutivo	pollote	A:poggle
+diminutivo	pollillo	S [propio]
+diminutivo	burrazo	S [busco]
+diminutivo	ranota	A:rancor
+diminutivo	ranazo	A:rancor
+diminutivo	abejilla	S
+diminutivo	callezote	A:clawdite
+diminutivo	cuadrita	A:chandrila
+diminutivo	riitos	A:rugosa
+diminutivo	riote	S
+diminutivo	cerrote	A:clawdite
+diminutivo	lunota	A:luminara
+diminutivo	friitos	A:ferrix
+diminutivo	friillo	A:ferrix
+diminutivo	citilla	A:corellia
+diminutivo	clasezote	A:clawdite
+diminutivo	tareilla	P:trilla
+verbo_raro	chismeada	A:chimaera
+verbo_raro	buleaba	A:billaba
+verbo_raro	linkeara	A:luminara
+verbo_raro	choreara	A:chimaera
+verbo_raro	choreada	A:chimaera
+verbo_raro	chuleaba	A:chimaera
+verbo_raro	chuleará	A:chimaera
+verbo_raro	chulearía	A:chimaera
+verbo_raro	chuleadas	A:chimaera
+verbo_raro	gorreando	P:gamorreano
+verbo_raro	amolara	P:amidala
+verbo_raro	amolada	P:amidala
+verbo_raro	chiflará	S
+verbo_raro	zurraría	A:zygerria
