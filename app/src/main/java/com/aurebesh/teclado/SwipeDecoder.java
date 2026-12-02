@@ -171,10 +171,16 @@ final class SwipeDecoder {
     private final int[] topRank = new int[TOP];
     private final float[] topScore = new float[TOP], topLoc = new float[TOP];
     private final String[] topWord = new String[TOP];      // solo para palabras aprendidas (sin rango)
+    private final float[] topGeo = new float[TOP];         // coste geometrico de cada una (sin frecuencia ni contexto)
+    private final boolean[] topLent = new boolean[TOP];    // su nota de frecuencia es prestada (rango ficticio)
+    private float insGeo;                                  // lo mismo, para la candidata que se va a insertar
+    private boolean insLent;
+    /** Nota de frecuencia de un extra: propia (aprendida, o avalada por el contexto), prestada, o prestada que ademas cede en el empate. */
+    private static final int OWN = 0, LENT = 1, LENT_TIES = 2;
     private final int[] dwellKeys = new int[MAX_DWELLS];
-    private final int[] startKeys = new int[8], endKeys = new int[8];
+    private final int[] startKeys = new int[12], endKeys = new int[12];   // con el radio de 1.5 caben hasta nueve teclas
     private final byte[] tmpSeq = new byte[MAX_WORD];
-    private final int[] ctxRank = new int[CTX_MAX];
+    private final int[] ctxRank = new int[2 * CTX_MAX];        // hasta CTX_MAX aprendidas y CTX_MAX de la tabla
     private float lastLoc;                                   // error de posicion del ultimo candidato puntuado
     private float gain = 1f;                                 // factor de longitud del trazo en curso
 
@@ -381,21 +387,25 @@ final class SwipeDecoder {
         // Contexto: las seguidoras habituales de la palabra anterior se puntuan primero, con su bonificacion
         int ctxN = 0;
         if (prev != null && bigrams != null && ctxWeight > 0) {
-            List<String> next = bigrams.next(prev, CTX_MAX);
+            List<String> next = bigrams.context(prev, CTX_MAX, CTX_MAX);
             for (int i = 0; i < next.size() && ctxN < ctxRank.length; i++) {
                 String w = next.get(i);
-                float bonus = (float) bigrams.bonus(prev, w);
+                float bonus = (float) bigrams.glideBonus(prev, w);
                 if (bonus <= 0) continue;
                 int r = dict.rankOf(w);
                 if (r >= 0 && r < idealLen.length && offset[r + 1] > offset[r]) {
                     ctxRank[ctxN++] = r;
                     if (!eligible(r, ns, ne, len, lenTol, loopLen, maxLetters)) continue;
                     boolean learned = r >= dict.coreSize() && r > PERSONAL_RANK && dict.personal().contains(w);
-                    float s = score(offset[r], offset[r + 1] - offset[r], doubles[r], dwells)
-                            + (learned ? (float) Math.log(PERSONAL_RANK + 1) : prior(r)) - ctxWeight * bonus;
+                    float g = score(offset[r], offset[r + 1] - offset[r], doubles[r], dwells);
+                    insGeo = g;
+                    insLent = false;                     // el contexto la avala
+                    float s = g + (learned ? (float) Math.log(PERSONAL_RANK + 1) : prior(r)) - ctxWeight * bonus;
                     found = insert(found, r, null, s, lastLoc);
                 } else if (r < 0 && (dict.personal().contains(w) || dict.properForm(w) != null)) {
-                    found = extra(w, (float) Math.log(PERSONAL_RANK + 1) - ctxWeight * bonus, found, maxLetters, ns, ne, len, lenTol, loopLen, dwells);
+                    found = extra(w, (float) Math.log(PERSONAL_RANK + 1) - ctxWeight * bonus, OWN, found, maxLetters, ns, ne, len, lenTol, loopLen, dwells);
+                } else if (r < 0 && !v28 && dict.regionalGlide(w)) {       // nueva de la lista de Mexico: con su rango de siempre
+                    found = extra(w, (float) Math.log(dict.glideRegionalRank(w) + 1) - ctxWeight * bonus, OWN, found, maxLetters, ns, ne, len, lenTol, loopLen, dwells);
                 }
             }
         }
@@ -414,6 +424,8 @@ final class SwipeDecoder {
                     if (found >= TOP && prior - DWELL_BONUS * dwells >= topScore[TOP - 1]) continue;             // ni perfecto entraria
                     if (ctxN > 0 && contains(ctxRank, ctxN, r)) continue;                                       // ya puntuada con su contexto
                     float s = score(off, wl, doubles[r], dwells);
+                    insGeo = s;
+                    insLent = !v28 && dailyRank.get(r);
                     s += prior;
                     found = insert(found, r, null, s, lastLoc);
                 }
@@ -427,7 +439,7 @@ final class SwipeDecoder {
                 int own = dict.rankOf(p);
                 if (own >= 0 && own < dict.coreSize()) continue;         // del nucleo: ya esta en el indice con su rango
                 // una aprendida de la cola de la lista puntua como aprendida, no con su rango real (aunque este indexada)
-                found = extra(p, pLog, found, maxLetters, ns, ne, len, lenTol, loopLen, dwells);
+                found = extra(p, pLog, OWN, found, maxLetters, ns, ne, len, lenTol, loopLen, dwells);
             }
         }
         String[] lexicon = dict.glideLexicon();
@@ -436,7 +448,7 @@ final class SwipeDecoder {
             int rank = w.length() > 5 ? SAGA_RANK : PERSONAL_RANK;       // como en Dictionary: las largas pesan algo mas
             int own = dict.rankOf(w);
             if (own >= 0 && own <= rank) continue;                       // ya indexada con mejor rango
-            found = extra(w, (float) Math.log(rank + 1), found, maxLetters, ns, ne, len, lenTol, loopLen, dwells);
+            found = extra(w, (float) Math.log(rank + 1), LENT_TIES, found, maxLetters, ns, ne, len, lenTol, loopLen, dwells);
         }
         if (!v28 && properWord.length > 0) {
             for (int i = 0; i < properWord.length; i++) {
@@ -447,8 +459,10 @@ final class SwipeDecoder {
                 if (Math.abs(il - len) > lenTol && !(dbl > 0 && Math.abs(il + dbl * loopLen - len) <= lenTol)) continue;
                 // la que el usuario guardo por su cuenta va con las aprendidas
                 if (properRegional[i] ? !dict.regionalGlide(properWord[i]) : dict.properForm(properWord[i]) == null) continue;
-                float sc = scoreSeq(s, 0, wl, dbl, dwells) + properLog[i];
-                found = insert(found, -1, properWord[i], sc, lastLoc);
+                float g = scoreSeq(s, 0, wl, dbl, dwells);
+                insGeo = g;
+                insLent = true;
+                found = insert(found, -1, properWord[i], g + properLog[i], lastLoc);
             }
         }
         if (found == 0) return out;
@@ -461,6 +475,7 @@ final class SwipeDecoder {
             break;
         }
         if (first < 0 || topScore[first] > REJECT_SCORE * gain || topLoc[first] > REJECT_LOC) return out;
+        if (!v28 && topLent[first]) yieldToCore(first, found);
         for (int i = first; i < found && out.size() < MAX_RESULTS; i++) {
             String w = topWord[i] != null ? topWord[i] : dict.word(topRank[i]);
             if (dict.vetoed(w) || out.contains(w)) continue;
@@ -637,7 +652,7 @@ final class SwipeDecoder {
      * Puntua una palabra que no esta en el indice (aprendida o del lexico Star Wars) con un ln(rango) dado, si su
      * secuencia de teclas cabe en el gesto y empieza y acaba cerca de sus extremos; devuelve el nuevo numero de mejores.
      */
-    private int extra(String p, float pLog, int found, int maxLetters, int ns, int ne, float len, float lenTol, float loopLen, int dwells) {
+    private int extra(String p, float pLog, int lent, int found, int maxLetters, int ns, int ne, float len, float lenTol, float loopLen, int dwells) {
         String plain = Dictionary.deaccent(p);
         int wl = plain.length();
         if (wl < 2 || wl > MAX_WORD || wl > maxLetters) return found;
@@ -661,8 +676,37 @@ final class SwipeDecoder {
         if (wl < 2 || !contains(startKeys, ns, tmpSeq[0]) || !contains(endKeys, ne, tmpSeq[wl - 1])) return found;
         float il = polylineLength(tmpSeq, wl);
         if (Math.abs(il - len) > lenTol && !(dbl > 0 && Math.abs(il + dbl * loopLen - len) <= lenTol)) return found;
-        float s = scoreSeq(tmpSeq, 0, wl, dbl, dwells) + pLog;
-        return insert(found, -1, p, s, lastLoc);
+        float g = scoreSeq(tmpSeq, 0, wl, dbl, dwells);
+        insGeo = lent == LENT_TIES ? g + 1e-3f : g;      // la entrada del lexico cede tambien en el empate
+        insLent = lent != OWN;
+        return insert(found, -1, p, g + pLog, lastLoc);
+    }
+
+    /**
+     * La mejor candidata lleva una nota de frecuencia prestada (un nombre propio, una entrada del lexico, una palabra de
+     * la lista de Mexico: rangos ficticios, no medidos). Si entre las demas hay una palabra del nucleo del idioma que
+     * encaja MEJOR con el trazo, pasa delante: la prestada solo gana cuando ademas es la que mejor se parece a lo
+     * dibujado. Sin esto, "taco" escribia siempre "Tavo" y "nachos", "nacos": la vecina con rango ficticio ganaba aunque
+     * el dedo pasara por el centro exacto de las teclas de la otra. Las que avala el contexto o guardo el usuario no ceden.
+     * Con el mismo trazo exacto (letras en linea: "metida" y "Mérida", "dana" y "Danna") decide la frecuencia, como
+     * siempre; salvo las entradas del lexico Star Wars, que ceden tambien en el empate ("aro" no es "Artoo", ni "rota"
+     * "Rotta", ni "rebelión" "rebellion").
+     */
+    private void yieldToCore(int first, int found) {
+        int core = dict.coreSize();
+        for (int i = first + 1; i < found; i++) {
+            if (topLent[i] || topRank[i] < 0 || topRank[i] >= core || topGeo[i] >= topGeo[first]) continue;
+            if (dict.vetoed(dict.word(topRank[i]))) continue;
+            float sc = topScore[i], loc = topLoc[i], geoI = topGeo[i];
+            int rank = topRank[i];
+            for (int k = i; k > first; k--) {
+                topScore[k] = topScore[k - 1]; topRank[k] = topRank[k - 1]; topLoc[k] = topLoc[k - 1]; topWord[k] = topWord[k - 1];
+                topGeo[k] = topGeo[k - 1]; topLent[k] = topLent[k - 1];
+            }
+            topScore[first] = sc; topRank[first] = rank; topLoc[first] = loc; topWord[first] = null;
+            topGeo[first] = geoI; topLent[first] = false;
+            return;
+        }
     }
 
     /** Inserta en la lista ordenada de mejores (por puntuacion); devuelve el nuevo tamano. */
@@ -671,9 +715,11 @@ final class SwipeDecoder {
         int i = Math.min(found, TOP - 1);
         while (i > 0 && topScore[i - 1] > score) {
             topScore[i] = topScore[i - 1]; topRank[i] = topRank[i - 1]; topLoc[i] = topLoc[i - 1]; topWord[i] = topWord[i - 1];
+            topGeo[i] = topGeo[i - 1]; topLent[i] = topLent[i - 1];
             i--;
         }
         topScore[i] = score; topRank[i] = rank; topLoc[i] = loc; topWord[i] = word;
+        topGeo[i] = insGeo; topLent[i] = insLent;
         return Math.min(found + 1, TOP);
     }
 

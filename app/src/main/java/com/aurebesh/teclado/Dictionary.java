@@ -186,7 +186,8 @@ final class Dictionary {
     /** Palabras corrientes que empiezan como una de {@link #VETO_STEMS} sin ser de su familia. */
     private static final Set<String> VETO_EXCEPT = new HashSet<>(Arrays.asList(
             "putativo", "putativa", "putativos", "putativas", "putin", "jodie", "vergara", "follaje", "follajes",
-            "folleto", "folletos", "folletín", "folletines", "follón", "follones", "cagoule"));
+            "folleto", "folletos", "folletín", "folletines", "follón", "follones", "cagoule",
+            "follow", "follows", "follower", "followers"));
 
     /**
      * Palabras que en un chat se escriben juntas por costumbre y son dos o tres ("porfavor", "talvez", "aver"), y unas
@@ -491,8 +492,9 @@ final class Dictionary {
                     if (mute || passive || daily) w = w.substring(1);
                     if (w.length() < 2 || regional.contains(w)) continue;
                     // nombres propios, lexico y palabras juntas de la tabla siguen sus reglas
-                    if (proper.containsKey(w) || swCanon.containsKey(w) || FIXED.containsKey(w)) continue;
+                    if (proper.containsKey(w) || FIXED.containsKey(w)) continue;
                     boolean listed = rankOf(w) >= 0;
+                    if (swCanon.containsKey(w) && !listed) continue;   // "depa" esta en el lexico (Depa) y en la lista general: es de uso diario
                     if ((mute || passive) && listed) continue;   // las de la lista ya tienen su veto ({@link #vetoed}) y su rango
                     regional.add(w);
                     order.add(w);
@@ -761,7 +763,8 @@ final class Dictionary {
      * espanol, las formas de fuera del nucleo que empiezan como ellas ({@link #VETO_STEMS}). Si se escriben, se respetan.
      */
     boolean vetoed(String w) {
-        if (NO_SUGGEST.contains(w) || regionalMute.contains(w)) return true;
+        if (NO_SUGGEST.contains(w)) return true;
+        if (regionalMute.contains(w)) return !personal.contains(w);   // la que el usuario guardo se completa y se corrige hacia ella
         int rk = rankOf(w);
         if (!spanish || (rk >= 0 && rk < core) || (rk < 0 && !regional.contains(w))) return false;
         if (personal.contains(w)) return false;            // guardada por el usuario: se completa, se corrige hacia ella y se desliza
@@ -907,6 +910,30 @@ final class Dictionary {
      */
     private boolean saga(String w) {
         return lexicon(w) && !swCaseOnly.contains(w);
+    }
+
+    /**
+     * La candidata queda a mas de {@link #MAX_EDITS} ediciones de lo escrito y no es ni una palabra del usuario ni lo
+     * escrito mas lo que le falta (un completado): el tope la dejo en la cinta y el contexto tampoco debe aplicarla sola.
+     */
+    boolean beyondEdits(String typed, String candidate) {
+        if (!spanish || typed == null || candidate == null) return false;
+        String w = fold(typed.toLowerCase(Locale.ROOT)), c = fold(candidate.toLowerCase(Locale.ROOT));
+        if (c.startsWith(w) || personal.contains(candidate.toLowerCase(Locale.ROOT))) return false;
+        return ops(w, c) > MAX_EDITS;
+    }
+
+    /**
+     * Lo escrito es el imperfecto de subjuntivo o el futuro de un verbo en -ar ("enchilara", "chiflará", "atoraras") y la
+     * candidata su participio femenino ("enchilada", "chiflada", "atoradas"): la r y la d son teclas vecinas, pero es otra
+     * forma del mismo verbo y no su errata. Las dos formas, ya sin tildes.
+     */
+    private static boolean verbForm(String fw, String fc) {
+        int n = fw.length();
+        if (n < 5 || fc.length() != n) return false;
+        int i = fw.charAt(n - 1) == 's' ? n - 3 : n - 2;
+        return fw.charAt(i) == 'r' && fc.charAt(i) == 'd' && fw.charAt(i - 1) == 'a' && fw.charAt(i + 1) == 'a'
+                && fw.regionMatches(0, fc, 0, i) && fw.regionMatches(i + 1, fc, i + 1, n - i - 1);
     }
 
     /** Entrada del lexico Star Wars activo que no es palabra corriente del idioma (en minusculas): {@link #saga}. */
@@ -1366,6 +1393,11 @@ final class Dictionary {
             // y la gemela queda a un toque en la cinta
             String twin = accented(w);
             if (twin != null && !twin.equals(w) && !vetoed(twin)) hint = twin;
+            else {                                       // o la frecuente de la que seria un desliz ("prefecta": "perfecta")
+                HashMap<String, Double> one = new HashMap<>();
+                edits(w, one);
+                hint = slipRival(w, w, one);
+            }
         } else if (spanish && learned && own >= 0) {
             // Palabra de la lista que el usuario guardo para que no se le cambie ("papa", "deposito", "seria"): se
             // respeta, y su gemela con tilde sigue a un toque en la cinta, sin aplicarse sola
@@ -1375,9 +1407,12 @@ final class Dictionary {
 
         String best = null;
         double bestScore = Double.MAX_VALUE;
+        String wf = fold(w);
         for (Map.Entry<String, Double> e : cand.entrySet()) {
             if (e.getKey().equals(w) || vetoed(e.getKey())) continue;
             if (!res.known && saga(e.getKey()) && !swAuto(w, e.getKey(), e.getValue() - score(e.getKey(), 0))) continue;
+            // "enchilara" no es la errata de "enchilada": la forma del verbo se queda, el participio sigue en la cinta
+            if (!res.known && verbForm(wf, fold(e.getKey())) && regional.contains(e.getKey())) continue;
             if (e.getValue() < bestScore) { bestScore = e.getValue(); best = e.getKey(); }
         }
         if (spanish && !res.known && marked == null && best != null && !personal.contains(best) && !saga(best)) {
@@ -1392,6 +1427,7 @@ final class Dictionary {
                     String k = e.getKey();
                     if (k.equals(w) || vetoed(k) || e.getValue() >= bestScore || saga(k)) continue;
                     if (!personal.contains(k) && ops(folded, fold(k)) > MAX_EDITS) continue;
+                    if (verbForm(wf, fold(k)) && regional.contains(k)) continue;
                     bestScore = e.getValue();
                     best = k;
                 }
@@ -1535,9 +1571,9 @@ final class Dictionary {
      */
     private String slipRival(String w, String marked, Map<String, Double> one) {
         int rank = rankOf(marked);
-        if (rank < 0) return null;
+        if (rank < 0 && !regional.contains(marked)) return null;   // la nueva de la lista de Mexico cuenta como una de fuera del nucleo
         double top = limit(w.length());
-        double own = rank < core ? Math.log(rank + 1) : Double.MAX_VALUE;
+        double own = rank >= 0 && rank < core ? Math.log(rank + 1) : Double.MAX_VALUE;
         String best = null;
         for (Map.Entry<String, Double> e : one.entrySet()) {
             String c = e.getKey();

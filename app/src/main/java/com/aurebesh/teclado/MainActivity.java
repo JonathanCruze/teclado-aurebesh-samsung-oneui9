@@ -203,7 +203,7 @@ public final class MainActivity extends Activity {
     private static final long MAX_SOUND_BYTES = 2L * 1024 * 1024;
     private static final long MAX_IMPORT_BYTES = 4L * 1024 * 1024;
     private static final String EXPORT_APP = "aurebesh";   // marca del JSON de ajustes
-    private static final int EXPORT_FORMAT = 1;
+    private static final int EXPORT_FORMAT = 2;            // 2 desde la 2.9: las aprendidas ya van sin lo que esa version trae de fabrica
     private static final String STATE_PAGE = "page";
     private static final String STATE_HOME_SCROLL = "home_scroll";
     private static final String STATE_PAGE_SCROLL = "page_scroll";
@@ -1984,6 +1984,9 @@ public final class MainActivity extends Activity {
                 String w = learned.optString(i, null);
                 if (w != null) Prefs.addLearnedWord(this, w);
             }
+            // Archivo de una version anterior: fuera las palabras juntas y los apodos que la 2.9 trae de fabrica (alli se
+            // aprendian porque el corrector las cambiaba; aprendidas, ni se separan ni toman su mayuscula)
+            if (in.optInt("format", 1) < 2) Prefs.dropNewIn29(this);
         }
         JSONArray pairs = in.optJSONArray("pairs");
         if (pairs != null && pairs.length() > 0) mergePairs(pairs);

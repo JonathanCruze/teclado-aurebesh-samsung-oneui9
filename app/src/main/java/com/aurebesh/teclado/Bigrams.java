@@ -239,6 +239,53 @@ final class Bigrams {
         return best;
     }
 
+    /**
+     * Seguidoras de {@code prev} para el deslizado: hasta {@code maxUser} aprendidas (de mas a menos repetida) y, aparte,
+     * hasta {@code maxTable} de la tabla integrada. A diferencia de {@link #next}, las aprendidas no les quitan el sitio a
+     * las de la tabla: con 24 parejas tecleadas tras "te", "quiero" seguia sin entrar.
+     */
+    List<String> context(String prev, int maxUser, int maxTable) {
+        List<String> out = maxUser > 0 ? next(prev, maxUser) : new ArrayList<String>();
+        Entry e = table.get(key(prev));
+        if (e != null) {
+            int n = 0;
+            for (String w : e.words) {
+                if (n >= maxTable) break;
+                n++;
+                if (!out.contains(w) && !Dictionary.noSuggest(w)) out.add(w);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Como {@link #bonus}, para el deslizado: la pareja de la tabla vale lo mismo, pero una aprendida pesa segun las veces
+     * que se repitio (0.5 la primera vez, 1.0 la segunda... hasta lo que da {@link #bonus}). Una sola eleccion en la cinta
+     * o una sola vez tecleada no debe ganar a otra palabra mejor trazada.
+     */
+    double glideBonus(String prev, String candidate) {
+        if (candidate == null) return 0;
+        String w = candidate.trim().toLowerCase(Locale.ROOT);
+        if (w.isEmpty()) return 0;
+        String p = key(prev);
+        double best = 0;
+        Integer learned = userCount(p, w);
+        if (learned != null) best = Math.min(Math.min(MAX_BONUS, USER_BASE + USER_STEP * (learned - 1)), 0.5 * learned);
+        Entry e = table.get(p);
+        if (e != null) {
+            for (int i = 0; i < e.words.length; i++) {
+                if (e.words[i].equals(w)) {
+                    double share = e.counts[i] / (double) e.total;
+                    double v = MAX_BONUS * (1 + Math.log10(share) / LOG_RANGE);
+                    v = Math.max(MIN_KNOWN_BONUS, Math.min(MAX_BONUS, v));
+                    if (v > best) best = v;
+                    break;
+                }
+            }
+        }
+        return best;
+    }
+
     // ---- parejas aprendidas del usuario (privadas: solo en las preferencias de la app)
 
     /**

@@ -290,6 +290,8 @@ public final class AurebeshKeyboardView extends View {
     private volatile SwipeDecoder decoder;          // indice del idioma y la geometria actuales (se rehace si cambian)
     private Future<?> glideTask;                    // ultima tarea de reconocimiento (para pruebas)
     private GlideContext glideContext;              // quien sabe la palabra anterior (el servicio), o null
+    private int glidePending;                       // trazos enviados al reconocedor cuya palabra aun no se ha entregado (hilo principal)
+    private volatile String glideLastBest;          // mejor palabra del ultimo trazo reconocido, en minusculas (hilo "glide")
     private static ExecutorService glideExecutor;
 
     public AurebeshKeyboardView(Context context) {
@@ -3121,11 +3123,14 @@ public final class AurebeshKeyboardView extends View {
         final long[] t = java.util.Arrays.copyOf(strokeT, n);
         boolean shortStroke = len < 2.5f * downKey.rect.width();
         String prev = null;
-        if (glideContext != null) {
+        // Si el trazo anterior aun no se ha entregado, el texto todavia no lo lleva: su palabra anterior sera la que salga de el
+        boolean chained = glidePending > 0;
+        if (glideContext != null && !chained) {
             try { prev = glideContext.previousWord(); } catch (RuntimeException ignored) { prev = null; }   // sin contexto se reconoce igual
         }
+        glidePending++;
         glideTask = glideExecutor().submit(new GlideJob(getContext().getApplicationContext(), language, geo, x, y, t, caseMode,
-                shortStroke ? tapKey : null, prev));
+                shortStroke ? tapKey : null, prev, chained && glideContext != null));
     }
 
     /**
@@ -3163,12 +3168,14 @@ public final class AurebeshKeyboardView extends View {
         private final int caseMode;
         private final Key fallback;          // tecla que se escribe si un trazo corto no da ninguna palabra
         private final String prev;           // palabra anterior (contexto), o null
+        private final boolean chained;       // la palabra anterior es la del trazo anterior, que aun no estaba escrita al soltar
 
         GlideJob(Context ctx, String lang, SwipeDecoder.Geometry geo, float[] x, float[] y, long[] t, int caseMode, Key fallback,
-                 String prev) {
+                 String prev, boolean chained) {
             this.ctx = ctx; this.lang = lang; this.geo = geo; this.x = x; this.y = y; this.t = t; this.caseMode = caseMode;
             this.fallback = fallback;
             this.prev = prev;
+            this.chained = chained;
         }
 
         @Override public void run() {
@@ -3180,14 +3187,16 @@ public final class AurebeshKeyboardView extends View {
                     dec = new SwipeDecoder(d, geo);
                     decoder = dec;
                 }
+                String before = chained ? glideLastBest : prev;       // los trabajos van de uno en uno: el anterior ya termino
                 Bigrams context = null;
-                if (prev != null) {
+                if (before != null) {
                     try { context = Bigrams.get(ctx, lang); } catch (RuntimeException ignored) { context = null; }
                 }
-                words = dec.decode(x, y, t, x.length, prev, context);
+                words = dec.decode(x, y, t, x.length, before, context);
             } catch (Exception ex) {
                 words = Collections.emptyList();            // sin diccionario no hay deslizado; el teclado sigue
             }
+            glideLastBest = words.isEmpty() ? null : words.get(0).toLowerCase(java.util.Locale.ROOT);
             final List<String> result = words;
             handler.post(new Runnable() {
                 @Override public void run() { deliverGlide(result, caseMode, fallback); }
@@ -3196,6 +3205,7 @@ public final class AurebeshKeyboardView extends View {
     }
 
     private void deliverGlide(List<String> words, int caseMode, Key fallback) {
+        if (glidePending > 0) glidePending--;
         if (words.isEmpty()) {
             if (fallback != null && listener != null) {           // trazo corto sin palabra: cuenta como toque
                 if (caseMode == 1) { shift = true; autoShifted = false; }

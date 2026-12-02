@@ -410,6 +410,11 @@ final class Prefs {
         return out;
     }
 
+    /** Linea de propios_es.txt tras la que van los nombres y apodos anadidos en la 2.9. */
+    static final String PROPER_29 = "# ---- desde la 2.9";
+    /** Palabras juntas que la tabla separa desde la 2.9 ("nimodo" -> "ni modo"). */
+    private static final String[] FIXED_29 = {"deveras", "nimodo", "afuerzas"};
+
     private static final String MIGRATED = "migrated";    // ultima migracion de datos aplicada (en las preferencias de la pantalla)
 
     /**
@@ -421,7 +426,7 @@ final class Prefs {
     static void migrate(Context c) {
         SharedPreferences ui = ui(c);
         int done = ui.getInt(MIGRATED, 0);
-        if (done >= 3) return;
+        if (done >= 4) return;
         if (done < 1) {
             StringBuilder b = new StringBuilder();
             boolean changed = false;
@@ -458,20 +463,53 @@ final class Prefs {
             }
             if (changed) p.edit().putString(LEARNED, b.toString()).apply();
         }
-        ui.edit().putInt(MIGRATED, 3).apply();
+        // 4 (version 2.9): salen de las aprendidas las palabras juntas y los apodos que la 2.9 trae de fabrica. En la 2.8
+        // eran palabras desconocidas que el corrector cambiaba por otra ("nimodo", "pame"), asi que quien las usa las
+        // tiene aprendidas, y aprendidas no actua ni la tabla ni la mayuscula. Una sola vez: lo que se guarde despues
+        // a proposito se respeta
+        dropNewIn29(c);
+        ui.edit().putInt(MIGRATED, 4).apply();
     }
 
     /** Claves (minusculas, y sin tildes) de las listas de nombres propios de todos los idiomas; vacio si no se pueden leer. */
-    private static java.util.Set<String> properKeys(Context c) {
+    private static java.util.Set<String> properKeys(Context c) { return properKeys(c, null); }
+
+    /**
+     * Quita de las palabras aprendidas lo que la 2.9 trae de fabrica: las palabras juntas nuevas de la tabla y los
+     * nombres y apodos anadidos a la lista (los que van tras {@link #PROPER_29}). Es la migracion 4, y tambien se aplica
+     * a los ajustes importados de un archivo exportado con una version anterior. Devuelve si quito alguna.
+     */
+    static boolean dropNewIn29(Context c) {
+        SharedPreferences p = get(c);
+        String learned = p.getString(LEARNED, "");
+        if (learned.isEmpty()) return false;
+        java.util.Set<String> gone = properKeys(c, PROPER_29);
+        gone.addAll(java.util.Arrays.asList(FIXED_29));
+        StringBuilder b = new StringBuilder();
+        boolean changed = false;
+        for (String w : learned.split("\n")) {
+            if (w.isEmpty()) continue;
+            if (gone.contains(w) || gone.contains(Dictionary.deaccent(w))) { changed = true; continue; }
+            if (b.length() > 0) b.append('\n');
+            b.append(w);
+        }
+        if (changed) p.edit().putString(LEARNED, b.toString()).apply();
+        return changed;
+    }
+
+    /** Como {@link #properKeys(Context)}; con {@code since}, solo las de la lista espanola que van tras esa linea. */
+    private static java.util.Set<String> properKeys(Context c, String since) {
         java.util.Set<String> out = new java.util.HashSet<>();
-        for (int res : new int[]{R.raw.propios_es, R.raw.propios_en}) {
+        for (int res : since == null ? new int[]{R.raw.propios_es, R.raw.propios_en} : new int[]{R.raw.propios_es}) {
             try {
                 java.io.BufferedReader r = new java.io.BufferedReader(
                         new java.io.InputStreamReader(c.getResources().openRawResource(res), "UTF-8"));
                 try {
                     String line;
+                    boolean on = since == null;
                     while ((line = r.readLine()) != null) {
                         String w = line.trim();
+                        if (!on) { on = w.equals(since); continue; }
                         if (w.isEmpty() || w.startsWith("#")) continue;
                         if (w.startsWith("=")) w = w.substring(1);
                         String lower = w.toLowerCase(java.util.Locale.ROOT);
