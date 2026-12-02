@@ -12,12 +12,12 @@
 
 <p align="center">
   <a href="https://github.com/JonathanCruze/teclado-aurebesh-samsung-oneui9/raw/main/releases/TecladoAurebesh.apk">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20%20DESCARGAR%20APK%20%E2%80%94%20Teclado%20Aurebesh%202.8-1B2838?style=for-the-badge&logoColor=white&labelColor=1B2838&color=7FD3F0" alt="Descargar APK">
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20%20DESCARGAR%20APK%20%E2%80%94%20Teclado%20Aurebesh%202.9-1B2838?style=for-the-badge&logoColor=white&labelColor=1B2838&color=7FD3F0" alt="Descargar APK">
   </a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-2.8-7FD3F0?style=flat-square" alt="versión 2.8">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-2.9-7FD3F0?style=flat-square" alt="versión 2.9">
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square" alt="Android 8+">
   <img src="https://img.shields.io/badge/Samsung-One%20UI%209.0-1428A0?style=flat-square" alt="Samsung One UI 9.0">
   <img src="https://img.shields.io/badge/sin%20anuncios-%E2%9C%93-2E7D32?style=flat-square" alt="sin anuncios">
@@ -39,7 +39,7 @@
 ## Instalar en tres pasos (sin saber qué es GitHub)
 
 1. **Descarga el APK** desde el teléfono con el botón grande de arriba. Si el navegador pregunta, elige *Descargar de todas formas*:
-   es un archivo de ~1,5 MB firmado por este proyecto.
+   es un archivo de ~2 MB firmado por este proyecto.
 2. **Abre el archivo** desde la barra de notificaciones o desde *Mis archivos › Descargas*. Si Android dice que no permite instalar
    apps desconocidas, toca **Ajustes** en ese aviso y activa *Permitir de esta fuente* para el navegador; vuelve atrás y toca **Instalar**.
 3. **Abre Teclado Aurebesh** y sigue la tarjeta **Ponlo en 3 pasos**: activar el teclado en los ajustes del teléfono, elegirlo
@@ -48,14 +48,87 @@
 
 Para actualizar, descarga el nuevo APK e instálalo encima: conserva tus ajustes.
 
+> **De la 2.8 (o anterior) a la 2.9 hay que desinstalar primero.** La clave con la que se firmaban los APK hasta la 2.8
+> se perdió y la 2.9 va firmada con una nueva; Android no deja instalar encima una app firmada con otra clave (avisa de
+> que el paquete «entra en conflicto» o de que la app «no se instaló»). Antes de desinstalar, abre *Privacidad y datos ›
+> Exportar ajustes…* para llevarte los ajustes, los atajos y el diccionario personal en un archivo; con la 2.9 puesta,
+> *Importar ajustes…* los devuelve. De la 2.9 en adelante se vuelve a actualizar instalando encima.
+
 > **Si el teléfono dice que la app puede ser dañina o no segura.** Hay dos avisos de Google Play Protect posibles con una
 > app instalada desde fuera de la tienda. Uno sale cuando la app está hecha para un Android más de dos versiones anterior
 > al del teléfono: hasta la 2.7.1 la app apuntaba a Android 14 y en un teléfono con Android 17 lo recibía; desde la 2.8
 > apunta a Android 15 y ya no debería salir. El otro sale con las apps que Play Protect todavía no conoce (cada versión
 > nueva es un archivo que no ha visto antes) y ofrece analizarla. En los dos casos: este teclado no recopila ni envía
-> nada, el código está en este repositorio, el APK va firmado siempre con la misma clave y su huella SHA-256 está en
+> nada, el código está en este repositorio, el APK va firmado con la clave del proyecto (nueva desde la 2.9) y su huella SHA-256 está en
 > [releases/README.md](releases/README.md) para comprobar que el archivo es el publicado aquí. Instálala solo si la
 > descargaste de esta página.
+
+### Novedades de la 2.9
+Lo pedido tras usar la 2.8 a diario en un Galaxy Z Flip 7 y un Z Fold 7.
+- **El sable de luz acierta más y perdona más.** El reconocedor de la escritura deslizando se midió con un banco de más
+  de 8 000 trazos simulados con errores de dedo (desvío del pulgar, esquinas recortadas, pasarse de largo, empezar o
+  acabar en la tecla vecina, pararse a pensar) y se cambió lo que más fallaba:
+  - *Empezar o acabar en la tecla de al lado* ya no descarta la palabra: era la primera causa de fallo (con un extremo
+    en la vecina, acierto a la primera del 35 % al 63 %, y del 43 % al 82 % contando las tres de la cinta).
+  - *Las palabras largas* ya no pierden contra otra más corta y frecuente («interrumpida» no acaba en «interrumpa»).
+  - *Pararse a buscar la letra siguiente* ya no rompe la palabra.
+  - *Se desliza toda la lista*: antes quedaban fuera las 70 000 formas menos usadas («tianguis», «jitomate»,
+    «apapachar») y los nombres propios que la lista no trae (Guadalajara, Oaxaca, Ximena). Las palabras mexicanas de
+    uso diario («chido», «neta», «chamba», «wey») pesan como una palabra corriente y no como una rara.
+  - *Con contexto*: la palabra anterior cuenta («muchas» + un trazo dudoso = «gracias»), y si cambias la palabra
+    deslizada por otra de la cinta, esa pareja se recuerda; pesa poco la primera vez y más cuanto más se repite, para
+    que una elección suelta no vuelque después un trazo bien hecho.
+  - *Los nombres no se cuelan*: un apodo, un nombre de la saga o una palabra de la lista mexicana solo ganan a una
+    palabra corriente si además son lo que mejor encaja con el trazo («taco» no es *Tavo*, ni «aro» *Artoo*).
+
+  En el banco, con uso realista y dedo normal: 80 % → 92 % a la primera (98 % entre las tres de la cinta); con dedo
+  torpe, 55 % → 76 %; mexicanismos, 58 % → 89 %; nombres propios, 46 % → 94 % (casi el 100 % entre las tres de la
+  cinta). Son trazos simulados, no medidas en teléfono. Cada trazo se sigue reconociendo en pocos milisegundos.
+- **Español de México.** Lista nueva de unas 4 350 palabras y formas de allí (`res/raw/mexico_es.txt`): más de 1 800 que el
+  diccionario no traía («godín», «michi», «tecito», «chelita», «quesabirria», «wasapear», abreviaturas de chat como
+  «tkm» o «xfa») y 2 500 que tenía arrinconadas como rarísimas. Se respetan al escribirlas, se completan y el corrector
+  arregla sus erratas a una letra. Los apodos y nombres de pila corrientes salen con su mayúscula (Pame, Sebas, Xime,
+  Chema, Lety). «nimodo», «deveras», «afuerzas» y «conpermiso» se separan. En las 460 frases de chat de la batería de
+  pruebas el teclado ya no cambia ninguna palabra (solo pone su mayúscula a TikTok). Quien viene de la 2.8 y tenía
+  aprendidas esas palabras juntas o esos apodos (allí el corrector los cambiaba y había que guardarlos) los suelta
+  una vez, al actualizar o al importar sus ajustes, para que lo nuevo actúe.
+- **Corrector menos agresivo.** Una palabra que no conoce ya no se cambia sola por otra que está a más de dos letras de
+  distancia: antes «tecito» pasaba a «tesoro», «calorón» a «campeón» y «michi» a «mucho». La candidata se queda en la
+  cinta, a un toque, y si hay una palabra corriente más cercana gana esa («angre» es «sangre» y no «antes»). En 3 450
+  erratas de prueba no se pierde ninguna corrección buena y se ganan 99.
+- **Las groserías se respetan.** Las que se escriben en un chat entre amigos ya no se cambian por otra palabra (antes
+  «güevos» acababa en «Grievous»). Como las que ya traía el diccionario, nunca se proponen ni se completan solas.
+- **Star Wars sin llevarse palabras por delante.** El léxico trae seiscientos nombres raros y casi cualquier apellido,
+  apodo o marca se parece a alguno. Ahora solo se corrige sola hacia un nombre de la saga lo que casi seguro es una
+  errata suya: cinco letras o más tecleadas y una sola letra de diferencia («anakn», «kenobu», «curuscant»,
+  «tattoine»); a dos letras de distancia, nunca («palatino» ya no es Palpatine: queda en la cinta). En una lista de
+  3 884 palabras legítimas que el diccionario no conoce, las que se cambiaban solas por un personaje o planeta pasan
+  de 226 a 2. Se conserva lo que se quiere: «anakin» → *Anakin*, «padme» → *Padmé*, «corus» ofrece *Coruscant*. El
+  precio: las erratas de los nombres cortos («jeid», «yodq») ya no vuelven solas; Jedi y Yoda quedan a un toque en la
+  cinta. En la cinta, además, el léxico no va por delante de las palabras corrientes («manda» ofrece *mandar*, no
+  *Mandalore*).
+- **Fold como Samsung Keyboard.** Con el teclado partido, cada mitad mide lo mismo que la de Samsung Keyboard en un
+  Z Fold 7 desplegado (medido sobre una captura): teclas de 47 × 54 dp, separación de 11 dp en horizontal y 9 dp en
+  vertical, margen de 18 dp y la fila de abajo con las mismas anchuras (símbolos, coma y espacio a la izquierda;
+  espacio, punto e intro a la derecha).
+- **La misma esquina en todos los temas.** Las teclas de todos los temas llevan la esquina de 4 dp de *Imperial*.
+- **Atrás recoge primero el teclado de la app.** En la app de ajustes, con el teclado de prueba abierto, el botón
+  Atrás del teléfono lo recoge; el siguiente Atrás vuelve a la página anterior.
+- **Tecla Enviar más compatible.** Si una app define su propia acción para la tecla intro, se ejecuta esa acción (antes
+  se enviaba la genérica y la app podía cerrar el teclado sin enviar nada); la acción sale siempre por la conexión
+  vigente con el campo, y el editor a pantalla completa solo aparece con el teléfono apaisado de verdad. Sobre el
+  fallo al responder a un reel en Instagram: revisado el código de esa barra de respuesta, no se encontró nada que el
+  teclado hiciera mal, así que no hay una causa confirmada; estos cambios cubren lo que sí podía depender del teclado.
+- **Ficha de diagnóstico.** Para las apps que no se pueden probar desde fuera: teclear `qqdiag` en cualquier campo que
+  no sea de contraseña lo cambia por una línea con lo que pide ese campo (tipo, acción de la tecla intro), cómo está
+  el teclado y qué hizo la última pulsación de intro, y la copia al portapapeles. No incluye nada de lo escrito.
+- **Clave de firma nueva.** La anterior se perdió: para pasar de la 2.8 a la 2.9 hay que desinstalar primero (ver
+  *Instalar*, más arriba, para no perder los ajustes).
+
+Antes de publicar, una revisión independiente en cuatro frentes (corrector, deslizado, servicio y app, datos y
+documentos) encontró 31 defectos y mejoras. Se corrigieron 30, cada uno con su prueba; el que queda es un compromiso de
+diseño del deslizado: al tolerar que el trazo empiece en la tecla vecina, «oír» trazada con exactitud escribe «por»
+(es la misma recta empezando una tecla antes) y queda la primera en la cinta. La batería completa son 391 pruebas.
 
 ### Novedades de la 2.8
 Tres personas distintas (alguien que la instala por primera vez sin saber de tecnología, un aficionado que quiere
@@ -671,7 +744,7 @@ tools/device.sh enable    # activa el teclado y lo deja como actual
 tools/device.sh field     # abre un campo de texto real
 tools/device.sh shot      # captura -> screenshots/device/captura.png
 ```
-Desde una sesión de Claude Code en la nube, el teléfono se alcanza activando **Remote Control** en la app de escritorio de Claude
+Desde una sesión de trabajo en la nube, el teléfono se alcanza con el control remoto del ordenador al que está conectado
 (Mac o Linux) sobre esta carpeta; en una sesión local basta con `adb`.
 
 Sin teléfono a mano, `tools/testlab.sh` ejecuta la app en Galaxy reales de **Firebase Test Lab** (cuota gratuita diaria) y deja

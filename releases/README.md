@@ -1,6 +1,6 @@
 # APK publicado
 
-`TecladoAurebesh.apk` es la versión instalable de **Teclado Aurebesh 2.8** (versionCode 46), firmada con la clave del proyecto,
+`TecladoAurebesh.apk` es la versión instalable de **Teclado Aurebesh 2.9** (versionCode 47), firmada con la clave del proyecto,
 para Android 8.0 o superior y optimizada para Samsung Galaxy con One UI 9.0. Pesa alrededor de 2 MB; el modelo de inteligencia no va
 dentro y solo se descarga si lo pides desde Ajustes.
 
@@ -14,6 +14,12 @@ dentro y solo se descarga si lo pides desde Ajustes.
 Las versiones anteriores están en https://github.com/JonathanCruze/teclado-aurebesh-samsung-oneui9/releases.
 Instalar un APK nuevo encima del anterior conserva los ajustes.
 
+**De la 2.8 (o anterior) a la 2.9 hay que desinstalar primero**: la clave de firma anterior se perdió y la 2.9 va
+firmada con una nueva, y Android no deja instalar encima una app firmada con otra clave. Antes de desinstalar, usa
+*Privacidad y datos › Exportar ajustes…* para guardar ajustes, atajos y diccionario personal en un archivo, y con la
+2.9 instalada, *Importar ajustes…*. Huella SHA-256 del certificado nuevo:
+`7e58f983c6b71bdffa87569589cf191ca6298f21086779630a4f1de1dffdbce0`.
+
 ## Verificar la descarga
 En un ordenador:
 ```bash
@@ -21,4 +27,4 @@ sha256sum TecladoAurebesh.apk
 ```
 En Windows: `certutil -hashfile TecladoAurebesh.apk SHA256`. El resultado debe coincidir con la línea siguiente.
 
-SHA-256: `5e9e1f2ad12dfa8686d2bf4b5d6db531ea17a9ddc1727876706df46a68b2baa8`
+SHA-256: `7484fde77cc5db84f766a813ddeb17b4e4176a399a0a24964957dd5bd1bd4c70`
