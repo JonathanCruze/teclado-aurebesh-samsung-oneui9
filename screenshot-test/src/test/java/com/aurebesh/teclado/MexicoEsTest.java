@@ -103,7 +103,7 @@ public class MexicoEsTest extends ArnesServicio {
             if (r.correction != null) changed++;
         }
         // 2.8: 2960 conocidas de 4808 y 403 que se cambiaban solas; ahora 4676 y 82 (deformaciones de chat sobre todo)
-        assertEquals(4808, ws.size());
+        assertEquals(4798, ws.size());
         assertTrue("conocidas: " + known, known >= 4650);
         assertTrue("se cambian solas: " + changed, changed <= 90);
     }

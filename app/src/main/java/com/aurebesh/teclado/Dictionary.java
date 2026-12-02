@@ -219,7 +219,8 @@ final class Dictionary {
                 "denuevo", "de nuevo", "nisiquiera", "ni siquiera", "enmedio", "en medio", "yahora", "y ahora",
                 "porcierto", "por cierto", "derepente", "de repente", "nose", "no sé", "llendo", "yendo",
                 "coje", "coge", "cojer", "coger", "ivamos", "íbamos",
-                "deveras", "de veras", "nimodo", "ni modo", "afuerzas", "a fuerzas"};
+                "deveras", "de veras", "nimodo", "ni modo", "afuerzas", "a fuerzas",
+                "compermiso", "con permiso", "conpermiso", "con permiso"};
         for (int i = 0; i + 1 < pairs.length; i += 2) FIXED.put(pairs[i], pairs[i + 1]);
     }
 

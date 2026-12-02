@@ -246,7 +246,6 @@ chismosa
 chismosos
 chismosas
 chismecito
-chismesito
 mitote
 mitotero
 mitotera
@@ -673,7 +672,7 @@ calientita
 calientitos
 fresquito
 fresquecito
-friíto
+friito
 durito
 durita
 suavecito
@@ -902,7 +901,6 @@ puritito
 purito
 pura
 puro
-luegito
 ahicito
 tantitito
 merito
@@ -1741,8 +1739,6 @@ apapachador
 apapachadora
 cacle
 cacles
-cuico
-cuicos
 tecuán
 tlaconete
 tlacoache
@@ -2009,7 +2005,6 @@ tinaco
 tinacos
 cisterna
 bóiler
-boiler
 regadera
 regaderazo
 lavabo
@@ -2036,7 +2031,6 @@ licuadora
 trastes
 traste
 tóper
-toper
 tóperes
 cazuela
 cazuelas
@@ -2739,7 +2733,6 @@ chispas
 caray
 caramba
 carambas
-jijos
 ajá
 ajam
 mmm
@@ -2823,7 +2816,6 @@ perdón
 perdoncito
 disculpa
 disculpe
-compermiso
 con
 permiso
 propio
@@ -2912,7 +2904,6 @@ ntp
 tqm
 tkm
 tq
-tk
 bn
 tmb
 tb
@@ -2954,7 +2945,6 @@ tbh
 idk
 btw
 asap
-fyi
 ntn
 nmm
 salu2

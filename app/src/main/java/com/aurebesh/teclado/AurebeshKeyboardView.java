@@ -1315,7 +1315,8 @@ public final class AurebeshKeyboardView extends View {
     }
 
     /** Vista de 600 dp de ancho o mas: Fold desplegado y tabletas, con las medidas de Samsung Keyboard para ese tamaño. */
-    private boolean wideScreen() { return getWidth() / dp >= 600; }
+    private boolean wideScreen() { return (measureW > 0 ? measureW : getWidth()) / dp >= 600; }
+    private int measureW;                       // ancho de la medida en curso (la vista aun no lo tiene al medirse por primera vez)
 
     /** Aire entre la celda de una tecla y su cara dibujada, en px: {horizontal, vertical} por lado (para pruebas). */
     float[] faceInsets() { return new float[]{insetX(), insetY()}; }
@@ -1365,6 +1366,7 @@ public final class AurebeshKeyboardView extends View {
         updateCompact();
         updateSplit();
         int w = MeasureSpec.getSize(widthMeasureSpec);
+        measureW = w;
         // Red de seguridad: con la pantalla real conocida, el teclado entero (cinta + filas + banda) no pasa del
         // 56 % del alto en apaisado ni del 62 % en vertical. Se reducen solo los pasos de fila: se mide primero
         // con fitScale = 1 y se vuelve a sumar con el factor, sin recursion
@@ -1379,6 +1381,7 @@ public final class AurebeshKeyboardView extends View {
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
+        measureW = getWidth();
         layoutKeys(letters);
         layoutKeys(symbols);
         layoutKeys(symbols2);
@@ -1682,8 +1685,9 @@ public final class AurebeshKeyboardView extends View {
                 break;
             case CODE_MODE:
             case CODE_PAGE:
-                // "?123" / "abc" / "1/2" escritos en Aurebesh pequeño
-                drawMiniWord(c, k.label, cx, cy, 10 * dp);
+                // "?123" / "abc" / "1/2" escritos en Aurebesh pequeño; en el dividido la tecla mide una unidad y, si es
+                // estrecha (dividido "siempre" en un telefono), el rotulo se encoge para no salirse de la cara
+                drawMiniWord(c, k.label, cx, cy, 10 * dp, r.width() - 2 * dp);
                 break;
             case CODE_SHIFT: drawShift(c, cx, cy); break;
             case CODE_DELETE: drawDelete(c, cx, cy); break;
@@ -1804,10 +1808,17 @@ public final class AurebeshKeyboardView extends View {
         if (flashing) postInvalidateOnAnimation();
     }
 
-    private void drawMiniWord(Canvas c, String word, float cx, float cy, float h) {
+    private void drawMiniWord(Canvas c, String word, float cx, float cy, float h) { drawMiniWord(c, word, cx, cy, h, 0); }
+
+    /** Palabra pequeña centrada en (cx, cy) con letras de alto h; con maxW > 0 se encoge lo justo para caber en ese ancho. */
+    private void drawMiniWord(Canvas c, String word, float cx, float cy, float h, float maxW) {
         List<Glyphs.Token> tokens = Glyphs.tokenize(word, false);
         float total = 0;
         for (Glyphs.Token t : tokens) total += Glyphs.tokenWidth(t, h, textPaint);
+        if (maxW > 0 && total > maxW) {                     // el ancho es proporcional al alto
+            h *= maxW / total;
+            total = maxW;
+        }
         float x = cx - total / 2f;
         for (Glyphs.Token t : tokens) x += Glyphs.drawToken(c, t, x, cy - h / 2f, h, glyphPaint, textPaint);
     }

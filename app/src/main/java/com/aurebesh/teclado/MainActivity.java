@@ -344,7 +344,12 @@ public final class MainActivity extends Activity {
      */
     @Override
     public void onBackPressed() {
-        if (preview != null && preview.isResizeMode()) { preview.setResizeMode(false); return; }
+        if (preview != null && preview.isResizeMode()) {
+            preview.setResizeMode(false);
+            // Si la copia no estaba a la vista (panel plegado con el modo de ajuste abierto, o retirada por un campo
+            // del sistema), este Atras no ha hecho nada que se vea: sigue su camino
+            if (previewPanel != null && isPanelOpen()) return;
+        }
         if (previewPanel != null && isPanelOpen()) { setPanelOpen(false); return; }
         if (openPage != null) { closePage(true); return; }
         super.onBackPressed();

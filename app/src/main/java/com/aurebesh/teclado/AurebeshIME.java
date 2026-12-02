@@ -126,6 +126,7 @@ public class AurebeshIME extends InputMethodService
     static final String DIAG_WORD = "qqdiag";
     private static final long ENTER_CHECK_MS = 700;
     private String lastEnterDiag = "-";                 // que hizo la ultima pulsacion de intro (para el diagnostico)
+    private Runnable enterCheck;                        // comprobacion pendiente tras una accion de intro, o null
     private long lastDeleteAt = -10000;           // ultimo borrado hecho con el teclado (reloj de uptimeMillis)
     // Correcciones que el usuario deshizo (borrar justo despues o el chip entre comillas), en minusculas: mientras viva
     // el servicio esa palabra no se vuelve a cambiar sola (la correccion sigue a un toque en la cinta)
@@ -226,6 +227,7 @@ public class AurebeshIME extends InputMethodService
 
     @Override
     public void onDestroy() {
+        if (enterCheck != null) { main.removeCallbacks(enterCheck); enterCheck = null; }   // nada que mirar sin servicio
         Bigrams.flush(this);
         if (learning != null) learning.endSession();
         Prefs.get(this).unregisterOnSharedPreferenceChangeListener(prefsListener);
@@ -1877,20 +1879,32 @@ public class AurebeshIME extends InputMethodService
     /**
      * Ejecuta la accion del editor por la conexion vigente: cerrar la palabra en curso puede haber cambiado el texto y
      * hay apps que reinician el campo cuando cambia; una accion enviada por la conexion anterior se perderia. Deja
-     * apuntado para el diagnostico que se envio y, poco despues, si la app vacio el campo (mensaje enviado) o no.
+     * apuntado para el diagnostico que se envio y, poco despues, si la app vacio el campo (mensaje enviado) o no. Esa
+     * mirada solo lee el mismo campo de la accion (la app puede reiniciarlo, pero no ser otro: tras "siguiente" el foco
+     * ya esta en el campo de al lado) y nunca uno de contrasena; se cancela si el servicio se destruye antes.
      */
     private void editorAction(InputConnection ic, int code, String what) {
         InputConnection now = getCurrentInputConnection();
         boolean ok = (now != null ? now : ic).performEditorAction(code);
         lastEnterDiag = what + (ok ? "" : " (rechazada)");
         final String base = lastEnterDiag;
-        main.postDelayed(new Runnable() {
+        EditorInfo at = getCurrentInputEditorInfo();
+        final String pkg = at == null ? null : at.packageName;
+        final int fieldId = at == null ? 0 : at.fieldId, type = at == null ? 0 : at.inputType;
+        if (enterCheck != null) main.removeCallbacks(enterCheck);
+        enterCheck = new Runnable() {
             @Override public void run() {
+                enterCheck = null;
                 if (!base.equals(lastEnterDiag)) return;                 // ya hubo otra pulsacion
                 InputConnection later = getCurrentInputConnection();
+                EditorInfo li = getCurrentInputEditorInfo();
                 String state;
-                if (later == null) {
+                if (later == null || li == null) {
                     state = "sin campo";
+                } else if (!TextUtils.equals(pkg, li.packageName) || fieldId != li.fieldId || type != li.inputType) {
+                    state = "otro campo";                                // el foco paso a otro campo: su texto no se mira
+                } else if (privateField) {
+                    state = "campo privado, sin leer";
                 } else {
                     CharSequence b = later.getTextBeforeCursor(1, 0), a = later.getTextAfterCursor(1, 0);
                     state = b == null && a == null ? "sin lectura"            // la conexion ya no responde
@@ -1898,7 +1912,8 @@ public class AurebeshIME extends InputMethodService
                 }
                 lastEnterDiag = base + ", despues: " + state + (isInputViewShown() ? ", teclado visible" : ", teclado oculto");
             }
-        }, ENTER_CHECK_MS);
+        };
+        main.postDelayed(enterCheck, ENTER_CHECK_MS);
     }
 
     /**
@@ -1925,6 +1940,11 @@ public class AurebeshIME extends InputMethodService
 
     /** Sustituye la palabra de diagnostico recien tecleada por la ficha del campo y la deja tambien en el portapapeles. */
     private void typeDiag(InputConnection ic) {
+        // Solo si la palabra esta entera justo antes del cursor. Donde no hay sugerencias (direcciones, correo, predictivo
+        // apagado) lo tecleado no se olvida al mover el cursor: "qqd", un toque en otro sitio e "iag" completarian la
+        // palabra y se borrarian seis caracteres que no son ella. Si el campo no deja leer, se actua como hasta ahora
+        CharSequence before = ic.getTextBeforeCursor(DIAG_WORD.length(), 0);
+        if (before != null && !before.toString().toLowerCase(Locale.ROOT).equals(DIAG_WORD)) return;
         String d = fieldDiag();
         ic.beginBatchEdit();
         ic.deleteSurroundingText(DIAG_WORD.length(), 0);

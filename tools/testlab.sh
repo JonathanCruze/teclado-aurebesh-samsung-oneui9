@@ -3,7 +3,7 @@
 # Requisitos: un proyecto Firebase con Test Lab y una cuenta de servicio con el rol "Firebase Test Lab Admin".
 #   FIREBASE_PROJECT=id-del-proyecto
 #   GOOGLE_APPLICATION_CREDENTIALS=/ruta/clave.json   (o GOOGLE_APPLICATION_CREDENTIALS_JSON con el contenido,
-#                                                       por ejemplo como secreto del entorno de Claude Code)
+#                                                       por ejemplo como secreto del entorno de integración)
 #   DEVICES="model=ID,version=33;model=ID2,version=34"  (opcional; por defecto el primer Galaxy físico disponible)
 set -euo pipefail
 cd "$(dirname "$0")/.."

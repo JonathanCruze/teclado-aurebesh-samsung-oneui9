@@ -99,7 +99,6 @@ cachetadón
 chanclazo
 chanclazos
 chismecito
-chismesito
 mitote
 mitotero
 mitotera
@@ -230,7 +229,7 @@ lejitos
 toditito
 limpiecita
 fresquecito
-friíto
+friito
 durita
 quedito
 quedita
@@ -288,7 +287,6 @@ sobradito
 exactito
 mismita
 puritito
-luegito
 ahicito
 tantitito
 merito
@@ -505,7 +503,7 @@ calpulli
 macehual
 chaneque
 chaneques
-mayate
+!mayate
 pinacate
 xoloescuincle
 tejolote
@@ -545,8 +543,8 @@ tuch
 purux
 boxito
 boxita
-huach
-huaches
+!huach
+!huaches
 wixar
 chichí
 náhuatl
@@ -596,8 +594,6 @@ apapachador
 apapachadora
 cacle
 cacles
-cuico
-cuicos
 tecuán
 tlaconete
 tlacoache
@@ -685,13 +681,11 @@ chonguito
 =roomies
 rentero
 bóiler
-boiler
 tarja
 burós
 antecomedor
 cocineta
 tóper
-toper
 tóperes
 cazuelita
 multicontacto
@@ -891,7 +885,6 @@ fúchila
 wácala
 chales
 changos
-jijos
 =ajam
 =ush
 =pff
@@ -909,7 +902,6 @@ suertecita
 provechito
 saludcita
 perdoncito
-compermiso
 simona
 rifadísimo
 chiro
@@ -919,7 +911,6 @@ tranquis
 ojón
 =tkm
 =tq
-=tk
 =tbn
 =xk
 =xfa
@@ -939,7 +930,6 @@ ojón
 =idk
 =btw
 =asap
-=fyi
 =ntn
 =bss
 =wpp
@@ -1740,8 +1730,8 @@ gachas
 +fresa
 +fresas
 fresita
-+naco
-+nacos
+naco
+nacos
 +cuate
 +cuates
 cuata
@@ -3305,15 +3295,13 @@ cumple
 cumples
 bendiciones
 provecho
-+mande
+mande
 +mándeme
 clarín
 clarines
 cornetas
-mandela
 iguanas
 ranas
-ramiro
 rugiste
 vientos
 huracanados
@@ -4291,8 +4279,8 @@ antojen
 !jotear
 !jotería
 !mamerto
-!mamila
-!mamilas
+mamila
+mamilas
 !madrear
 !madreado
 !madreada
@@ -4346,7 +4334,7 @@ antojen
 !valemadrismo
 !valemadrista
 !valemadre
-!verguenzota
+vergüenzota
 !cagadota
 !chingadamadre
 !putamadre
@@ -4364,7 +4352,7 @@ antojen
 !vergación
 !caraja
 !chingaos
-!chintrolas
+chintrolas
 !jodón
 !jodona
 !pinchísimo
