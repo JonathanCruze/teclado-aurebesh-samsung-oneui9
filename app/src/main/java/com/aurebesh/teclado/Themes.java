@@ -49,10 +49,10 @@ final class Themes {
     }
 
     /**
-     * Esquina de tecla comun a todos los temas: los 4 dp de Imperial, que es tambien la de Samsung Keyboard. Los temas
-     * se siguen distinguiendo por relleno, canto, sombra y halo, pero la tecla tiene la misma forma en todos.
+     * Esquina de tecla comun a todos los temas: los 3 dp que siempre tuvo Datapad. Los temas se siguen distinguiendo
+     * por relleno, canto, sombra y halo, pero la tecla tiene la misma forma en todos.
      */
-    static final float KEY_RADIUS = 4f;
+    static final float KEY_RADIUS = 3f;
 
     /** Acero mate, teclas blancas con sombra, tinta azul noche. El acento es la propia tinta. */
     static final Theme ESTELAR = new Theme("estelar", R.string.theme_estelar,

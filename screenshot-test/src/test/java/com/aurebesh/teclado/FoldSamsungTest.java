@@ -99,10 +99,10 @@ public class FoldSamsungTest {
         assertEquals("cara de 42,8 dp en la fila de numeros", 42.8f, 52.4f - 2 * inset[1] / dp, 0.8f);
     }
 
-    /** Todas las teclas tienen la misma esquina, la de Imperial (y la de Samsung Keyboard): 4 dp. */
+    /** Todas las teclas tienen la misma esquina, la de Datapad: 3 dp. */
     @Test
-    public void todosLosTemasCompartenLaEsquinaDeImperial() {
-        for (Themes.Theme t : Themes.ALL) assertEquals(t.id, Themes.IMPERIAL.radiusDp, t.radiusDp, 0f);
-        assertEquals(4f, Themes.IMPERIAL.radiusDp, 0f);
+    public void todosLosTemasCompartenLaEsquinaDeDatapad() {
+        for (Themes.Theme t : Themes.ALL) assertEquals(t.id, Themes.DATAPAD.radiusDp, t.radiusDp, 0f);
+        assertEquals("la esquina de Datapad", 3f, Themes.DATAPAD.radiusDp, 0f);
     }
 }

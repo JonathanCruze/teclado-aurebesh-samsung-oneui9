@@ -12,12 +12,12 @@
 
 <p align="center">
   <a href="https://github.com/JonathanCruze/teclado-aurebesh-samsung-oneui9/raw/main/releases/TecladoAurebesh.apk">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20%20DESCARGAR%20APK%20%E2%80%94%20Teclado%20Aurebesh%202.9-1B2838?style=for-the-badge&logoColor=white&labelColor=1B2838&color=7FD3F0" alt="Descargar APK">
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20%20DESCARGAR%20APK%20%E2%80%94%20Teclado%20Aurebesh%202.9.1-1B2838?style=for-the-badge&logoColor=white&labelColor=1B2838&color=7FD3F0" alt="Descargar APK">
   </a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-2.9-7FD3F0?style=flat-square" alt="versión 2.9">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-2.9.1-7FD3F0?style=flat-square" alt="versión 2.9.1">
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square" alt="Android 8+">
   <img src="https://img.shields.io/badge/Samsung-One%20UI%209.0-1428A0?style=flat-square" alt="Samsung One UI 9.0">
   <img src="https://img.shields.io/badge/sin%20anuncios-%E2%9C%93-2E7D32?style=flat-square" alt="sin anuncios">
@@ -62,6 +62,10 @@ Para actualizar, descarga el nuevo APK e instálalo encima: conserva tus ajustes
 > nada, el código está en este repositorio, el APK va firmado con la clave del proyecto (nueva desde la 2.9) y su huella SHA-256 está en
 > [releases/README.md](releases/README.md) para comprobar que el archivo es el publicado aquí. Instálala solo si la
 > descargaste de esta página.
+
+### Novedades de la 2.9.1
+- **La esquina de Datapad en todos los temas.** Las teclas de todos los temas llevan ahora la esquina de 3 dp de
+  *Datapad* (en la 2.9 compartían la de 4 dp de *Imperial*; hasta la 2.8 cada tema tenía la suya, de 3 a 12 dp).
 
 ### Novedades de la 2.9
 Lo pedido tras usar la 2.8 a diario en un Galaxy Z Flip 7 y un Z Fold 7.
