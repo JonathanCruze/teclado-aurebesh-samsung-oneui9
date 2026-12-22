@@ -489,7 +489,10 @@ public class AurebeshIME extends InputMethodService
         else if (info.initialSelStart <= 0 && info.initialSelEnd <= 0) learning.newMessage();
         view.setPreviewEnabled(preview && !privateField);   // sin burbuja en contrasenas
         updateGlide();
-        if (ai != null) ai.setFieldAllowed(suggestionsAllowed && !privateField);
+        // El asistente vale en cualquier campo de texto corriente, tambien en los que piden "sin sugerencias" (los
+        // mensajes y comentarios de Instagram): quien lo abre lo pide a proposito. Solo se apaga en contrasenas,
+        // direcciones web y correos
+        if (ai != null) ai.setFieldAllowed(proseField);
         int field = AurebeshKeyboardView.FIELD_NONE;        // teclas extra segun el campo (@ y .com, / y .com), siempre en Aurebesh
         if (cls == InputType.TYPE_CLASS_TEXT) {
             if (variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS

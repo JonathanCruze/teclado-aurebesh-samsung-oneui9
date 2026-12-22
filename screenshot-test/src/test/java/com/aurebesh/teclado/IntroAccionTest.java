@@ -163,6 +163,26 @@ public class IntroAccionTest extends ArnesServicio {
         assertTrue(ime.fieldDiag(), ime.fieldDiag().contains("despues: campo vacio"));
     }
 
+    /** El asistente de IA en un campo que pide "sin sugerencias" (mensajes y comentarios de Instagram). */
+    @Test
+    public void elAsistenteValeEnCamposSinSugerencias() throws Exception {
+        Object tray = imeField("ai");
+        java.lang.reflect.Field allowed = tray.getClass().getDeclaredField("fieldAllowed");
+        allowed.setAccessible(true);
+        newField(MULTI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, EditorInfo.IME_ACTION_SEND, "");
+        assertTrue("campo de chat sin sugerencias: el asistente se puede usar", allowed.getBoolean(tray));
+        newField(NORMAL, 0, "");
+        assertTrue(allowed.getBoolean(tray));
+        newField(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD, 0, "");
+        assertFalse("en contrasenas, no", allowed.getBoolean(tray));
+        newField(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI, 0, "");
+        assertFalse("ni en direcciones web", allowed.getBoolean(tray));
+        newField(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, 0, "");
+        assertFalse("ni en correos", allowed.getBoolean(tray));
+        newField(InputType.TYPE_CLASS_NUMBER, 0, "");
+        assertFalse("ni en campos numericos", allowed.getBoolean(tray));
+    }
+
     @Test
     public void enContrasenasLaPalabraClaveNoHaceNada() throws Exception {
         newField(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD, 0, "");
