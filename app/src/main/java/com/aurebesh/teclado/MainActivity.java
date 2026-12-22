@@ -115,6 +115,7 @@ public final class MainActivity extends Activity {
 
     /** Las dos pantallas: la principal (lista) y la pagina abierta, dentro del contenedor de contenido de la ventana. */
     private FrameLayout rootFrame;
+    private JuegoPaginador paginador;                    // dos paginas: esta pantalla y, deslizando a la izquierda, el juego
     private ScrollView scroll;                           // pantalla principal
     private LinearLayout homeColumn;                     // columna de la principal (su relleno inferior deja sitio al panel)
     private View homeBar;                                // barra fina con el titulo, aparece al desplazar la principal
@@ -382,6 +383,12 @@ public final class MainActivity extends Activity {
                 @Override public void run() { scroll.scrollTo(0, pendingHomeScroll); pendingHomeScroll = -1; }
             });
         }
+        // El contenido de la ventana pasa a ser la pagina 1 de un paginador; la 2 (el juego) se crea al ir a ella.
+        // Con una pagina de ajustes abierta o una busqueda a la vista no se pasa de pagina ni se ve el marcador
+        paginador = JuegoPaginador.instalar(this, pal, savedInstanceState, new JuegoPaginador.Dueno() {
+            @Override public boolean enPrincipal() { return openPage == null && query.isEmpty(); }
+            @Override public View tecladoDePrueba() { return previewPanel; }
+        });
     }
 
     /** Clave de pagina para el extra "section" del intent (el engrane del teclado manda "ai"; se aceptan las secciones antiguas). */
@@ -409,6 +416,7 @@ public final class MainActivity extends Activity {
         String key = intent == null ? null : pageKeyFor(intent.getStringExtra("section"));
         Page p = key == null ? null : pages.get(key);
         if (p == null) return;
+        if (paginador != null && paginador.pagina() != JuegoPaginador.PRINCIPAL) paginador.irA(JuegoPaginador.PRINCIPAL, false);
         if (searchField != null && searchField.length() > 0) searchField.setText("");
         openPage(p, false);
     }
@@ -432,6 +440,7 @@ public final class MainActivity extends Activity {
         }
         if (input != null) out.putString(STATE_TRY_TEXT, input.getText().toString());
         if (searchField != null) out.putString(STATE_QUERY, searchField.getText().toString());
+        if (paginador != null) paginador.guardar(out);   // en que pagina se esta (y lo que el juego tenga abierto)
     }
 
     /**
@@ -442,6 +451,7 @@ public final class MainActivity extends Activity {
      */
     @Override
     public void onBackPressed() {
+        if (paginador != null && paginador.atras()) return;   // en el juego: lo que tenga abierto y, despues, a esta pantalla
         if (preview != null && preview.isResizeMode()) {
             preview.setResizeMode(false);
             // Si la copia no estaba a la vista (panel plegado con el modo de ajuste abierto, o retirada por un campo
@@ -645,7 +655,7 @@ public final class MainActivity extends Activity {
             @Override public void onClick(View v) { focusSearch(); }
         });
         bar.addView(lens, new LinearLayout.LayoutParams(px(48), px(48)));
-        bar.setPadding(px(20), 0, px(8), 0);
+        bar.setPadding(px(20), 0, px(JuegoMarcador.RESERVA_DP), 0);   // a la derecha flota el marcador de pagina
         bar.setAlpha(0f);
         bar.setVisibility(View.INVISIBLE);
         homeBar = bar;
@@ -2083,6 +2093,7 @@ public final class MainActivity extends Activity {
         g = group(body, R.string.about_group, R.string.nav_ix_about);
         aboutRow(g, getString(R.string.about_version, getString(R.string.version)),
                 getString(DeviceInfo.optimized() ? R.string.footer_compat_ok : R.string.footer_compat_other, DeviceInfo.label()));
+        JuegoPaginador.botonEscondido(g.getChildAt(g.getChildCount() - 1));   // mantener pulsada la version: creditos del juego
         aboutRow(g, getString(R.string.cat_privacy), getString(R.string.about_privacy));
         aboutRow(g, null, getString(R.string.credits));
     }
@@ -4293,6 +4304,16 @@ public final class MainActivity extends Activity {
             @Override public void run() { showPicker.onClick(null); }
         };
         out.add(new SettingsSearch.Entry(change.id, SettingsSearch.KIND_SETTING, change, change.label, change.keywords, ""));
+        // El juego de la segunda pantalla tampoco vive en una pagina: su resultado lleva a ella
+        Row game = new Row(null, null, "juego_nombre", getString(R.string.juego_nombre), null, getString(R.string.juego_buscar));
+        game.keywords = allLanguages(R.string.juego_kw);
+        game.action = new Runnable() {
+            @Override public void run() {
+                if (searchField != null && searchField.length() > 0) searchField.setText("");
+                if (paginador != null) paginador.irA(JuegoPaginador.JUEGO, true);
+            }
+        };
+        out.add(new SettingsSearch.Entry(game.id, SettingsSearch.KIND_SETTING, game, game.label, game.keywords, game.text));
         String about = SettingsSearch.normalize(getString(R.string.about_group));
         for (Row r : rows) {
             String kw = r.keywords;

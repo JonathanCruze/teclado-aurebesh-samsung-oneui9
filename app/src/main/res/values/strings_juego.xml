@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The card game on the second page of the app. Its visible name lives only here. -->
+    <string name="juego_nombre">Twenty</string>
+    <string name="juego_buscar">A card game: get to 20 without going over</string>
+    <string name="juego_kw">game games card cards twenty 20 play bet bets credits deck shop</string>
+    <string name="juego_lema">Reach 20 without going over. Win 3 rounds to take the match.</string>
+    <string name="juego_marcador_ir">Go to %1$s (page 2 of 2)</string>
+    <string name="juego_marcador_volver">Back to keyboard settings (page 1 of 2)</string>
+
+    <!-- Lobby -->
+    <string name="juego_creditos">Credits</string>
+    <plurals name="juego_a11y_creditos">
+        <item quantity="one">%d credit</item>
+        <item quantity="other">%d credits</item>
+    </plurals>
+    <string name="juego_ganadas">Won: %1$d</string>
+    <string name="juego_perdidas">Lost: %1$d</string>
+    <string name="juego_apuesta_titulo">Your bet</string>
+    <string name="juego_apuesta_a11y">Bet %1$d credits</string>
+    <string name="juego_apuesta_no_alcanza">Bet %1$d credits: not enough credits</string>
+    <string name="juego_rival">Opponent: %1$s · %2$s level</string>
+    <string name="juego_nivel_aprendiz">apprentice</string>
+    <string name="juego_nivel_veterano">veteran</string>
+    <string name="juego_nivel_maestro">master</string>
+    <string name="juego_premio">Win and get +%1$d credits; lose and it\'s −%1$d.</string>
+    <string name="juego_jugar">Play</string>
+    <string name="juego_jugar_a11y">Play betting %1$d credits against %2$s</string>
+    <string name="juego_en_curso_titulo">Match in progress</string>
+    <string name="juego_en_curso">Against %1$s · bet of %2$d · rounds %3$d to %4$d</string>
+    <string name="juego_continuar_partida">Continue match</string>
+    <string name="juego_abandonar">Forfeit</string>
+    <string name="juego_abandonar_titulo">Forfeit the match?</string>
+    <string name="juego_abandonar_texto">You will lose your bet of %1$d credits.</string>
+    <string name="juego_abandonar_si">Forfeit</string>
+    <string name="juego_abandonar_no">Keep playing</string>
+    <string name="juego_abandonada">Match forfeited: −%1$d credits</string>
+    <string name="juego_sin_creditos_titulo">You are out of credits</string>
+    <string name="juego_sin_creditos">You need at least %1$d to place a bet.</string>
+    <string name="juego_sin_creditos_pista">Word is that somewhere in the keyboard settings, around Help, a hidden button refills your purse…</string>
+    <string name="juego_mazo">Side deck</string>
+    <plurals name="juego_mazo_resumen">
+        <item quantity="one">Your 10 hand cards · %d bought</item>
+        <item quantity="other">Your 10 hand cards · %d bought</item>
+    </plurals>
+    <string name="juego_tienda">Shop</string>
+    <string name="juego_tienda_resumen">Minus and flip cards, %1$d credits each</string>
+    <string name="juego_reglas">How to play</string>
+    <string name="juego_reglas_resumen">The rules in one minute</string>
+
+    <!-- Table -->
+    <string name="juego_tu">You</string>
+    <string name="juego_titulo_ronda">Round %1$d</string>
+    <string name="juego_titulo_apuesta">Bet: %1$d credits</string>
+    <string name="juego_terminar">End turn</string>
+    <string name="juego_plantarse">Stand</string>
+    <string name="juego_plantarse_a11y">Stand on %1$d</string>
+    <string name="juego_cancelar">Cancel</string>
+    <string name="juego_pie_tu_turno">Your turn</string>
+    <string name="juego_pie_pensando">Thinking…</string>
+    <string name="juego_pie_plantas">Standing</string>
+    <string name="juego_pie_planta">Standing</string>
+    <string name="juego_pie_pasas">Bust</string>
+    <string name="juego_pie_pasa">Bust</string>
+    <string name="juego_pie_gana">Wins the round</string>
+    <string name="juego_espera_turno">Wait for your turn.</string>
+    <string name="juego_una_por_turno">Only one hand card per turn.</string>
+    <string name="juego_salvate">You are over 20: play a minus card or you lose the round.</string>
+    <string name="juego_ev_ronda_tu">Round %1$d. You go first.</string>
+    <string name="juego_ev_ronda_rival">Round %1$d. %2$s goes first.</string>
+    <string name="juego_ev_robas">You draw a %1$d. You have %2$d.</string>
+    <string name="juego_ev_roba">%1$s draws a %2$d and has %3$d.</string>
+    <string name="juego_ev_juegas">You play %1$s. You have %2$d.</string>
+    <string name="juego_ev_juega">%1$s plays %2$s and has %3$d.</string>
+    <string name="juego_ev_turno_rival">%1$s\'s turn.</string>
+    <string name="juego_ev_plantas">You stand on %1$d.</string>
+    <string name="juego_ev_planta">%1$s stands on %2$d.</string>
+    <string name="juego_ev_veinte_tu">Exactly 20! You stand.</string>
+    <string name="juego_ev_veinte_rival">%1$s hits 20 and stands.</string>
+    <string name="juego_ev_pasas">You bust with %1$d.</string>
+    <string name="juego_ev_pasa">%1$s busts with %2$d.</string>
+    <string name="juego_ev_mesa_tu">You fill your table without busting.</string>
+    <string name="juego_ev_mesa_rival">%1$s fills the table without busting.</string>
+    <string name="juego_signo_titulo">Card %1$s: add or subtract?</string>
+    <string name="juego_signo_queda">total %1$d</string>
+    <string name="juego_signo_mas_a11y">Add %1$d: your total becomes %2$d</string>
+    <string name="juego_signo_menos_a11y">Subtract %1$d: your total becomes %2$d</string>
+    <string name="juego_ronda_ganada">You win the round</string>
+    <string name="juego_ronda_perdida">You lose the round</string>
+    <string name="juego_ronda_empate">Round tied</string>
+    <string name="juego_fin_ganada">Match won!</string>
+    <string name="juego_fin_perdida">Match lost</string>
+    <string name="juego_motivo_total_tu">Your %1$d beats their %2$d.</string>
+    <string name="juego_motivo_total_rival">%1$s wins with %2$d against your %3$d.</string>
+    <string name="juego_motivo_pasas">You go over 20 with %1$d.</string>
+    <string name="juego_motivo_pasa">%1$s goes over 20 with %2$d.</string>
+    <string name="juego_motivo_mesa_tu">You fill your table without busting.</string>
+    <string name="juego_motivo_mesa_rival">%1$s fills the table without busting.</string>
+    <string name="juego_motivo_empate">Both on %1$d: it counts for no one.</string>
+    <string name="juego_motivo_abandono">You forfeited the match.</string>
+    <string name="juego_rondas_marcador">Rounds: you %1$d · %2$s %3$d</string>
+    <string name="juego_cambio_mas">+%1$d credits</string>
+    <string name="juego_cambio_menos">−%1$d credits</string>
+    <string name="juego_saldo">you have %1$d</string>
+    <string name="juego_siguiente_ronda">Next round</string>
+    <string name="juego_continuar">Continue</string>
+    <string name="juego_dicho_mas">plus %1$d</string>
+    <string name="juego_dicho_menos">minus %1$d</string>
+    <string name="juego_dicho_doble">plus or minus %1$d</string>
+    <string name="juego_a11y_carta">Card %1$s</string>
+    <string name="juego_a11y_carta_usada">Card %1$s, already played</string>
+    <string name="juego_a11y_carta_principal">Card %1$d from the main deck</string>
+    <string name="juego_a11y_zona">%1$s: %2$d with %3$d cards on the table; rounds won, %4$d.</string>
+    <string name="juego_a11y_cartas">Cards: %1$s.</string>
+    <string name="juego_a11y_mano_rival">%1$d hand cards left.</string>
+
+    <!-- Shop -->
+    <string name="juego_tienda_saldo">Your credits: %1$d</string>
+    <string name="juego_tienda_intro">Each card costs %1$d credits and is yours for good. Tap one to buy it, then put it in your deck.</string>
+    <string name="juego_tienda_negativas">Minus cards: they subtract</string>
+    <string name="juego_tienda_dobles">Flip cards: you choose plus or minus</string>
+    <string name="juego_tienda_tienes">You own %1$d</string>
+    <string name="juego_tienda_comprar">Buy</string>
+    <string name="juego_tienda_comprar_a11y">Buy card %1$s for %2$d credits. You own %3$d.</string>
+    <string name="juego_tienda_confirmar_titulo">Buy card %1$s?</string>
+    <string name="juego_tienda_confirmar">It costs %1$d credits. You will have %2$d left.</string>
+    <string name="juego_tienda_faltan">You are %1$d credits short of a card.</string>
+    <string name="juego_tienda_comprada">Card %1$s bought. Put it in your deck to use it.</string>
+    <string name="juego_tienda_ir_mazo">Open the deck</string>
+
+    <!-- Deck -->
+    <string name="juego_mazo_intro">Each match deals you %1$d random cards out of the %2$d in your deck. Tap a card to remove it or to add it.</string>
+    <string name="juego_mazo_dentro">In the deck</string>
+    <string name="juego_mazo_contador">%1$d/%2$d</string>
+    <string name="juego_mazo_contador_a11y">%1$d of %2$d cards</string>
+    <string name="juego_mazo_fuera">Out of the deck</string>
+    <string name="juego_mazo_fuera_vacio">You have no more cards. The shop sells minus and flip cards.</string>
+    <string name="juego_mazo_ir_tienda">Go to the shop</string>
+    <string name="juego_mazo_lleno">The deck already has %1$d cards: remove one first.</string>
+    <plurals name="juego_mazo_faltan">
+        <item quantity="one">%d card missing to complete the deck.</item>
+        <item quantity="other">%d cards missing to complete the deck.</item>
+    </plurals>
+    <string name="juego_mazo_guardado">Deck complete and saved.</string>
+    <string name="juego_mazo_quitar_a11y">Card %1$s, in the deck. Tap to remove it.</string>
+    <string name="juego_mazo_anadir_a11y">Card %1$s, out of the deck. Tap to add it.</string>
+    <string name="juego_mazo_hueco_a11y">Empty slot</string>
+    <string name="juego_mazo_salir_titulo">The deck is incomplete</string>
+    <string name="juego_mazo_salir_texto">It has %1$d cards and needs %2$d. If you leave now, the last complete deck stays.</string>
+    <string name="juego_mazo_salir_si">Leave</string>
+    <string name="juego_mazo_salir_no">Keep choosing</string>
+
+    <!-- Hidden button in the settings -->
+    <string name="juego_rescate_hecho">Credits reset to %1$d</string>
+    <string name="juego_rescate_partida">Finish the match in progress first</string>
+    <plurals name="juego_rescate_sobran">
+        <item quantity="one">You still have %d credit</item>
+        <item quantity="other">You still have %d credits</item>
+    </plurals>
+
+    <!-- How to play -->
+    <string name="juego_reglas_1_t">The goal</string>
+    <string name="juego_reglas_1">Get closer to 20 than your opponent without going over. A match is played in rounds: win 3 and you take the match and the bet. A tied round counts for no one.</string>
+    <string name="juego_reglas_2_t">Your turn</string>
+    <string name="juego_reglas_2">Your turn starts by drawing one card from the main deck (1 to 10), which is added to your table. Then you may play one card from your hand, only one per turn, and you choose: end the turn or stand.</string>
+    <string name="juego_reglas_3_t">Standing and busting</string>
+    <string name="juego_reglas_3">If you stand you keep your total, and your opponent plays on until standing or busting. On exactly 20 you stand automatically. If you end your turn or stand with more than 20, you lose the round. With both standing, the higher total wins.</string>
+    <string name="juego_reglas_4_t">The table</string>
+    <string name="juego_reglas_4">Your table holds 9 cards: fill it without busting and you win the round at once. You start the first round; after that, whoever lost the previous one starts.</string>
+    <string name="juego_reglas_5_t">Hand cards</string>
+    <string name="juego_reglas_5">Your side deck has 10 cards. At the start of a match you are dealt 4 at random: they last the whole match and each can be used once. Some add (+), some subtract (−), and flip cards (±) do whichever you choose when you play them.</string>
+    <string name="juego_reglas_6_t">The shop</string>
+    <string name="juego_reglas_6">You start with ten plus cards. Minus and flip cards are bought in the shop for %1$d credits each, and then go into your deck.</string>
+    <string name="juego_reglas_7_t">Bets and opponents</string>
+    <string name="juego_reglas_7">You start with %1$d credits. Before each match you bet 5, 10, 25, 50 or 100: win and you get as much again; lose or forfeit and the bet is gone. With 5 and 10 you face an apprentice; with 25 and 50, a veteran; with 100, a master.</string>
+</resources>

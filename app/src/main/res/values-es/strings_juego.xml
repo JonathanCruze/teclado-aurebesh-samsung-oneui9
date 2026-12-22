@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- El juego de cartas de la segunda pagina de la app. El nombre visible vive solo aqui. -->
+    <string name="juego_nombre">Veinte</string>
+    <string name="juego_buscar">Un juego de cartas: llega a 20 sin pasarte</string>
+    <string name="juego_kw">juego juegos carta cartas veinte 20 jugar apuesta apuestas apostar creditos mazo tienda baraja</string>
+    <string name="juego_lema">Suma 20 sin pasarte. Quien gana 3 rondas se lleva la partida.</string>
+    <string name="juego_marcador_ir">Ir a %1$s (página 2 de 2)</string>
+    <string name="juego_marcador_volver">Volver a los ajustes del teclado (página 1 de 2)</string>
+
+    <!-- Vestibulo -->
+    <string name="juego_creditos">Créditos</string>
+    <plurals name="juego_a11y_creditos">
+        <item quantity="one">%d crédito</item>
+        <item quantity="other">%d créditos</item>
+    </plurals>
+    <string name="juego_ganadas">Ganadas: %1$d</string>
+    <string name="juego_perdidas">Perdidas: %1$d</string>
+    <string name="juego_apuesta_titulo">Tu apuesta</string>
+    <string name="juego_apuesta_a11y">Apostar %1$d créditos</string>
+    <string name="juego_apuesta_no_alcanza">Apostar %1$d créditos: no te alcanza</string>
+    <string name="juego_rival">Rival: %1$s · nivel %2$s</string>
+    <string name="juego_nivel_aprendiz">aprendiz</string>
+    <string name="juego_nivel_veterano">veterano</string>
+    <string name="juego_nivel_maestro">maestro</string>
+    <string name="juego_premio">Si ganas, +%1$d créditos; si pierdes, −%1$d.</string>
+    <string name="juego_jugar">Jugar</string>
+    <string name="juego_jugar_a11y">Jugar apostando %1$d créditos contra %2$s</string>
+    <string name="juego_en_curso_titulo">Partida en curso</string>
+    <string name="juego_en_curso">Contra %1$s · apuesta de %2$d · rondas %3$d a %4$d</string>
+    <string name="juego_continuar_partida">Continuar partida</string>
+    <string name="juego_abandonar">Abandonar</string>
+    <string name="juego_abandonar_titulo">¿Abandonar la partida?</string>
+    <string name="juego_abandonar_texto">Perderás tu apuesta de %1$d créditos.</string>
+    <string name="juego_abandonar_si">Abandonar</string>
+    <string name="juego_abandonar_no">Seguir jugando</string>
+    <string name="juego_abandonada">Partida abandonada: −%1$d créditos</string>
+    <string name="juego_sin_creditos_titulo">Te has quedado sin créditos</string>
+    <string name="juego_sin_creditos">Hacen falta al menos %1$d para apostar.</string>
+    <string name="juego_sin_creditos_pista">Dicen que en los ajustes del teclado, por la Ayuda, hay un botón escondido que vuelve a llenar la bolsa…</string>
+    <string name="juego_mazo">Mazo lateral</string>
+    <plurals name="juego_mazo_resumen">
+        <item quantity="one">Tus 10 cartas de mano · %d comprada</item>
+        <item quantity="other">Tus 10 cartas de mano · %d compradas</item>
+    </plurals>
+    <string name="juego_tienda">Tienda</string>
+    <string name="juego_tienda_resumen">Cartas que restan y dobles, a %1$d créditos</string>
+    <string name="juego_reglas">Cómo se juega</string>
+    <string name="juego_reglas_resumen">Las reglas, en un minuto</string>
+
+    <!-- Mesa -->
+    <string name="juego_tu">Tú</string>
+    <string name="juego_titulo_ronda">Ronda %1$d</string>
+    <string name="juego_titulo_apuesta">Apuesta: %1$d créditos</string>
+    <string name="juego_terminar">Terminar turno</string>
+    <string name="juego_plantarse">Plantarse</string>
+    <string name="juego_plantarse_a11y">Plantarse con %1$d</string>
+    <string name="juego_cancelar">Cancelar</string>
+    <string name="juego_pie_tu_turno">Tu turno</string>
+    <string name="juego_pie_pensando">Pensando…</string>
+    <string name="juego_pie_plantas">Te plantas</string>
+    <string name="juego_pie_planta">Se planta</string>
+    <string name="juego_pie_pasas">Te pasas</string>
+    <string name="juego_pie_pasa">Se pasa</string>
+    <string name="juego_pie_gana">Gana la ronda</string>
+    <string name="juego_espera_turno">Espera a tu turno.</string>
+    <string name="juego_una_por_turno">Solo una carta de mano por turno.</string>
+    <string name="juego_salvate">Pasas de 20: resta con una carta o perderás la ronda.</string>
+    <string name="juego_ev_ronda_tu">Ronda %1$d. Empiezas tú.</string>
+    <string name="juego_ev_ronda_rival">Ronda %1$d. Empieza %2$s.</string>
+    <string name="juego_ev_robas">Robas un %1$d. Llevas %2$d.</string>
+    <string name="juego_ev_roba">%1$s roba un %2$d. Lleva %3$d.</string>
+    <string name="juego_ev_juegas">Juegas %1$s. Llevas %2$d.</string>
+    <string name="juego_ev_juega">%1$s juega %2$s. Lleva %3$d.</string>
+    <string name="juego_ev_turno_rival">Turno de %1$s.</string>
+    <string name="juego_ev_plantas">Te plantas con %1$d.</string>
+    <string name="juego_ev_planta">%1$s se planta con %2$d.</string>
+    <string name="juego_ev_veinte_tu">¡20 justos! Te plantas.</string>
+    <string name="juego_ev_veinte_rival">%1$s clava 20 y se planta.</string>
+    <string name="juego_ev_pasas">Te pasas con %1$d.</string>
+    <string name="juego_ev_pasa">%1$s se pasa con %2$d.</string>
+    <string name="juego_ev_mesa_tu">Llenas la mesa sin pasarte.</string>
+    <string name="juego_ev_mesa_rival">%1$s llena su mesa sin pasarse.</string>
+    <string name="juego_signo_titulo">Carta %1$s: ¿sumar o restar?</string>
+    <string name="juego_signo_queda">quedas en %1$d</string>
+    <string name="juego_signo_mas_a11y">Sumar %1$d: quedas en %2$d</string>
+    <string name="juego_signo_menos_a11y">Restar %1$d: quedas en %2$d</string>
+    <string name="juego_ronda_ganada">Ganas la ronda</string>
+    <string name="juego_ronda_perdida">Pierdes la ronda</string>
+    <string name="juego_ronda_empate">Ronda empatada</string>
+    <string name="juego_fin_ganada">¡Partida ganada!</string>
+    <string name="juego_fin_perdida">Partida perdida</string>
+    <string name="juego_motivo_total_tu">Tu %1$d gana a su %2$d.</string>
+    <string name="juego_motivo_total_rival">%1$s gana con %2$d contra tu %3$d.</string>
+    <string name="juego_motivo_pasas">Te pasas de 20 con %1$d.</string>
+    <string name="juego_motivo_pasa">%1$s se pasa de 20 con %2$d.</string>
+    <string name="juego_motivo_mesa_tu">Llenas la mesa sin pasarte.</string>
+    <string name="juego_motivo_mesa_rival">%1$s llena su mesa sin pasarse.</string>
+    <string name="juego_motivo_empate">Los dos con %1$d: no cuenta para nadie.</string>
+    <string name="juego_motivo_abandono">Has abandonado la partida.</string>
+    <string name="juego_rondas_marcador">Rondas: tú %1$d · %2$s %3$d</string>
+    <string name="juego_cambio_mas">+%1$d créditos</string>
+    <string name="juego_cambio_menos">−%1$d créditos</string>
+    <string name="juego_saldo">tienes %1$d</string>
+    <string name="juego_siguiente_ronda">Siguiente ronda</string>
+    <string name="juego_continuar">Continuar</string>
+    <string name="juego_dicho_mas">más %1$d</string>
+    <string name="juego_dicho_menos">menos %1$d</string>
+    <string name="juego_dicho_doble">más o menos %1$d</string>
+    <string name="juego_a11y_carta">Carta %1$s</string>
+    <string name="juego_a11y_carta_usada">Carta %1$s, ya jugada</string>
+    <string name="juego_a11y_carta_principal">Carta %1$d del mazo principal</string>
+    <string name="juego_a11y_zona">%1$s: %2$d con %3$d cartas en la mesa; rondas ganadas, %4$d.</string>
+    <string name="juego_a11y_cartas">Cartas: %1$s.</string>
+    <string name="juego_a11y_mano_rival">Le quedan %1$d cartas de mano.</string>
+
+    <!-- Tienda -->
+    <string name="juego_tienda_saldo">Tus créditos: %1$d</string>
+    <string name="juego_tienda_intro">Cada carta cuesta %1$d créditos y es tuya para siempre. Toca una para comprarla; después, ponla en tu mazo.</string>
+    <string name="juego_tienda_negativas">Negativas: restan</string>
+    <string name="juego_tienda_dobles">Dobles: tú eliges sumar o restar</string>
+    <string name="juego_tienda_tienes">Tienes %1$d</string>
+    <string name="juego_tienda_comprar">Comprar</string>
+    <string name="juego_tienda_comprar_a11y">Comprar la carta %1$s por %2$d créditos. Tienes %3$d.</string>
+    <string name="juego_tienda_confirmar_titulo">¿Comprar la carta %1$s?</string>
+    <string name="juego_tienda_confirmar">Cuesta %1$d créditos. Te quedarán %2$d.</string>
+    <string name="juego_tienda_faltan">Te faltan %1$d créditos para comprar una carta.</string>
+    <string name="juego_tienda_comprada">Carta %1$s comprada. Ponla en tu mazo para usarla.</string>
+    <string name="juego_tienda_ir_mazo">Abrir el mazo</string>
+
+    <!-- Mazo -->
+    <string name="juego_mazo_intro">En cada partida recibes %1$d cartas al azar de las %2$d de tu mazo. Toca una carta para quitarla o para añadirla.</string>
+    <string name="juego_mazo_dentro">En el mazo</string>
+    <string name="juego_mazo_contador">%1$d/%2$d</string>
+    <string name="juego_mazo_contador_a11y">%1$d de %2$d cartas</string>
+    <string name="juego_mazo_fuera">Fuera del mazo</string>
+    <string name="juego_mazo_fuera_vacio">No tienes más cartas. En la tienda hay cartas que restan y dobles.</string>
+    <string name="juego_mazo_ir_tienda">Ir a la tienda</string>
+    <string name="juego_mazo_lleno">El mazo ya tiene %1$d cartas: quita una antes.</string>
+    <plurals name="juego_mazo_faltan">
+        <item quantity="one">Falta %d carta para completar el mazo.</item>
+        <item quantity="other">Faltan %d cartas para completar el mazo.</item>
+    </plurals>
+    <string name="juego_mazo_guardado">Mazo completo y guardado.</string>
+    <string name="juego_mazo_quitar_a11y">Carta %1$s, en el mazo. Toca para quitarla.</string>
+    <string name="juego_mazo_anadir_a11y">Carta %1$s, fuera del mazo. Toca para añadirla.</string>
+    <string name="juego_mazo_hueco_a11y">Hueco vacío</string>
+    <string name="juego_mazo_salir_titulo">El mazo está incompleto</string>
+    <string name="juego_mazo_salir_texto">Tiene %1$d cartas y hacen falta %2$d. Si sales ahora, se queda el último mazo completo.</string>
+    <string name="juego_mazo_salir_si">Salir</string>
+    <string name="juego_mazo_salir_no">Seguir eligiendo</string>
+
+    <!-- Boton escondido de los ajustes -->
+    <string name="juego_rescate_hecho">Créditos restablecidos a %1$d</string>
+    <string name="juego_rescate_partida">Termina primero la partida en curso</string>
+    <plurals name="juego_rescate_sobran">
+        <item quantity="one">Aún te queda %d crédito</item>
+        <item quantity="other">Aún te quedan %d créditos</item>
+    </plurals>
+
+    <!-- Como se juega -->
+    <string name="juego_reglas_1_t">El objetivo</string>
+    <string name="juego_reglas_1">Acércate a 20 más que tu rival, sin pasarte. La partida va por rondas: quien gana 3 se lleva la partida y la apuesta. Una ronda empatada no cuenta para nadie.</string>
+    <string name="juego_reglas_2_t">Tu turno</string>
+    <string name="juego_reglas_2">Al empezar tu turno robas sola una carta del mazo principal (del 1 al 10) y se suma a tu mesa. Después puedes jugar una carta de tu mano, solo una por turno, y eliges: terminar el turno o plantarte.</string>
+    <string name="juego_reglas_3_t">Plantarse y pasarse</string>
+    <string name="juego_reglas_3">Si te plantas te quedas con tu total y el rival sigue jugando hasta plantarse o pasarse. Con 20 justos te plantas solo. Si terminas el turno o te plantas con más de 20, pierdes la ronda. Con los dos plantados gana el total más alto.</string>
+    <string name="juego_reglas_4_t">La mesa</string>
+    <string name="juego_reglas_4">En tu mesa caben 9 cartas: si la llenas sin pasarte, ganas la ronda al momento. La primera ronda la empiezas tú; después empieza quien perdió la anterior.</string>
+    <string name="juego_reglas_5_t">Cartas de mano</string>
+    <string name="juego_reglas_5">Tu mazo lateral tiene 10 cartas. Al empezar la partida recibes 4 al azar: valen para toda la partida y cada una se usa una sola vez. Unas suman (+), otras restan (−) y las dobles (±) hacen lo que elijas al jugarlas.</string>
+    <string name="juego_reglas_6_t">La tienda</string>
+    <string name="juego_reglas_6">Empiezas con diez cartas que suman. Las que restan y las dobles se compran en la tienda, a %1$d créditos cada una, y después se ponen en el mazo.</string>
+    <string name="juego_reglas_7_t">Apuestas y rivales</string>
+    <string name="juego_reglas_7">Empiezas con %1$d créditos. Antes de cada partida apuestas 5, 10, 25, 50 o 100: si ganas te llevas otro tanto, y si pierdes o abandonas pierdes la apuesta. Con 5 y 10 juegas contra un aprendiz; con 25 y 50, contra un veterano; con 100, contra un maestro.</string>
+</resources>
