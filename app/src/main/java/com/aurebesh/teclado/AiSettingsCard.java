@@ -46,6 +46,24 @@ final class AiSettingsCard {
 
     static final int REQUEST_IMPORT = 42;
 
+    /** Partes de la tarjeta a las que la pantalla de ajustes puede llevar (buscador y accesos rapidos). */
+    static final String PART_MODE = "mode", PART_MODELS = "models", PART_SERVER = "server",
+            PART_LOCAL_ROW = "local_row", PART_REMOTE_ROW = "remote_row";
+
+    /** La vista de una parte de la tarjeta: donde se elige el motor, el bloque de modelos, el del servidor o cada opcion. */
+    static View part(View card, String name) {
+        if (!(card instanceof Card)) return card;
+        Card c = (Card) card;
+        switch (name) {
+            case PART_MODE: return c.mode;
+            case PART_MODELS: return c.local;
+            case PART_SERVER: return c.server;
+            case PART_LOCAL_ROW: return c.localRow;
+            case PART_REMOTE_ROW: return c.remoteRow;
+            default: return card;
+        }
+    }
+
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
 
@@ -97,7 +115,10 @@ final class AiSettingsCard {
         private final LinearLayout models;
         private final TextView importRow;
         private final ProgressBar importBar;
-        private final LinearLayout server;
+        private final LinearLayout mode;                 // "Donde se ejecuta la IA" con sus dos opciones
+        private final View localRow, remoteRow;
+        private final LinearLayout local;                // todo lo del modelo en el telefono: solo se ve con esa opcion
+        private final LinearLayout server;               // los campos del servidor: solo se ven con esa opcion
         private final EditText url, key, model;
         private final TextView testResult;
         private boolean filling;
@@ -112,20 +133,28 @@ final class AiSettingsCard {
 
             // Donde se ejecuta la IA: dos filas con boton de radio, titulo y explicacion (antes eran dos
             // chips que parecian el nombre de un modelo)
-            LinearLayout mode = new LinearLayout(a);
+            mode = new LinearLayout(a);
             mode.setOrientation(VERTICAL);
             mode.setPadding(px(18), px(14), px(18), px(8));
             mode.addView(text(a.getString(R.string.ai_engine), 15, ink, true), new LinearLayout.LayoutParams(MATCH, WRAP));
             localRadio = new android.widget.RadioButton(a);
             remoteRadio = new android.widget.RadioButton(a);
-            mode.addView(radioRow(localRadio, R.string.ai_engine_local, R.string.ai_engine_local_sub, new OnClickListener() {
+            localRow = radioRow(localRadio, R.string.ai_engine_local, R.string.ai_engine_local_sub, new OnClickListener() {
                 @Override public void onClick(View v) { AiModels.setMode(a, AiModels.MODE_LOCAL); refresh(); }
-            }), new LinearLayout.LayoutParams(MATCH, WRAP));
-            mode.addView(radioRow(remoteRadio, R.string.ai_engine_remote, R.string.ai_engine_remote_sub, new OnClickListener() {
+            });
+            mode.addView(localRow, new LinearLayout.LayoutParams(MATCH, WRAP));
+            // La explicacion nombra tambien el servicio en la nube con clave: antes solo decia "en tu computadora"
+            remoteRow = radioRow(remoteRadio, R.string.ai_engine_remote, R.string.nav_ai_remote_sub, new OnClickListener() {
                 @Override public void onClick(View v) { switchToRemote(); }
-            }), new LinearLayout.LayoutParams(MATCH, WRAP));
+            });
+            mode.addView(remoteRow, new LinearLayout.LayoutParams(MATCH, WRAP));
             addView(mode, new LinearLayout.LayoutParams(MATCH, WRAP));
             addView(dividerLine(), new LinearLayout.LayoutParams(MATCH, Math.max(1, px(1))));
+
+            // Debajo va SOLO el bloque de la opcion elegida. Antes iban los dos seguidos y los campos del servidor
+            // quedaban dos pantallas mas abajo del boton que los activa
+            local = new LinearLayout(a);
+            local.setOrientation(VERTICAL);
 
             // Modelos locales
             LinearLayout head = new LinearLayout(a);
@@ -176,12 +205,14 @@ final class AiSettingsCard {
             MainActivity.a11y(guideToggle, Button.class, false, null);
             head.addView(guideToggle, gp);
             head.addView(guide, new LinearLayout.LayoutParams(MATCH, WRAP));
-            addView(head, new LinearLayout.LayoutParams(MATCH, WRAP));
+            local.addView(head, new LinearLayout.LayoutParams(MATCH, WRAP));
             models = new LinearLayout(a);
             models.setOrientation(VERTICAL);
-            addView(models, new LinearLayout.LayoutParams(MATCH, WRAP));
+            local.addView(models, new LinearLayout.LayoutParams(MATCH, WRAP));
 
             importRow = text(a.getString(R.string.ai_import), 15, ink, true);
+            importRow.setMinHeight(px(48));
+            importRow.setGravity(Gravity.CENTER_VERTICAL);
             importRow.setPadding(px(18), px(14), px(18), px(14));
             importRow.setBackground(ripple(0));
             importRow.setOnClickListener(new OnClickListener() {
@@ -196,7 +227,7 @@ final class AiSettingsCard {
                     }
                 }
             });
-            addView(importRow, new LinearLayout.LayoutParams(MATCH, WRAP));
+            local.addView(importRow, new LinearLayout.LayoutParams(MATCH, WRAP));
             importBar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
             importBar.setMax(100);
             importBar.setProgressTintList(pal.accentTint());
@@ -205,20 +236,26 @@ final class AiSettingsCard {
             importBar.setVisibility(GONE);
             LinearLayout.LayoutParams ib = new LinearLayout.LayoutParams(MATCH, px(4));
             ib.leftMargin = px(18); ib.rightMargin = px(18); ib.bottomMargin = px(10);
-            addView(importBar, ib);
-            addView(dividerLine(), new LinearLayout.LayoutParams(MATCH, Math.max(1, px(1))));
+            local.addView(importBar, ib);
+            addView(local, new LinearLayout.LayoutParams(MATCH, WRAP));
 
             // Servidor propio
             server = new LinearLayout(a);
             server.setOrientation(VERTICAL);
-            server.setPadding(px(18), px(12), px(18), px(6));
+            server.setPadding(px(18), px(12), px(18), px(14));
             server.addView(text(a.getString(R.string.ai_server_title), 15, ink, true), new LinearLayout.LayoutParams(MATCH, WRAP));
             server.addView(text(a.getString(R.string.ai_server_sub), 13, secondary, false), new LinearLayout.LayoutParams(MATCH, WRAP));
+            // Cada campo con su etiqueta fija encima (el ejemplo de dentro desaparece al escribir) y, bajo la
+            // direccion, que poner segun sea tu computadora o un servicio en la nube
             url = field(a.getString(R.string.ai_url_hint), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
             key = field(a.getString(R.string.ai_key_optional), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
             model = field(a.getString(R.string.ai_remote_model), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            server.addView(label(R.string.nav_ai_url_label, url), labelParams());
             server.addView(url, fieldParams());
+            server.addView(text(a.getString(R.string.nav_ai_url_help), 13, secondary, false), new LinearLayout.LayoutParams(MATCH, WRAP));
+            server.addView(label(R.string.nav_ai_key_label, key), labelParams());
             server.addView(key, fieldParams());
+            server.addView(label(R.string.nav_ai_model_label, model), labelParams());
             server.addView(model, fieldParams());
             TextWatcher save = new TextWatcher() {
                 @Override public void beforeTextChanged(CharSequence s, int st, int c, int n) {}
@@ -238,12 +275,12 @@ final class AiSettingsCard {
             test.setOnClickListener(new OnClickListener() {
                 @Override public void onClick(View v) { testConnection(); }
             });
-            testRow.addView(test, new LinearLayout.LayoutParams(WRAP, WRAP));
+            testRow.addView(test, new LinearLayout.LayoutParams(WRAP, px(48)));
             testResult = text("", 13, secondary, false);
             testResult.setPadding(px(12), 0, 0, 0);
             testRow.addView(testResult, new LinearLayout.LayoutParams(0, WRAP, 1f));
             LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(MATCH, WRAP);
-            tp.topMargin = px(8);
+            tp.topMargin = px(10);
             server.addView(testRow, tp);
             addView(server, new LinearLayout.LayoutParams(MATCH, WRAP));
             addView(dividerLine(), new LinearLayout.LayoutParams(MATCH, Math.max(1, px(1))));
@@ -264,7 +301,9 @@ final class AiSettingsCard {
             boolean remote = AiModels.remote(a);
             localRadio.setChecked(!remote);
             remoteRadio.setChecked(remote);
-            server.setAlpha(remote ? 1f : 0.55f);
+            // El bloque de la otra opcion se quita de la vista (antes el del servidor solo se atenuaba, y seguia editable)
+            local.setVisibility(remote ? GONE : VISIBLE);
+            server.setVisibility(remote ? VISIBLE : GONE);
             stepLine.setText(AiModels.localAvailable(a) ? R.string.ai_models_ready : R.string.ai_models_step);
             filling = true;
             setIfDifferent(url, AiModels.remoteUrl(a));
@@ -571,6 +610,7 @@ final class AiSettingsCard {
             LinearLayout row = new LinearLayout(a);
             row.setOrientation(HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setMinimumHeight(px(56));
             row.setPadding(0, px(8), 0, px(8));
             row.setBackground(ripple(0));
             radio.setClickable(false);
@@ -596,8 +636,22 @@ final class AiSettingsCard {
             e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             e.setTextColor(ink);
             e.setHintTextColor(secondary);
+            e.setMinHeight(px(48));
             e.setBackgroundTintList(pal.fieldTint());   // subrayado con el acento del tema, no el de Material
             return e;
+        }
+
+        /** Etiqueta fija de un campo; tocarla le da el foco, y los lectores de pantalla la leen como su nombre. */
+        private TextView label(int res, EditText forField) {
+            TextView t = text(a.getString(res), 13, ink, true);
+            forField.setContentDescription(a.getString(res));
+            return t;
+        }
+
+        private LinearLayout.LayoutParams labelParams() {
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(MATCH, WRAP);
+            p.topMargin = px(12);
+            return p;
         }
 
         private LinearLayout.LayoutParams fieldParams() {
@@ -607,7 +661,7 @@ final class AiSettingsCard {
         }
 
         private LinearLayout.LayoutParams buttonParams() {
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(WRAP, px(36));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(WRAP, px(48));   // 48 dp para el dedo (antes 36)
             p.leftMargin = px(6);
             return p;
         }
@@ -620,14 +674,17 @@ final class AiSettingsCard {
             b.setTypeface(medium);
             b.setStateListAnimator(null);
             b.setMinHeight(0);
-            b.setMinimumHeight(px(36));
+            b.setMinimumHeight(px(48));
             b.setMinWidth(0);
             b.setMinimumWidth(0);
             b.setPadding(px(14), 0, px(14), 0);
             GradientDrawable bg = new GradientDrawable();
             bg.setColor(primary ? pal.accent : pal.surface2);
             bg.setCornerRadius(px(12));
-            b.setBackground(new RippleDrawable(ColorStateList.valueOf(primary ? AppPalette.alpha(pal.onAccent, 0x33) : pal.ripple), bg, null));
+            // La pastilla que se ve sigue midiendo 36 dp: los 6 de arriba y de abajo son solo zona de toque
+            b.setBackground(new RippleDrawable(ColorStateList.valueOf(primary ? AppPalette.alpha(pal.onAccent, 0x33) : pal.ripple),
+                    new android.graphics.drawable.InsetDrawable(bg, 0, px(6), 0, px(6)), null));
+            b.setPadding(px(14), 0, px(14), 0);         // despues del fondo: el InsetDrawable trae su propio relleno
             b.setTextColor(primary ? pal.onAccent : ink);
             return b;
         }

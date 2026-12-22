@@ -68,8 +68,8 @@ public class AppTemaTest {
     private static final String[] PAGES = {MainActivity.PAGE_KEYS, MainActivity.PAGE_STYLE, MainActivity.PAGE_SIZE,
             MainActivity.PAGE_SMART, MainActivity.PAGE_TOUCH, MainActivity.PAGE_CLIPBOARD, MainActivity.PAGE_AI,
             MainActivity.PAGE_PRIVACY, MainActivity.PAGE_HELP};
-    private static final int[] PAGE_TITLES = {R.string.cat_keys, R.string.cat_style, R.string.cat_size, R.string.aj_sec_smart,
-            R.string.cat_touch, R.string.aj_sec_clipboard, R.string.ai_section, R.string.cat_privacy, R.string.aj_sec_help};
+    private static final int[] PAGE_TITLES = {R.string.cat_keys, R.string.nav_cat_style, R.string.cat_size, R.string.aj_sec_smart,
+            R.string.nav_cat_touch, R.string.aj_sec_clipboard, R.string.ai_section, R.string.nav_cat_privacy, R.string.aj_sec_help};
 
     private Application app;
 
@@ -529,7 +529,7 @@ public class AppTemaTest {
      */
     /**
      * En la pantalla externa de un Z Flip (ventana casi cuadrada y estrecha en un Samsung) One UI usa siempre el teclado
-     * Samsung: bajo "Teclado activado" se dice eso en vez de donde usarlo. En un telefono normal, el texto de siempre.
+     * Samsung: bajo "Teclado activado" se dice eso. En un telefono normal, solo la linea de estado con "Cambiar de teclado".
      */
     @Test
     public void enLaPantallaExternaDelFlipElEstadoAvisaDelTecladoSamsung() throws Exception {
@@ -539,7 +539,8 @@ public class AppTemaTest {
         MainActivity normal = create();
         assertFalse(normal.onCoverScreen());
         assertNotNull(textViewWithText(normal, app.getString(R.string.top_status_done)));
-        assertNotNull("donde usarlo y como volver", textViewWithText(normal, app.getString(R.string.setup_done_body)));
+        assertNotNull("con el boton para cambiar de teclado en la misma linea", textViewWithText(normal, app.getString(R.string.setup_done_change)));
+        assertNull("fuera de la tapa no hay aviso", textViewWithText(normal, normal.getString(R.string.top_status_cover)));
 
         RuntimeEnvironment.setQualifiers("es-rES-w360dp-h400dp-xxhdpi");
         MainActivity cover = create();
@@ -575,7 +576,7 @@ public class AppTemaTest {
         ActivityController<MainActivity> c = controller();
         MainActivity a = c.get();
         assertDressed(a, Themes.ESTELAR);
-        SettingsTest.openCategory(a, R.string.cat_style, MainActivity.PAGE_STYLE);
+        SettingsTest.openCategory(a, R.string.nav_cat_style, MainActivity.PAGE_STYLE);
         settle();
         panelField(a).setText("hola");
         idle();
@@ -615,7 +616,7 @@ public class AppTemaTest {
         assertNotNull(sithB);
         assertTrue("la muestra de Sith aparece elegida en la pantalla nueva", sithB.isSelected());
         assertFalse(byDescription(b, b.getString(R.string.theme_estelar)).isSelected());
-        TextView pageTitle = textView(b, b.getString(R.string.cat_style));
+        TextView pageTitle = textView(b, b.getString(R.string.nav_cat_style));
         assertNotNull("titulo de la pagina Estilo", pageTitle);
         assertEquals("el titulo de pagina va con la tinta sobre el fondo", hex(new AppPalette(Themes.SITH).onBg), hex(pageTitle.getCurrentTextColor()));
         layoutActivity(b);

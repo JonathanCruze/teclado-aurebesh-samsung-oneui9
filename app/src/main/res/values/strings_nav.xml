@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App navigation: search, quick access, page names, section indexes and short texts. -->
+<resources>
+    <!-- Home -->
+    <string name="nav_search_hint">Search: theme, vibration, autocorrect…</string>
+    <string name="nav_quick_title">Quick access</string>
+    <string name="nav_q_theme">Theme</string>
+    <string name="nav_q_size">Size</string>
+    <string name="nav_q_lang">Languages</string>
+    <string name="nav_q_correct">Autocorrect</string>
+    <string name="nav_q_sound">Sound &amp; vibration</string>
+    <string name="nav_q_glide">Glide typing</string>
+    <string name="nav_q_clip">Clipboard</string>
+    <string name="nav_q_ai">AI assistant</string>
+    <string name="nav_q_open">%1$s, in %2$s</string>
+    <string name="nav_setup_see_all">See all settings</string>
+    <string name="nav_status_cd">Keyboard turned on. Tap to switch keyboard</string>
+
+    <!-- Page names that say what is inside -->
+    <string name="nav_cat_style">Theme and colors</string>
+    <string name="nav_cat_touch">Sound, vibration and gestures</string>
+    <string name="nav_cat_privacy">Backup and privacy</string>
+
+    <!-- Summaries with the current state -->
+    <string name="nav_yes">on</string>
+    <string name="nav_no">off</string>
+    <string name="nav_sum_smart">Auto-correct %1$s · suggestions %2$s</string>
+    <string name="nav_sum_touch">Sound %1$s · vibration %2$s</string>
+    <string name="nav_sum_clip">Keeps what you copy</string>
+    <string name="nav_sum_clip_shots">Copies and screenshots</string>
+    <string name="nav_sum_privacy">Export, import and delete</string>
+    <string name="nav_sum_help">Questions, tips and about</string>
+    <string name="nav_sum_learn">Helper letters: %1$s</string>
+
+    <!-- Search -->
+    <string name="nav_path">%1$s › %2$s</string>
+    <string name="nav_value_on">On</string>
+    <string name="nav_value_off">Off</string>
+    <string name="nav_results_help">In Help</string>
+    <string name="nav_results_similar">Nothing has that exact word. These look similar:</string>
+    <string name="nav_none_title">Nothing found for “%1$s”</string>
+    <string name="nav_none_try">Try one of these words</string>
+    <string name="nav_none_pages">Or open a section</string>
+    <string name="nav_sug_1">theme</string>
+    <string name="nav_sug_2">size</string>
+    <string name="nav_sug_3">vibration</string>
+    <string name="nav_sug_4">autocorrect</string>
+    <string name="nav_sug_5">language</string>
+    <string name="nav_sug_6">backup</string>
+    <string name="nav_sug_cd">Search %1$s</string>
+    <string name="nav_page_search">Search settings</string>
+    <string name="nav_result_section">Section</string>
+    <string name="nav_result_action">Opens the keyboard picker</string>
+
+    <!-- Pages: group labels and section index -->
+    <string name="nav_index_cd">Go to %1$s</string>
+    <string name="nav_group_lang">Language</string>
+    <string name="nav_group_keys">Keys</string>
+    <string name="nav_group_toolbar">Toolbar</string>
+    <string name="nav_group_trail">Glide trail</string>
+    <string name="nav_group_glide">Gliding</string>
+    <string name="nav_group_sound">Sound</string>
+    <string name="nav_group_vibration">Vibration</string>
+    <string name="nav_group_clip">Clipboard</string>
+    <string name="nav_group_shots">Screenshots</string>
+    <string name="nav_group_backup">Settings backup</string>
+    <string name="nav_group_delete">Delete and reset</string>
+    <string name="nav_ix_help">Helpers</string>
+    <string name="nav_ix_alphabet">Alphabet</string>
+    <string name="nav_ix_doubles">Doubles</string>
+    <string name="nav_ix_toolbar">Toolbar</string>
+    <string name="nav_ix_theme">Theme</string>
+    <string name="nav_ix_trail">Trail</string>
+    <string name="nav_ix_size">Size</string>
+    <string name="nav_ix_split">Split</string>
+    <string name="nav_ix_correction">Correction</string>
+    <string name="nav_ix_dictionary">Dictionary</string>
+    <string name="nav_ix_press">Keypress</string>
+    <string name="nav_ix_backup">Backup</string>
+    <string name="nav_ix_data">Your data</string>
+    <string name="nav_ix_delete">Delete</string>
+    <string name="nav_ix_faq">Questions</string>
+    <string name="nav_ix_tricks">Tips</string>
+    <string name="nav_ix_about">About</string>
+
+    <!-- New or renamed rows -->
+    <string name="nav_hand_title">One-handed mode</string>
+    <string name="nav_hand_off">Off</string>
+    <string name="nav_add_lang_title">Type in several languages</string>
+    <string name="nav_add_lang_sub">Turn on Spanish, English or German together. Then switch with the globe key.</string>
+    <string name="nav_add_lang_active">On now: %1$s</string>
+    <string name="nav_add_lang_error">Could not open that screen. Look for it in your phone settings, under Keyboard.</string>
+    <string name="nav_trail_link">Trail color</string>
+    <string name="nav_trail_link_sub">The trace your finger leaves. It is in Theme and colors.</string>
+    <string name="nav_clip_clear">Empty the clipboard</string>
+    <string name="nav_clip_clear_sub">Deletes everything copied, pinned items too.</string>
+    <string name="nav_clip_empty">The clipboard is already empty</string>
+    <string name="nav_needs">Turn on “%1$s” first.</string>
+    <string name="nav_tricks_row">See all %1$d tips</string>
+    <string name="nav_tricks_row_sub">Accents, capitals, fast delete, moving the cursor…</string>
+    <string name="nav_tricks_hide">Hide the tips</string>
+    <string name="nav_faq_open">Tap to see the answer</string>
+
+    <!-- AI assistant -->
+    <string name="nav_ai_remote_sub">Your computer over Wi-Fi, or a cloud service with your key.</string>
+    <string name="nav_ai_url_label">Server address</string>
+    <string name="nav_ai_url_help">On your computer, something like http://192.168.1.20:11434/v1. For a cloud service, the address the service gives you; it almost always ends in /v1.</string>
+    <string name="nav_ai_key_label">Key (only if the service asks for one)</string>
+    <string name="nav_ai_model_label">Model name</string>
+
+    <!-- Short explanations (one idea per row); the old long one still feeds the search -->
+    <string name="nav_s_autocorrect">Up to three words above the keys; tap one to use it.</string>
+    <string name="nav_s_auto_replace">Fixes the misspelled word when you press space. Delete undoes it.</string>
+    <string name="nav_s_learned">Your names, nicknames and terms: view, add or remove them.</string>
+    <string name="nav_s_starwars">Accepts and corrects Star Wars characters, ships and planets.</string>
+    <string name="nav_s_learn">Remembers your new words and suggests them. Only on your phone.</string>
+    <string name="nav_s_export">Saves your settings, shortcuts and words to a file for another phone.</string>
+    <string name="nav_s_import">Brings back the settings from a file exported by this keyboard.</string>
+    <string name="nav_s_clip_body">The keyboard remembers what you copy so you can paste it again with 📋. It is stored only on this phone.</string>
+    <string name="nav_s_shots">After a screenshot, the keyboard offers to paste it. Needs photo permission; nothing leaves the phone.</string>
+    <string name="nav_s_toolbar">A row of buttons above the keys: assistant, emoji, clipboard…</string>
+    <string name="nav_s_lang">Changes the language of the app and the keyboard together.</string>
+    <string name="nav_s_bottom">Leaves a gap under the keyboard so you do not hit the edge.</string>
+    <string name="nav_s_glide">Slide your finger from letter to letter to write a word.</string>
+    <string name="nav_s_preview">Shows the symbol large above your finger.</string>
+    <string name="nav_s_hand">Shrinks the keys toward one thumb; the arrow switches sides.</string>
+    <string name="nav_s_split">Two halves for typing with both thumbs.</string>
+    <string name="nav_s_immersive">You see it in Aurebesh above the keys; it is sent in normal letters.</string>
+    <string name="nav_s_digraphs">Shows ch, sh, th and others with their own symbol. Your message does not change.</string>
+</resources>

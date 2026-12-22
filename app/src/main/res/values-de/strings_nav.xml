@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Navigation der App: Suche, Schnellzugriff, Seitennamen, Abschnittsindex und kurze Texte. -->
+<resources>
+    <!-- Startseite -->
+    <string name="nav_search_hint">Suchen: Design, Vibration, Korrektur…</string>
+    <string name="nav_quick_title">Schnellzugriff</string>
+    <string name="nav_q_theme">Design</string>
+    <string name="nav_q_size">Größe</string>
+    <string name="nav_q_lang">Sprachen</string>
+    <string name="nav_q_correct">Korrektur</string>
+    <string name="nav_q_sound">Ton und Vibration</string>
+    <string name="nav_q_glide">Wischen</string>
+    <string name="nav_q_clip">Zwischen\u00ADablage</string>
+    <string name="nav_q_ai">KI-Assistent</string>
+    <string name="nav_q_open">%1$s, in %2$s</string>
+    <string name="nav_setup_see_all">Alle Einstellungen ansehen</string>
+    <string name="nav_status_cd">Tastatur aktiviert. Tippe, um die Tastatur zu wechseln</string>
+
+    <!-- Seitennamen, die sagen, was drin ist -->
+    <string name="nav_cat_style">Design und Farben</string>
+    <string name="nav_cat_touch">Ton, Vibration und Gesten</string>
+    <string name="nav_cat_privacy">Sicherung und Datenschutz</string>
+
+    <!-- Zusammenfassungen mit dem aktuellen Zustand -->
+    <string name="nav_yes">an</string>
+    <string name="nav_no">aus</string>
+    <string name="nav_sum_smart">Korrektur %1$s · Vorschläge %2$s</string>
+    <string name="nav_sum_touch">Ton %1$s · Vibration %2$s</string>
+    <string name="nav_sum_clip">Merkt sich, was du kopierst</string>
+    <string name="nav_sum_clip_shots">Kopiertes und Screenshots</string>
+    <string name="nav_sum_privacy">Exportieren, importieren, löschen</string>
+    <string name="nav_sum_help">Fragen, Tricks und Infos</string>
+    <string name="nav_sum_learn">Hilfsbuchstaben: %1$s</string>
+
+    <!-- Suche -->
+    <string name="nav_path">%1$s › %2$s</string>
+    <string name="nav_value_on">An</string>
+    <string name="nav_value_off">Aus</string>
+    <string name="nav_results_help">In der Hilfe</string>
+    <string name="nav_results_similar">Nichts mit genau diesem Wort. Das hier ist ähnlich:</string>
+    <string name="nav_none_title">Nichts gefunden für „%1$s“</string>
+    <string name="nav_none_try">Versuch es mit einem dieser Wörter</string>
+    <string name="nav_none_pages">Oder öffne einen Bereich</string>
+    <string name="nav_sug_1">Design</string>
+    <string name="nav_sug_2">Größe</string>
+    <string name="nav_sug_3">Vibration</string>
+    <string name="nav_sug_4">Korrektur</string>
+    <string name="nav_sug_5">Sprache</string>
+    <string name="nav_sug_6">Sicherung</string>
+    <string name="nav_sug_cd">%1$s suchen</string>
+    <string name="nav_page_search">Einstellung suchen</string>
+    <string name="nav_result_section">Bereich</string>
+    <string name="nav_result_action">Öffnet die Tastaturauswahl</string>
+
+    <!-- Seiten: Gruppentitel und Abschnittsindex -->
+    <string name="nav_index_cd">Zu %1$s springen</string>
+    <string name="nav_group_lang">Sprache</string>
+    <string name="nav_group_keys">Tasten</string>
+    <string name="nav_group_toolbar">Symbolleiste</string>
+    <string name="nav_group_trail">Wischspur</string>
+    <string name="nav_group_glide">Wischen</string>
+    <string name="nav_group_sound">Ton</string>
+    <string name="nav_group_vibration">Vibration</string>
+    <string name="nav_group_clip">Zwischenablage</string>
+    <string name="nav_group_shots">Screenshots</string>
+    <string name="nav_group_backup">Sicherung der Einstellungen</string>
+    <string name="nav_group_delete">Löschen und zurücksetzen</string>
+    <string name="nav_ix_help">Hilfen</string>
+    <string name="nav_ix_alphabet">Alphabet</string>
+    <string name="nav_ix_doubles">Doppelt</string>
+    <string name="nav_ix_toolbar">Leiste</string>
+    <string name="nav_ix_theme">Design</string>
+    <string name="nav_ix_trail">Spur</string>
+    <string name="nav_ix_size">Größe</string>
+    <string name="nav_ix_split">Geteilt</string>
+    <string name="nav_ix_correction">Korrektur</string>
+    <string name="nav_ix_dictionary">Wörterbuch</string>
+    <string name="nav_ix_press">Tastendruck</string>
+    <string name="nav_ix_backup">Sicherung</string>
+    <string name="nav_ix_data">Daten</string>
+    <string name="nav_ix_delete">Löschen</string>
+    <string name="nav_ix_faq">Fragen</string>
+    <string name="nav_ix_tricks">Tricks</string>
+    <string name="nav_ix_about">Über</string>
+
+    <!-- Neue oder umbenannte Zeilen -->
+    <string name="nav_hand_title">Einhandmodus</string>
+    <string name="nav_hand_off">Aus</string>
+    <string name="nav_add_lang_title">In mehreren Sprachen schreiben</string>
+    <string name="nav_add_lang_sub">Schalte Spanisch, Englisch oder Deutsch zusammen ein. Danach wechselst du mit der Globus-Taste.</string>
+    <string name="nav_add_lang_active">Jetzt aktiv: %1$s</string>
+    <string name="nav_add_lang_error">Dieser Bildschirm ließ sich nicht öffnen. Du findest ihn in den Telefoneinstellungen unter Tastatur.</string>
+    <string name="nav_trail_link">Farbe der Wischspur</string>
+    <string name="nav_trail_link_sub">Die Spur, die dein Finger hinterlässt. Sie steht unter Design und Farben.</string>
+    <string name="nav_clip_clear">Zwischenablage leeren</string>
+    <string name="nav_clip_clear_sub">Löscht alles Kopierte, auch Angeheftetes.</string>
+    <string name="nav_clip_empty">Die Zwischenablage ist schon leer</string>
+    <string name="nav_needs">Schalte zuerst „%1$s“ ein.</string>
+    <string name="nav_tricks_row">Alle %1$d Tricks ansehen</string>
+    <string name="nav_tricks_row_sub">Akzente, Großbuchstaben, schnell löschen, Cursor bewegen…</string>
+    <string name="nav_tricks_hide">Tricks ausblenden</string>
+    <string name="nav_faq_open">Tippe, um die Antwort zu sehen</string>
+
+    <!-- KI-Assistent -->
+    <string name="nav_ai_remote_sub">Dein Computer über WLAN oder ein Cloud-Dienst mit deinem Schlüssel.</string>
+    <string name="nav_ai_url_label">Adresse des Servers</string>
+    <string name="nav_ai_url_help">Auf deinem Computer etwa http://192.168.1.20:11434/v1. Bei einem Cloud-Dienst die Adresse, die der Dienst dir nennt; sie endet fast immer auf /v1.</string>
+    <string name="nav_ai_key_label">Schlüssel (nur wenn der Dienst ihn verlangt)</string>
+    <string name="nav_ai_model_label">Name des Modells</string>
+
+    <!-- Kurze Erklärungen (eine Idee pro Zeile); die alte lange dient weiter der Suche -->
+    <string name="nav_s_autocorrect">Bis zu drei Wörter über den Tasten; tippe eins an, um es zu nehmen.</string>
+    <string name="nav_s_auto_replace">Ersetzt das falsch getippte Wort beim Leerzeichen. Löschen macht es rückgängig.</string>
+    <string name="nav_s_learned">Deine Namen, Spitznamen und Begriffe: ansehen, hinzufügen oder löschen.</string>
+    <string name="nav_s_starwars">Kennt und korrigiert Figuren, Schiffe und Planeten aus Star Wars.</string>
+    <string name="nav_s_learn">Merkt sich deine neuen Wörter und schlägt sie vor. Nur auf deinem Telefon.</string>
+    <string name="nav_s_export">Speichert Einstellungen, Kürzel und Wörter in einer Datei für ein anderes Telefon.</string>
+    <string name="nav_s_import">Übernimmt die Einstellungen aus einer Datei, die diese Tastatur exportiert hat.</string>
+    <string name="nav_s_clip_body">Die Tastatur merkt sich, was du kopierst, damit du es mit 📋 wieder einfügen kannst. Es bleibt nur auf diesem Telefon.</string>
+    <string name="nav_s_shots">Nach einem Screenshot bietet die Tastatur ihn zum Einfügen an. Braucht die Foto-Berechtigung; nichts verlässt das Telefon.</string>
+    <string name="nav_s_toolbar">Eine Reihe mit Tasten über der Tastatur: Assistent, Emojis, Zwischenablage…</string>
+    <string name="nav_s_lang">Ändert die Sprache der App und der Tastatur zugleich.</string>
+    <string name="nav_s_bottom">Lässt Platz unter der Tastatur, damit du nicht an den Rand kommst.</string>
+    <string name="nav_s_glide">Wische von Buchstabe zu Buchstabe, um ein Wort zu schreiben.</string>
+    <string name="nav_s_preview">Zeigt das Zeichen groß über deinem Finger.</string>
+    <string name="nav_s_hand">Rückt die Tasten zu einem Daumen; der Pfeil wechselt die Seite.</string>
+    <string name="nav_s_split">Zwei Hälften zum Schreiben mit beiden Daumen.</string>
+    <string name="nav_s_immersive">Du siehst es in Aurebesh über den Tasten; gesendet wird in normaler Schrift.</string>
+    <string name="nav_s_digraphs">Zeigt ch, sh, th und andere mit eigenem Zeichen. Deine Nachricht bleibt gleich.</string>
+</resources>

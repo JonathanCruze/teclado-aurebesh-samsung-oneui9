@@ -130,10 +130,11 @@ public class SettingsTest {
         // Pantalla principal: "Pruebalo", el titulo de la lista y una fila por categoria, en este orden
         assertTrue("falta la tarjeta Pruebalo", hasText(a, a.getString(R.string.try_title)));
         assertTrue("falta el titulo de la lista", hasText(a, a.getString(R.string.cat_list_title)));
-        int[] titles = {R.string.cat_learn, R.string.cat_keys, R.string.cat_style, R.string.cat_size, R.string.aj_sec_smart, R.string.cat_touch,
-                R.string.aj_sec_clipboard, R.string.ai_section, R.string.cat_privacy, R.string.aj_sec_help};
-        String[] keys = {MainActivity.PAGE_LEARN, MainActivity.PAGE_KEYS, MainActivity.PAGE_STYLE, MainActivity.PAGE_SIZE, MainActivity.PAGE_SMART,
-                MainActivity.PAGE_TOUCH, MainActivity.PAGE_CLIPBOARD, MainActivity.PAGE_AI, MainActivity.PAGE_PRIVACY, MainActivity.PAGE_HELP};
+        // Orden por intencion: primero lo que mas se cambia (aspecto, tamano, idiomas, correccion, sonido)
+        int[] titles = {R.string.nav_cat_style, R.string.cat_size, R.string.cat_keys, R.string.aj_sec_smart, R.string.nav_cat_touch, R.string.cat_learn,
+                R.string.aj_sec_clipboard, R.string.ai_section, R.string.nav_cat_privacy, R.string.aj_sec_help};
+        String[] keys = {MainActivity.PAGE_STYLE, MainActivity.PAGE_SIZE, MainActivity.PAGE_KEYS, MainActivity.PAGE_SMART, MainActivity.PAGE_TOUCH,
+                MainActivity.PAGE_LEARN, MainActivity.PAGE_CLIPBOARD, MainActivity.PAGE_AI, MainActivity.PAGE_PRIVACY, MainActivity.PAGE_HELP};
         List<View> order = all(a);
         int last = -1;
         for (int i = 0; i < titles.length; i++) {
@@ -150,11 +151,11 @@ public class SettingsTest {
         assertFalse(hasText(a, a.getString(R.string.aj_sec_design)));
         assertFalse(hasText(a, a.getString(R.string.nav_go)));
         // El resumen de Ayuda dice que hay dentro y el de Idiomas y teclas, el idioma y la fila de arriba
-        assertTrue(hasText(a, a.getString(R.string.sum_help_desc)));
+        assertTrue(hasText(a, a.getString(R.string.nav_sum_help)));
         assertTrue(textContains(a, a.getString(R.string.sum_top_row, a.getString(R.string.top_row_numbers).toLowerCase())));
         // La descripcion accesible de cada fila es "Titulo. resumen"
         View help = categoryRow(a, R.string.aj_sec_help);
-        assertEquals(a.getString(R.string.aj_sec_help) + ". " + a.getString(R.string.sum_help_desc), help.getContentDescription().toString());
+        assertEquals(a.getString(R.string.aj_sec_help) + ". " + a.getString(R.string.nav_sum_help), help.getContentDescription().toString());
         // Ninguna pagina esta abierta ni construida hasta que se toca su fila
         assertEquals(null, a.openPageKey());
         assertFalse("las filas de las paginas no se construyen de antemano", hasText(a, a.getString(R.string.aj_saber)));
@@ -165,7 +166,7 @@ public class SettingsTest {
             a.onBackPressed();
             assertEquals("atras cierra la pagina", null, a.openPageKey());
         }
-        openCategory(a, R.string.cat_style, MainActivity.PAGE_STYLE);
+        openCategory(a, R.string.nav_cat_style, MainActivity.PAGE_STYLE);
         assertTrue("con Estilo abierta, sus filas estan en el arbol", hasText(a, a.getString(R.string.aj_saber)));
         openCategory(a, R.string.cat_size, MainActivity.PAGE_SIZE);
         assertFalse("solo la pagina abierta cuelga de la columna", hasText(a, a.getString(R.string.aj_saber)));
@@ -204,7 +205,10 @@ public class SettingsTest {
         assertTrue(DeviceInfo.wideScreen(a));
         assertFalse("Plegables no es una categoria propia", categoryRow(a, R.string.fold_section) != null);
         openCategory(a, R.string.cat_size, MainActivity.PAGE_SIZE);
-        assertTrue("Plegables va dentro de Tamano y distribucion", hasText(a, a.getString(R.string.fold_section)));
+        // El dividido va dentro de Tamano y distribucion, en su grupo; el bloque de texto "Plegables" que repetia la
+        // misma explicacion encima de la fila ya no esta
+        assertTrue("el teclado dividido va dentro de Tamano y distribucion", hasText(a, a.getString(R.string.ux_group_split)));
+        assertFalse("sin el bloque repetido", hasText(a, a.getString(R.string.fold_body)));
         assertTrue(hasText(a, a.getString(R.string.aj_split_width)));
         assertTrue(textContains(a, a.getString(R.string.fold_detected_wide, 800)));   // va en el subtitulo de la fila de dividido
     }
@@ -223,7 +227,7 @@ public class SettingsTest {
         Prefs.ui(app).edit().putBoolean("sec_design", true).apply();   // resto de una instalacion antigua
         org.robolectric.android.controller.ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
         MainActivity a = c.get();
-        openCategory(a, R.string.cat_style, MainActivity.PAGE_STYLE);
+        openCategory(a, R.string.nav_cat_style, MainActivity.PAGE_STYLE);
         assertFalse("abrir una pagina no escribe en las preferencias del teclado", Prefs.get(app).contains("sec_design"));
         assertFalse("ni en las de la pantalla (las claves sec_* se limpian)", Prefs.ui(app).contains("sec_design"));
         assertFalse(Prefs.affectsKeyboard("sec_design"));
@@ -328,7 +332,7 @@ public class SettingsTest {
     @Test
     public void automaticThemeIsSavedAsAutoAndFollowsNightMode() {
         MainActivity a = create();
-        openCategory(a, R.string.cat_style, MainActivity.PAGE_STYLE);
+        openCategory(a, R.string.nav_cat_style, MainActivity.PAGE_STYLE);
         // Grupo de automaticos con tres tarjetas (Republica, Imperio y Templos) y, debajo, los ocho fijos
         assertTrue(hasText(a, a.getString(R.string.theme_auto_group)));
         assertTrue(hasText(a, a.getString(R.string.theme_fixed_group)));

@@ -668,7 +668,7 @@ public class Lote22Test {
 
         // Pantalla de ajustes: pagina Estilo con el grupo automatico (Republica, Imperio y Templos) y los ocho fijos
         MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
-        SettingsTest.openCategory(a, R.string.cat_style, MainActivity.PAGE_STYLE);
+        SettingsTest.openCategory(a, R.string.nav_cat_style, MainActivity.PAGE_STYLE);
         check(hasText(a, a.getString(R.string.theme_auto_group)), "grupo de automaticos");
         check(hasText(a, a.getString(R.string.theme_fixed_group)), "grupo de fijos");
         View republic = SettingsTest.clickableStartingWith(a, a.getString(R.string.theme_auto_republic) + ". ");

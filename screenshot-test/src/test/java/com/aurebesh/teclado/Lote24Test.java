@@ -243,7 +243,14 @@ public class Lote24Test {
         assertEquals("el panel toca el borde inferior", content.getHeight(), panel.getBottom());
         assertTrue("el panel tiene alto", panel.getHeight() > 0);
         assertFalse("la copia del teclado no vive en la columna de la principal", isDescendant(preview, homeColumn(a)));
-        // Desplegado de fabrica: la copia del teclado y el campo de una linea a la vista
+        // Recogido de fabrica (abierto tapaba media pantalla y no dejaba ver ni una fila de ajustes): la barra fina con su
+        // rotulo; al abrirlo, la copia del teclado y el campo de una linea quedan a la vista
+        assertFalse("de fabrica viene recogido", a.isPanelOpen());
+        assertEquals(View.GONE, preview.getVisibility());
+        assertTrue(visibleUpToRoot(textView(a, a.getString(R.string.ux_preview_title))));
+        assertTrue("la barra recogida es fina", panel.getHeight() <= Math.round(96 * dp));
+        a.setPanelOpen(true);
+        layoutActivity(a);
         assertTrue(a.isPanelOpen());
         assertEquals(View.VISIBLE, preview.getVisibility());
         EditText field = null;
@@ -274,7 +281,7 @@ public class Lote24Test {
         assertTrue(visibleUpToRoot(byDescription(a, a.getString(R.string.ux_preview_clear))));
 
         // En una pagina el panel sigue, es la misma instancia y la pagina tambien deja sitio
-        SettingsTest.openCategory(a, R.string.cat_style, MainActivity.PAGE_STYLE);
+        SettingsTest.openCategory(a, R.string.nav_cat_style, MainActivity.PAGE_STYLE);
         layoutActivity(a);
         assertSame("la copia del teclado es la misma tras abrir una pagina", preview, previewOf(a));
         assertSame(panel, panelOf(a));
@@ -408,7 +415,7 @@ public class Lote24Test {
         // Pagina Estilo: tres tarjetas automaticas en una fila y ocho fijas en dos filas de cuatro
         org.robolectric.android.controller.ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class).setup();
         MainActivity a = c.get();
-        SettingsTest.openCategory(a, R.string.cat_style, MainActivity.PAGE_STYLE);
+        SettingsTest.openCategory(a, R.string.nav_cat_style, MainActivity.PAGE_STYLE);
         View republic = SettingsTest.clickableStartingWith(a, a.getString(R.string.theme_auto_republic) + ". ");
         View imperio = SettingsTest.clickableStartingWith(a, a.getString(R.string.theme_auto_imperio) + ". ");
         View templos = SettingsTest.clickableStartingWith(a, a.getString(R.string.theme_auto_templos) + ". " + a.getString(R.string.theme_auto_templos_sub));

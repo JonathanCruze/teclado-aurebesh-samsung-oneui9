@@ -55,9 +55,9 @@ final class ScreenshotSettingsRow {
         col.setOrientation(LinearLayout.VERTICAL);
         col.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         String title = a.getString(R.string.shots_title);
-        String sub = a.getString(R.string.shots_sub);
+        String sub = a.getString(R.string.nav_s_shots);   // una idea: que hace y que permiso pide (la explicacion larga, en el buscador)
         col.addView(text(a, title, 16, ink), block(dp, 0));
-        col.addView(text(a, sub, 13, secondary), block(dp, 2));
+        col.addView(text(a, sub, 14, secondary), block(dp, 2));
         row.addView(col, new LinearLayout.LayoutParams(0, WRAP, 1f));
 
         final Switch sw = new Switch(a);

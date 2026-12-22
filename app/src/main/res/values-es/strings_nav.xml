@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Navegacion de la app: buscador, accesos rapidos, nombres de pagina, indices de seccion y textos cortos. -->
+<resources>
+    <!-- Principal -->
+    <string name="nav_search_hint">Buscar: tema, vibración, corrector…</string>
+    <string name="nav_quick_title">Accesos rápidos</string>
+    <string name="nav_q_theme">Tema</string>
+    <string name="nav_q_size">Tamaño</string>
+    <string name="nav_q_lang">Idiomas</string>
+    <string name="nav_q_correct">Corrector</string>
+    <string name="nav_q_sound">Sonido y vibración</string>
+    <string name="nav_q_glide">Deslizar</string>
+    <string name="nav_q_clip">Portapapeles</string>
+    <string name="nav_q_ai">Asistente IA</string>
+    <string name="nav_q_open">%1$s, en %2$s</string>
+    <string name="nav_setup_see_all">Ver todos los ajustes</string>
+    <string name="nav_status_cd">Teclado activado. Toca para cambiar de teclado</string>
+
+    <!-- Nombres de pagina que dicen lo que hay dentro -->
+    <string name="nav_cat_style">Tema y colores</string>
+    <string name="nav_cat_touch">Sonido, vibración y gestos</string>
+    <string name="nav_cat_privacy">Respaldo y privacidad</string>
+
+    <!-- Resumenes con el estado actual -->
+    <string name="nav_yes">sí</string>
+    <string name="nav_no">no</string>
+    <string name="nav_sum_smart">Corrector %1$s · sugerencias %2$s</string>
+    <string name="nav_sum_touch">Sonido %1$s · vibración %2$s</string>
+    <string name="nav_sum_clip">Guarda lo que copias</string>
+    <string name="nav_sum_clip_shots">Guarda copias y sugiere capturas</string>
+    <string name="nav_sum_privacy">Exportar, importar y borrar</string>
+    <string name="nav_sum_help">Preguntas, trucos y acerca de</string>
+    <string name="nav_sum_learn">Letras de ayuda: %1$s</string>
+
+    <!-- Buscador -->
+    <string name="nav_path">%1$s › %2$s</string>
+    <string name="nav_value_on">Activado</string>
+    <string name="nav_value_off">Desactivado</string>
+    <string name="nav_results_help">En Ayuda</string>
+    <string name="nav_results_similar">No hay nada con esa palabra exacta. Esto se parece:</string>
+    <string name="nav_none_title">No encontré «%1$s»</string>
+    <string name="nav_none_try">Prueba con una de estas palabras</string>
+    <string name="nav_none_pages">O entra a una sección</string>
+    <string name="nav_sug_1">tema</string>
+    <string name="nav_sug_2">tamaño</string>
+    <string name="nav_sug_3">vibración</string>
+    <string name="nav_sug_4">corrector</string>
+    <string name="nav_sug_5">idioma</string>
+    <string name="nav_sug_6">respaldo</string>
+    <string name="nav_sug_cd">Buscar %1$s</string>
+    <string name="nav_page_search">Buscar un ajuste</string>
+    <string name="nav_result_section">Sección</string>
+    <string name="nav_result_action">Abre el selector de teclados</string>
+
+    <!-- Paginas: rotulos de grupo e indice de secciones -->
+    <string name="nav_index_cd">Ir a %1$s</string>
+    <string name="nav_group_lang">Idioma</string>
+    <string name="nav_group_keys">Teclas</string>
+    <string name="nav_group_toolbar">Barra de herramientas</string>
+    <string name="nav_group_trail">Estela al deslizar</string>
+    <string name="nav_group_glide">Deslizar</string>
+    <string name="nav_group_sound">Sonido</string>
+    <string name="nav_group_vibration">Vibración</string>
+    <string name="nav_group_clip">Portapapeles</string>
+    <string name="nav_group_shots">Capturas de pantalla</string>
+    <string name="nav_group_backup">Respaldo de tus ajustes</string>
+    <string name="nav_group_delete">Borrar y restablecer</string>
+    <string name="nav_ix_help">Ayudas</string>
+    <string name="nav_ix_alphabet">Alfabeto</string>
+    <string name="nav_ix_doubles">Dobles</string>
+    <string name="nav_ix_toolbar">Barra</string>
+    <string name="nav_ix_theme">Tema</string>
+    <string name="nav_ix_trail">Estela</string>
+    <string name="nav_ix_size">Tamaño</string>
+    <string name="nav_ix_split">Dividido</string>
+    <string name="nav_ix_correction">Corrección</string>
+    <string name="nav_ix_dictionary">Diccionario</string>
+    <string name="nav_ix_press">Al pulsar</string>
+    <string name="nav_ix_backup">Respaldo</string>
+    <string name="nav_ix_data">Tus datos</string>
+    <string name="nav_ix_delete">Borrar</string>
+    <string name="nav_ix_faq">Preguntas</string>
+    <string name="nav_ix_tricks">Trucos</string>
+    <string name="nav_ix_about">Acerca de</string>
+
+    <!-- Filas nuevas o renombradas -->
+    <string name="nav_hand_title">Modo a una mano</string>
+    <string name="nav_hand_off">Desactivado</string>
+    <string name="nav_add_lang_title">Escribir en varios idiomas</string>
+    <string name="nav_add_lang_sub">Activa a la vez español, inglés o alemán. Luego cambias con la tecla del globo.</string>
+    <string name="nav_add_lang_active">Activos ahora: %1$s</string>
+    <string name="nav_add_lang_error">No se pudo abrir esa pantalla. Búscala en los ajustes del teléfono, en Teclado.</string>
+    <string name="nav_trail_link">Color de la estela</string>
+    <string name="nav_trail_link_sub">El rastro que deja tu dedo. Está en Tema y colores.</string>
+    <string name="nav_clip_clear">Vaciar el portapapeles</string>
+    <string name="nav_clip_clear_sub">Borra todo lo copiado, también lo fijado.</string>
+    <string name="nav_clip_empty">El portapapeles ya está vacío</string>
+    <string name="nav_needs">Primero activa «%1$s».</string>
+    <string name="nav_tricks_row">Ver los %1$d trucos</string>
+    <string name="nav_tricks_row_sub">Acentos, mayúsculas, borrar rápido, mover el cursor…</string>
+    <string name="nav_tricks_hide">Ocultar los trucos</string>
+    <string name="nav_faq_open">Toca para ver la respuesta</string>
+
+    <!-- Asistente de IA -->
+    <string name="nav_ai_remote_sub">Tu computadora por Wi-Fi, o un servicio en la nube con tu clave.</string>
+    <string name="nav_ai_url_label">Dirección del servidor</string>
+    <string name="nav_ai_url_help">En tu computadora, algo como http://192.168.1.20:11434/v1. En un servicio en la nube, la dirección que te da el servicio; casi siempre termina en /v1.</string>
+    <string name="nav_ai_key_label">Clave (solo si el servicio la pide)</string>
+    <string name="nav_ai_model_label">Nombre del modelo</string>
+
+    <!-- Explicaciones cortas (una idea por fila); la larga de antes sigue sirviendo al buscador -->
+    <string name="nav_s_autocorrect">Hasta tres palabras sobre las teclas; toca una para usarla.</string>
+    <string name="nav_s_auto_replace">Cambia la palabra mal escrita al pulsar espacio. Borrar la deshace.</string>
+    <string name="nav_s_learned">Tus nombres, apodos y términos: verlos, añadirlos o borrarlos.</string>
+    <string name="nav_s_starwars">Acepta y corrige personajes, naves y planetas de Star Wars.</string>
+    <string name="nav_s_learn">Recuerda tus palabras nuevas y te las sugiere. Solo en tu teléfono.</string>
+    <string name="nav_s_export">Guarda tus ajustes, atajos y palabras en un archivo para otro teléfono.</string>
+    <string name="nav_s_import">Trae los ajustes de un archivo exportado desde este teclado.</string>
+    <string name="nav_s_clip_body">El teclado recuerda lo que copias para pegarlo otra vez con 📋. Se guarda solo en este teléfono.</string>
+    <string name="nav_s_shots">Tras una captura, el teclado te la ofrece para pegarla. Pide permiso de fotos; nada sale del teléfono.</string>
+    <string name="nav_s_toolbar">Fila de botones sobre las teclas: asistente, emojis, portapapeles…</string>
+    <string name="nav_s_lang">Cambia a la vez el idioma de la app y el del teclado.</string>
+    <string name="nav_s_bottom">Deja un espacio bajo el teclado para no tocar el borde.</string>
+    <string name="nav_s_glide">Desliza el dedo de letra en letra para escribir una palabra.</string>
+    <string name="nav_s_preview">Muestra el símbolo en grande sobre tu dedo.</string>
+    <string name="nav_s_hand">Encoge las teclas hacia un pulgar; la flecha lo cambia de lado.</string>
+    <string name="nav_s_split">Dos mitades para escribir con los dos pulgares.</string>
+    <string name="nav_s_immersive">Lo ves en Aurebesh sobre las teclas; se envía en letras normales.</string>
+    <string name="nav_s_digraphs">Muestra ch, sh, th y otras con su propio símbolo. Tu mensaje no cambia.</string>
+</resources>

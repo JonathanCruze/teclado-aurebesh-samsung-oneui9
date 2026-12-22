@@ -94,7 +94,18 @@ public class Settings2Test {
 
     /** Fila de resultado del buscador para la fila {@code label} de la pagina {@code pageTitle}, o null. */
     private static View resultRow(MainActivity a, String label, String pageTitle) {
-        return byDescription(a, label + ". " + a.getString(R.string.aj_open_page, pageTitle));
+        // La descripcion de un resultado es "Titulo. Pagina › Grupo · valor": basta con el titulo y la pagina
+        for (View v : all(a)) {
+            if (v.getContentDescription() == null || !v.hasOnClickListeners()) continue;
+            if (v.getContentDescription().toString().startsWith(label + ". " + pageTitle)) return v;
+        }
+        return null;
+    }
+
+    /** True si se ve la tarjeta "No encontre «texto»" de una busqueda sin resultados. */
+    private static boolean noneShown(MainActivity a, String typed) {
+        TextView none = textView(a, a.getString(R.string.nav_none_title, typed));
+        return none != null && visibleUpToRoot(none);
     }
 
     /** Chip con el texto {@code label} en la misma fila que {@code chip}, o null. */
@@ -109,7 +120,7 @@ public class Settings2Test {
     }
 
     private static EditText searchField(MainActivity a) {
-        String hint = a.getString(R.string.aj_search_hint);
+        String hint = a.getString(R.string.nav_search_hint);
         for (View v : all(a)) {
             if (v instanceof EditText && hint.equals(String.valueOf(((EditText) v).getHint()))) return (EditText) v;
         }
@@ -132,7 +143,7 @@ public class Settings2Test {
         assertFalse(Themes.CONTRASTE.shadow);
 
         MainActivity a = create();
-        SettingsTest.openCategory(a, R.string.cat_style, MainActivity.PAGE_STYLE);
+        SettingsTest.openCategory(a, R.string.nav_cat_style, MainActivity.PAGE_STYLE);
         View item = byDescription(a, a.getString(R.string.theme_contraste));
         assertNotNull("muestra Contraste en la fila de temas", item);
         item.performClick();
@@ -141,7 +152,7 @@ public class Settings2Test {
         assertTrue(item.isSelected());
         ShadowLooper.shadowMainLooper().idle();   // el oyente de preferencias rehace los resumenes
         assertTrue("el resumen de la categoria Estilo nombra el tema", textContains(a, a.getString(R.string.theme_contraste) + " · "));
-        View row = SettingsTest.categoryRow(a, R.string.cat_style);
+        View row = SettingsTest.categoryRow(a, R.string.nav_cat_style);
         assertTrue("y su descripcion accesible tambien", row.getContentDescription().toString().contains(a.getString(R.string.theme_contraste)));
     }
 
@@ -158,7 +169,7 @@ public class Settings2Test {
     @Test
     public void saberChipSavesPrefAndUpdatesSummary() {
         MainActivity a = create();
-        SettingsTest.openCategory(a, R.string.cat_style, MainActivity.PAGE_STYLE);
+        SettingsTest.openCategory(a, R.string.nav_cat_style, MainActivity.PAGE_STYLE);
         assertEquals("azul de fabrica", "blue", Prefs.saber(app));
         // Los chips se nombran solo por el color: ni la descripcion ni ningun texto llevan personajes
         String red = a.getString(R.string.saber_red);
@@ -227,7 +238,7 @@ public class Settings2Test {
         assertNotNull(listTitle);
         assertNotNull(tryTitle);
         assertTrue(visibleUpToRoot(listTitle));
-        String style = a.getString(R.string.cat_style), touch = a.getString(R.string.cat_touch);
+        String style = a.getString(R.string.nav_cat_style), touch = a.getString(R.string.nav_cat_touch);
         String saber = a.getString(R.string.aj_saber), vibrate = a.getString(R.string.opt_vibrate);
         assertEquals(null, resultRow(a, saber, style));
 
@@ -240,7 +251,7 @@ public class Settings2Test {
         assertTrue(visibleUpToRoot(hit));
         assertTrue("el resultado muestra el titulo de la fila", hasText(a, saber));
         assertEquals("sin resultados de otras paginas", null, resultRow(a, vibrate, touch));
-        assertFalse(visibleUpToRoot(textView(a, a.getString(R.string.aj_search_none))));
+        assertFalse(noneShown(a, "sable"));
         assertEquals("buscar no abre ninguna pagina por si solo", null, a.openPageKey());
         assertFalse("ni escribe en las preferencias", Prefs.ui(app).contains("sec_design"));
 
@@ -252,11 +263,12 @@ public class Settings2Test {
         // Sin coincidencias: el aviso; vacio: vuelve la lista y el aviso se va
         field.setText("xyzzy");
         assertEquals(null, resultRow(a, vibrate, touch));
-        assertTrue(visibleUpToRoot(textView(a, a.getString(R.string.aj_search_none))));
+        assertTrue(noneShown(a, "xyzzy"));
+        assertTrue("sin resultados hay palabras para probar", visibleUpToRoot(textView(a, a.getString(R.string.nav_sug_1))));
         field.setText("");
         assertTrue("vacio restaura la lista", visibleUpToRoot(listTitle));
         assertTrue(visibleUpToRoot(tryTitle));
-        assertFalse(visibleUpToRoot(textView(a, a.getString(R.string.aj_search_none))));
+        assertFalse(noneShown(a, "xyzzy"));
         assertEquals(null, resultRow(a, saber, style));
 
         // Tocar un resultado abre su pagina con la fila a la vista

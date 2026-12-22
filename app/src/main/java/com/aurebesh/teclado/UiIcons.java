@@ -20,7 +20,8 @@ final class UiIcons {
     private UiIcons() {}
 
     static final int KEYS = 1, STYLE = 2, SIZE = 3, SMART = 4, TOUCH = 5, CLIPBOARD = 6, AI = 7, PRIVACY = 8, HELP = 9,
-            BACK = 10, SEARCH = 11, CLEAR = 12, CHEVRON_RIGHT = 13, CHEVRON_UP = 14, CHEVRON_DOWN = 15, LEARN = 16, CHECK = 17;
+            BACK = 10, SEARCH = 11, CLEAR = 12, CHEVRON_RIGHT = 13, CHEVRON_UP = 14, CHEVRON_DOWN = 15, LEARN = 16, CHECK = 17,
+            GLOBE = 18, SOUND = 19, SWIPE = 20;
 
     private static final Path PATH = new Path();
     private static final RectF RECT = new RectF();
@@ -52,6 +53,9 @@ final class UiIcons {
             case HELP: question(c, cx, cy, s, p); break;
             case LEARN: book(c, cx, cy, s, p); break;
             case CHECK: check(c, cx, cy, s, p); break;
+            case GLOBE: globe(c, cx, cy, s, p); break;
+            case SOUND: speaker(c, cx, cy, s, p); break;
+            case SWIPE: swipe(c, cx, cy, s, p); break;
             case BACK: back(c, cx, cy, s, p); break;
             case SEARCH: lens(c, cx, cy, s, p); break;
             case CLEAR: cross(c, cx, cy, s, p); break;
@@ -79,6 +83,42 @@ final class UiIcons {
         PATH.close();
         c.drawPath(PATH, p);
         c.drawLine(cx, cy - s * 0.2f, cx, cy + s * 0.32f, p);
+    }
+
+    /** Idiomas: globo con el ecuador y un meridiano. */
+    private static void globe(Canvas c, float cx, float cy, float s, Paint p) {
+        float r = s * 0.4f;
+        c.drawCircle(cx, cy, r, p);
+        c.drawLine(cx - r, cy, cx + r, cy, p);
+        RECT.set(cx - r * 0.48f, cy - r, cx + r * 0.48f, cy + r);
+        c.drawOval(RECT, p);
+    }
+
+    /** Sonido: altavoz con dos ondas. */
+    private static void speaker(Canvas c, float cx, float cy, float s, Paint p) {
+        PATH.rewind();
+        PATH.moveTo(cx - s * 0.4f, cy - s * 0.12f);
+        PATH.lineTo(cx - s * 0.22f, cy - s * 0.12f);
+        PATH.lineTo(cx - s * 0.02f, cy - s * 0.3f);
+        PATH.lineTo(cx - s * 0.02f, cy + s * 0.3f);
+        PATH.lineTo(cx - s * 0.22f, cy + s * 0.12f);
+        PATH.lineTo(cx - s * 0.4f, cy + s * 0.12f);
+        PATH.close();
+        c.drawPath(PATH, p);
+        RECT.set(cx - s * 0.06f, cy - s * 0.16f, cx + s * 0.2f, cy + s * 0.16f);
+        c.drawArc(RECT, -55f, 110f, false, p);
+        RECT.set(cx - s * 0.1f, cy - s * 0.32f, cx + s * 0.4f, cy + s * 0.32f);
+        c.drawArc(RECT, -55f, 110f, false, p);
+    }
+
+    /** Deslizar: un trazo en zigzag suave que acaba en la yema del dedo. */
+    private static void swipe(Canvas c, float cx, float cy, float s, Paint p) {
+        PATH.rewind();
+        PATH.moveTo(cx - s * 0.4f, cy + s * 0.26f);
+        PATH.cubicTo(cx - s * 0.28f, cy - s * 0.5f, cx - s * 0.06f, cy + s * 0.62f, cx + s * 0.24f, cy - s * 0.2f);
+        c.drawPath(PATH, p);
+        p.setStyle(Paint.Style.FILL);
+        c.drawCircle(cx + s * 0.27f, cy - s * 0.24f, s * 0.11f, p);
     }
 
     /** Marca de hecho. */

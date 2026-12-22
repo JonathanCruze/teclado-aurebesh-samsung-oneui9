@@ -50,7 +50,7 @@ public class Revision29AtrasTest {
     public void atrasNoSeGastaEnUnModoDeAjusteQueNoSeVe() throws Exception {
         MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         a.setPanelOpen(true);
-        SettingsTest.openCategory(a, R.string.cat_style, MainActivity.PAGE_STYLE);
+        SettingsTest.openCategory(a, R.string.nav_cat_style, MainActivity.PAGE_STYLE);
         preview(a).setResizeMode(true);              // icono de tamano de la cinta de la copia
         a.togglePanel();                             // chevron del panel: la copia se pliega sin pulsar "Listo"
         assertFalse(a.isPanelOpen());
@@ -66,7 +66,7 @@ public class Revision29AtrasTest {
     public void conElModoDeAjusteALaVistaAtrasSoloSaleDeEl() throws Exception {
         MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         a.setPanelOpen(true);
-        SettingsTest.openCategory(a, R.string.cat_style, MainActivity.PAGE_STYLE);
+        SettingsTest.openCategory(a, R.string.nav_cat_style, MainActivity.PAGE_STYLE);
         preview(a).setResizeMode(true);
         a.onBackPressed();
         assertFalse(preview(a).isResizeMode());

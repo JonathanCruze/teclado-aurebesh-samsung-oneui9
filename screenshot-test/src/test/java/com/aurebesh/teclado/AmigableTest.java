@@ -27,6 +27,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -153,21 +154,31 @@ public class AmigableTest {
         Prefs.ui(app).edit().putBoolean("preview_open", false).apply();
         selectKeyboard();
         MainActivity a = create();
-        assertNotNull(visibleText(a, a.getString(R.string.top_status_done)));
-        assertNotNull(visibleText(a, a.getString(R.string.setup_done_body)));
-        assertNotNull("boton para cambiar de teclado", visibleText(a, a.getString(R.string.setup_done_change)));
+        // El estado es una sola linea: "Teclado activado" y, en la misma fila, "Cambiar de teclado" (un toque abre el selector)
+        TextView status = visibleText(a, a.getString(R.string.top_status_done));
+        assertNotNull(status);
+        TextView change = visibleText(a, a.getString(R.string.setup_done_change));
+        assertNotNull("boton para cambiar de teclado", change);
+        assertSame("en la misma fila que el estado", status.getParent(), change.getParent());
+        assertTrue("la fila entera se pulsa", ((View) change.getParent()).hasOnClickListeners());
+        assertNull("sin la tarjeta de tres lineas que empujaba la lista hacia abajo", visibleText(a, a.getString(R.string.setup_done_body)));
         assertNull("los pasos ya no se ven", visibleText(a, a.getString(R.string.setup_title)));
         assertNull(visibleText(a, a.getString(R.string.setup_1_button)));
         int done = indexOf(a, a.getString(R.string.top_status_done)), list = indexOf(a, a.getString(R.string.cat_list_title));
-        int level = indexOf(a, a.getString(R.string.level_title)), tryIt = indexOf(a, a.getString(R.string.try_title));
-        int safe = indexOf(a, a.getString(R.string.safe_title));
-        assertTrue("la lista de ajustes va justo despues del estado", done >= 0 && done < list && list < level && level < tryIt && tryIt < safe);
+        int quick = indexOf(a, a.getString(R.string.nav_quick_title)), tryIt = indexOf(a, a.getString(R.string.try_title));
+        assertTrue("estado, accesos rapidos, la lista de ajustes y, al final, Pruebalo", done >= 0 && done < quick && quick < list && list < tryIt);
+        // La bienvenida solo ocupa sitio mientras hace falta: con el teclado elegido no estan en la principal
+        assertNull(visibleText(a, a.getString(R.string.level_title)));
+        assertNull(visibleText(a, a.getString(R.string.safe_title)));
         save(a, 2340, "amigable_2_activado.png");
         // Al dejar de ser el teclado elegido (se vuelve de los ajustes del telefono), los pasos reaparecen arriba
         Settings.Secure.putString(app.getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD, "com.otro/.Teclado");
         a.onWindowFocusChanged(true);
         assertNotNull(visibleText(a, a.getString(R.string.setup_title)));
         assertTrue(indexOf(a, a.getString(R.string.try_title)) < indexOf(a, a.getString(R.string.cat_list_title)));
+        assertNotNull("y la bienvenida vuelve con ellos", visibleText(a, a.getString(R.string.level_title)));
+        assertNotNull(visibleText(a, a.getString(R.string.safe_title)));
+        assertNotNull("desde los pasos se llega a los ajustes", visibleText(a, a.getString(R.string.nav_setup_see_all)));
     }
 
     // ------------------------------------------------------------------ ¿Sabes leer Aurebesh?
@@ -301,9 +312,17 @@ public class AmigableTest {
         for (int q : new int[]{R.string.faq_what_q, R.string.faq_back_q, R.string.faq_remove_q, R.string.safe_title, R.string.faq_warn_q, R.string.faq_flip_q}) {
             assertNotNull(a.getString(q), visibleText(a, a.getString(q)));
         }
+        // Las preguntas van plegadas: se ve la pregunta y, al tocarla, su respuesta (con el boton, en la de volver)
+        assertNull("la respuesta no se ve hasta tocar la pregunta", visibleText(a, a.getString(R.string.faq_back_a)));
+        ((View) visibleText(a, a.getString(R.string.faq_back_q)).getParent()).performClick();
+        assertNotNull(visibleText(a, a.getString(R.string.faq_back_a)));
         assertNotNull("boton para cambiar de teclado desde la ayuda", visibleText(a, a.getString(R.string.faq_back_button)));
         assertTrue("las preguntas van antes que los trucos",
                 indexOf(a, a.getString(R.string.faq_what_q)) < indexOf(a, a.getString(R.string.help_tricks_group)));
+        // Los trucos, tras una fila que los despliega
+        assertNull(visibleText(a, a.getString(R.string.gesture_accent)));
+        String tricks = a.getString(R.string.nav_tricks_row, 18);
+        ((View) visibleText(a, tricks).getParent().getParent()).performClick();
         assertNotNull(visibleText(a, a.getString(R.string.gesture_accent)));
         assertNotNull("Acerca de lleva las licencias", visibleText(a, a.getString(R.string.credits)));
         assertNotNull(visibleText(a, a.getString(R.string.about_version, a.getString(R.string.version))));
@@ -330,8 +349,18 @@ public class AmigableTest {
     @Test
     public void resumenesCortosYSinJergaEnLosTresIdiomas() {
         String[] jerga = {"glifo", "dígrafo", "digraph", "glyph", "letra latina", "latin letter", "lateinisch", " dp"};
-        int[] visibles = {R.string.sum_learn_page, R.string.sum_smart_desc, R.string.sum_touch_desc, R.string.sum_clipboard_desc,
-                R.string.sum_privacy_desc, R.string.sum_help_desc, R.string.sum_ai_none, R.string.setup_1_body, R.string.setup_1_note,
+        int[] visibles = {R.string.nav_sum_learn, R.string.nav_sum_smart, R.string.nav_sum_touch, R.string.nav_sum_clip, R.string.nav_sum_clip_shots,
+                R.string.nav_sum_privacy, R.string.nav_sum_help, R.string.nav_quick_title, R.string.nav_q_theme, R.string.nav_q_size, R.string.nav_q_lang,
+                R.string.nav_q_correct, R.string.nav_q_sound, R.string.nav_q_glide, R.string.nav_q_clip, R.string.nav_q_ai, R.string.nav_cat_style,
+                R.string.nav_cat_touch, R.string.nav_cat_privacy, R.string.nav_search_hint, R.string.nav_none_try, R.string.nav_none_pages,
+                R.string.nav_add_lang_title, R.string.nav_add_lang_sub, R.string.nav_trail_link, R.string.nav_trail_link_sub, R.string.nav_hand_title,
+                R.string.nav_clip_clear, R.string.nav_clip_clear_sub, R.string.nav_ai_remote_sub, R.string.nav_ai_url_label, R.string.nav_ai_url_help,
+                R.string.nav_ai_key_label, R.string.nav_ai_model_label, R.string.nav_tricks_row_sub, R.string.nav_needs,
+                R.string.nav_s_autocorrect, R.string.nav_s_auto_replace, R.string.nav_s_learned, R.string.nav_s_starwars, R.string.nav_s_learn,
+                R.string.nav_s_export, R.string.nav_s_import, R.string.nav_s_clip_body, R.string.nav_s_shots, R.string.nav_s_toolbar,
+                R.string.nav_s_lang, R.string.nav_s_bottom, R.string.nav_s_glide, R.string.nav_s_preview, R.string.nav_s_hand,
+                R.string.nav_s_split, R.string.nav_s_immersive, R.string.nav_s_digraphs,
+                R.string.sum_ai_none, R.string.setup_1_body, R.string.setup_1_note,
                 R.string.setup_2_body, R.string.level_no_sub, R.string.level_learning_sub, R.string.level_yes_sub, R.string.safe_body,
                 R.string.opt_hints, R.string.aj_hint_mode_sub, R.string.top_row_sub, R.string.opt_digraphs, R.string.opt_digraphs_sub,
                 R.string.es_digraphs_title, R.string.es_digraphs_sub, R.string.alt_chars_sub, R.string.alt_chars_hint, R.string.aj_preview_sub,
@@ -388,7 +417,7 @@ public class AmigableTest {
         Prefs.migrate(app);
         MainActivity a = create();
         a.setPanelOpen(true);
-        SettingsTest.openCategory(a, R.string.cat_style, MainActivity.PAGE_STYLE);
+        SettingsTest.openCategory(a, R.string.nav_cat_style, MainActivity.PAGE_STYLE);
         assertTrue(a.isPanelOpen());
         a.onBackPressed();
         assertFalse("el primer Atras recoge el teclado", a.isPanelOpen());
@@ -401,7 +430,7 @@ public class AmigableTest {
         // Con el teclado ya recogido, un solo Atras cierra la pagina
         MainActivity b = create();
         assertFalse("recogido se queda recogido", b.isPanelOpen());
-        SettingsTest.openCategory(b, R.string.cat_style, MainActivity.PAGE_STYLE);
+        SettingsTest.openCategory(b, R.string.nav_cat_style, MainActivity.PAGE_STYLE);
         b.onBackPressed();
         assertNull(b.openPageKey());
     }

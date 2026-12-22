@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Palabras por las que el buscador encuentra cada ajuste: lo que la gente teclea de verdad (sinonimos, verbos,
+     nombres de otros teclados). No se muestran. El buscador las lee en los tres idiomas a la vez. -->
+<resources>
+    <string name="kw_theme">tema temas color colores apariencia aspecto diseño fondo oscuro claro modo oscuro modo noche estilo skin</string>
+    <string name="kw_saber">estela rastro trazo sable de luz color del trazo color de la estela línea</string>
+    <string name="kw_toolbar">barra de herramientas iconos botones de arriba emoji engrane quitar barra</string>
+    <string name="kw_height">altura alto tamaño grande pequeño chico más grande más chico agrandar achicar teclas grandes teclas pequeñas</string>
+    <string name="kw_bottom">margen inferior espacio abajo borde subir el teclado separación</string>
+    <string name="kw_hand">una mano modo a una mano pulgar izquierda derecha zurdo teclado pequeño de lado</string>
+    <string name="kw_split">dividir dividido partir partido mitades separar fold plegable desplegado pantalla grande tablet dos partes</string>
+    <string name="kw_split_width">ancho de las mitades dividido separación mitades</string>
+    <string name="kw_lang">idioma idiomas lenguaje lengua español inglés alemán cambiar idioma</string>
+    <string name="kw_add_lang">segundo idioma varios idiomas agregar idioma añadir idioma otro idioma bilingüe inglés español alemán globo dos idiomas</string>
+    <string name="kw_top_row">fila de números números dígitos fila superior fila de arriba quitar números poner números</string>
+    <string name="kw_alt_chars">símbolos caracteres alternativos signos mantener pulsado segunda función</string>
+    <string name="kw_digraphs">letras dobles dígrafos ch sh th</string>
+    <string name="kw_digraphs_es">letras dobles español ll rr qu gu dígrafos</string>
+    <string name="kw_hints">letras de ayuda letra normal letras latinas pistas leer aprender nivel traducción quitar letras sabes leer aurebesh</string>
+    <string name="kw_strip">ver en aurebesh todo en aurebesh inmersivo cinta lo que escribo</string>
+    <string name="kw_alphabet">alfabeto abecedario tabla letras aurek besh cresh aprender símbolos equivalencias</string>
+    <string name="kw_suggest">sugerencias predictivo predicción palabras sugeridas texto predictivo barra de sugerencias</string>
+    <string name="kw_correct">corrector autocorrector autocorrección corregir corrección ortografía faltas errores cambia mis palabras quitar corrector</string>
+    <string name="kw_caps">mayúsculas automáticas mayúscula al inicio</string>
+    <string name="kw_double_space">punto doble espacio dos espacios punto automático</string>
+    <string name="kw_learn">aprender palabras nuevas aprendizaje recordar palabras</string>
+    <string name="kw_learn_uses">cuántas veces recordar palabra aprendizaje usos</string>
+    <string name="kw_starwars">star wars palabras nombres jedi sith galaxia diccionario starwars guerra de las galaxias</string>
+    <string name="kw_learned">diccionario personal palabras aprendidas mis palabras vocabulario olvidar borrar palabras quitar palabra agregar palabra añadir palabra historial olvidar todo</string>
+    <string name="kw_shortcuts">atajos de texto atajo abreviaturas abreviatura reemplazo sustitución texto rápido frases guardadas</string>
+    <string name="kw_glide">deslizar deslizando deslizamiento swipe glide gesto gestos escribir sin levantar el dedo trazo</string>
+    <string name="kw_space_slide">espacio barra espaciadora cursor mover el cursor deslizar el espacio</string>
+    <string name="kw_preview">burbuja ampliar tecla globo emergente vista previa de la tecla</string>
+    <string name="kw_longpress">pulsación larga mantener pulsado tiempo retardo demora toque largo</string>
+    <string name="kw_sound">sonido sonidos ruido clic silencio silenciar tono audio quitar sonido</string>
+    <string name="kw_custom_sound">sonido personalizado audio propio elegir sonido tono archivo</string>
+    <string name="kw_volume">volumen fuerte bajo subir bajar sonido</string>
+    <string name="kw_vibrate">vibración vibrar vibra háptica respuesta táctil quitar vibración</string>
+    <string name="kw_vibration">intensidad fuerza vibración suave fuerte</string>
+    <string name="kw_clipboard">portapapeles copiar pegar copiado historial de copiado</string>
+    <string name="kw_shots">captura capturas pantallazo foto de pantalla pegar captura</string>
+    <string name="kw_clip_clear">vaciar portapapeles borrar lo copiado limpiar</string>
+    <string name="kw_ai">asistente ia inteligencia artificial traducir resumir reescribir corregir texto chat llm</string>
+    <string name="kw_ai_mode">dónde se ejecuta motor en el teléfono servidor nube local</string>
+    <string name="kw_ai_models">modelo modelos descargar descarga sin internet local archivo</string>
+    <string name="kw_ai_server">servidor propio url dirección api clave token key nube computadora conectar probar conexión endpoint</string>
+    <string name="kw_export">exportar respaldo copia de seguridad guardar ajustes cambiar de teléfono teléfono nuevo migrar pasar ajustes respaldar</string>
+    <string name="kw_import">importar restaurar recuperar respaldo copia de seguridad traer ajustes</string>
+    <string name="kw_wipe">borrar datos personales eliminar todo limpiar historial privacidad</string>
+    <string name="kw_reset">restablecer reiniciar valores de fábrica predeterminados volver a empezar dejar como nuevo</string>
+    <string name="kw_data">datos guardados qué se guarda almacenamiento espacio ocupa</string>
+    <string name="kw_privacy">privacidad seguro seguridad datos espía recopila internet</string>
+    <string name="kw_switch">cambiar de teclado volver a samsung teclado de antes otro teclado quitar teclado selector desactivar activado activar</string>
+    <string name="kw_about">acerca de versión licencias créditos compatibilidad</string>
+    <string name="kw_tricks">trucos gestos consejos atajos del teclado</string>
+</resources>

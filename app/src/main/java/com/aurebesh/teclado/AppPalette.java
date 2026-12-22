@@ -101,7 +101,9 @@ final class AppPalette {
         divider = alpha(t.hint, 0x47);
         pressed = t.pressed;
         ripple = alpha(t.pressed, 0x99);
-        thumbOff = isLight(card) ? 0xFFFFFFFF : secondary;
+        // Apagado, el boton del interruptor tiene que verse: sobre tarjeta clara, un gris con 3:1 (blanco sobre blanco,
+        // como estaba, daba 1,04:1 y el interruptor apagado casi desaparecia)
+        thumbOff = isLight(card) ? toward(blend(card, text, 0.45f), text, 3.0, card) : secondary;
         trackOff = blend(card, text, 0.25f);
         // Pista del deslizador: tinta al 25 % sobre la tarjeta, aclarada hacia la tarjeta hasta que el tramo recorrido
         // (accentInk) se distinga de ella 3:1 (Imperial y Contraste se quedaban en 2:1)
