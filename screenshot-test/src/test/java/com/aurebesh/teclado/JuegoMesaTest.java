@@ -184,7 +184,10 @@ public class JuegoMesaTest {
             RectF primero = t.rectHueco(0), ultimo = t.rectHueco(8);
             assertTrue("cartas de la rejilla de 48 dp de ancho o mas: " + primero.width() / dp, primero.width() >= 48 * dp);
             assertTrue("y con forma de carta", primero.height() >= primero.width() * 1.25f && primero.height() <= primero.width() * 1.5f);
-            assertTrue("la informacion, a un lado; la rejilla, al otro", info.right <= primero.left && info.width() >= 150 * dp);
+            // El panel del jugador va en espejo del del oponente: su rejilla a la izquierda y la informacion a la derecha
+            if (j == H) assertTrue("el jugador: la rejilla, a la izquierda; la informacion, a la derecha", t.espejo() && ultimo.right <= info.left);
+            else assertTrue("el oponente: la informacion, a la izquierda; la rejilla, a la derecha", !t.espejo() && info.right <= primero.left);
+            assertTrue("la informacion mide " + info.width() / dp + " dp de ancho", info.width() >= 120 * dp);
             assertTrue("la rejilla ocupa el alto del panel", ultimo.bottom - primero.top >= t.getHeight() * 0.8f);
             for (int i = 0; i < 9; i++) {
                 RectF r = t.rectHueco(i);
@@ -193,7 +196,8 @@ public class JuegoMesaTest {
             }
             // El contador, enorme: es lo que mas se mira
             RectF contador = t.rectContador();
-            assertTrue("el contador mide " + contador.height() / dp + " dp de alto", contador.height() >= 56 * dp);
+            // (con los paneles mas estrechos, cada uno hacia su lado, cabe algo menor que a todo el ancho)
+            assertTrue("el contador mide " + contador.height() / dp + " dp de alto", contador.height() >= 44 * dp);
             assertTrue("mas alto que una cifra de las cartas de la mano", contador.height() > m.cartas[0].rectCarta().height() * 0.31f);
             assertTrue(info.contains(contador));
         }
@@ -242,7 +246,9 @@ public class JuegoMesaTest {
             assertFalse("con el tanteo a la vista, el panel " + j + " no lleva marcas de rondas", t.conRondas());
             assertEquals("pero sigue sabiendo las rondas (las dice a un lector de pantalla)", ganadas[j], t.rondas());
             for (int i = 0; i < JuegoPartida.RONDAS_PARA_GANAR; i++) assertTrue("sin marcas no ocupan sitio", t.rectRonda(i).isEmpty());
+            assertTrue("ni lleva la fila donde irian: la mesa ensena fuera el tanteo y la mano del oponente", t.sinFila());
             Bitmap sin = foto(t);
+            t.sinFila(false);
             t.conRondas(true);
             assertTrue("y con ellas el panel se pinta distinto: ahora no estaban", distintos(sin, foto(t), new RectF(0, 0, t.getWidth(), t.getHeight())) > 200);
         }
@@ -290,21 +296,22 @@ public class JuegoMesaTest {
                 int fuera = bt.getPixel(Math.round(r.centerX()), Math.round(Math.max(0, r.top - 3 * dp)));
                 assertTrue("el aro del punto se ve", distancia(borde, fuera) > 25);
                 if (i > 0) {
-                    // Se rellenan desde el nombre hacia el centro: el primero del jugador es el de mas a la izquierda; el del oponente, el de mas a la derecha
+                    // Se rellenan desde el nombre: en dos filas (los paneles uno encima del otro), los dos de izquierda a derecha
                     RectF anterior = m.tanteo.rectPunto(j, i - 1);
-                    if (j == H) assertTrue(r.left >= anterior.right + 3 * dp);
-                    else assertTrue(r.right <= anterior.left - 3 * dp);
+                    assertTrue(m.tanteo.apilado());
+                    assertTrue(r.left >= anterior.right + 3 * dp);
                 }
             }
         }
-        assertTrue("los puntos del jugador, a la izquierda del centro; los del oponente, a la derecha",
-                m.tanteo.rectPunto(H, JuegoTanteo.PUNTOS - 1).right < m.tanteo.getWidth() / 2f && m.tanteo.rectPunto(EL, JuegoTanteo.PUNTOS - 1).left > m.tanteo.getWidth() / 2f);
-        // Los nombres, hacia fuera de sus puntos y escritos en Aurebesh
+        assertTrue("los puntos del oponente, en la fila de arriba; los del jugador, en la de abajo (como sus paneles)",
+                m.tanteo.rectPunto(EL, 0).bottom <= m.tanteo.rectPunto(H, 0).top && m.tanteo.rectPunto(EL, 0).centerY() < m.tanteo.getHeight() / 2f
+                        && m.tanteo.rectPunto(H, 0).centerY() > m.tanteo.getHeight() / 2f);
+        // Los nombres, delante de sus puntos y escritos en Aurebesh
         assertEquals(app.getString(R.string.juego_tu), m.tanteo.nombre(H));
         assertEquals(JuegoRival.nombre(app), m.tanteo.nombre(EL));
         RectF nh = m.tanteo.rectNombre(H), ne = m.tanteo.rectNombre(EL);
         assertTrue("el nombre del jugador acaba antes de sus puntos", nh.right <= m.tanteo.rectPunto(H, 0).left - 6 * dp && nh.left >= 0);
-        assertTrue("el del oponente empieza despues de los suyos", ne.left >= m.tanteo.rectPunto(EL, 0).right + 6 * dp && ne.right <= m.tanteo.getWidth() + 0.5f);
+        assertTrue("y el del oponente, antes de los suyos", ne.right <= m.tanteo.rectPunto(EL, 0).left - 6 * dp && ne.left >= 0);
         assertTrue("letra de " + nh.height() / dp + " dp", nh.height() >= 8 * dp && ne.height() >= 8 * dp);
     }
 
@@ -490,9 +497,13 @@ public class JuegoMesaTest {
             RectF pastilla = m.panel[H].rectTurno();
             assertNotNull(tema.id + ": la pastilla del turno se pinta", pastilla);
             assertNull(m.panel[EL].rectTurno());
-            assertTrue("en su mitad de informacion, junto al nombre", m.panel[H].rectInfo().contains(pastilla) && pastilla.left >= m.panel[H].rectNombre().right
-                    && Math.abs(pastilla.centerY() - m.panel[H].rectNombre().centerY()) < 2 * dp());
-            assertTrue("pequena: " + pastilla.height() / dp() + " dp", pastilla.height() <= 24 * dp() && pastilla.height() >= 18 * dp());
+            // La dice la pastilla de estado del panel (la misma que dira "Plantado" o "Ganaste"): debajo del contador
+            assertEquals(JuegoTablero.TURNO, m.panel[H].estadoTipo());
+            assertEquals(JuegoTablero.SIN_MARCA, m.panel[H].marcaTipo());
+            assertEquals(pastilla, m.panel[H].rectEstado());
+            assertTrue("en su mitad de informacion, debajo del contador", m.panel[H].rectInfo().contains(pastilla) && pastilla.top >= m.panel[H].rectContador().bottom);
+            assertFalse("sin pisar el nombre", RectF.intersects(pastilla, m.panel[H].rectNombre()));
+            assertTrue("grande, se ve de un vistazo: " + pastilla.height() / dp() + " dp", pastilla.height() >= 26 * dp() && pastilla.height() <= 34 * dp());
             double mio = JuegoMedidasArnes.medir(JuegoVistaArnes.foto(abierta.get()), JuegoMedidasArnes.enPantalla(m.panel[H], insetPastilla(pastilla))).contraste;
 
             m.terminar.performClick();                   // el turno pasa al rival
@@ -539,11 +550,13 @@ public class JuegoMesaTest {
             RuntimeEnvironment.setQualifiers(e[0] + "-w411dp-h914dp-port-420dpi");
             JuegoMesa m = mesa(Themes.DEFAULT.id);
             assertEquals(e[1], m.panel[H].turno());
-            assertNotNull(e[0] + ": cabe junto al nombre", m.panel[H].rectTurno());
+            assertNotNull(e[0] + ": cabe en su panel", m.panel[H].rectTurno());
+            assertTrue(m.panel[H].rectInfo().contains(m.panel[H].rectTurno()));
             m.terminar.performClick();
             assertEquals(e[2], m.panel[EL].turno());
-            assertNotNull(e[0] + ": cabe junto al nombre del rival", m.panel[EL].rectTurno());
-            assertTrue("y el nombre del rival sale entero", m.panel[EL].rectNombre().right <= m.panel[EL].rectTurno().left);
+            assertNotNull(e[0] + ": cabe en el panel del oponente", m.panel[EL].rectTurno());
+            assertTrue(m.panel[EL].rectInfo().contains(m.panel[EL].rectTurno()));
+            assertFalse("y no pisa su nombre, que sale entero", RectF.intersects(m.panel[EL].rectTurno(), m.panel[EL].rectNombre()));
         }
     }
 
@@ -601,18 +614,24 @@ public class JuegoMesaTest {
         assertTrue("mas grandes que las de la rejilla", m.cartas[0].rectCarta().width() > m.panel[H].rectHueco(0).width() * 1.3f);
         assertTrue("la mano usa el ancho: " + (m.cartas[3].getRight() - m.cartas[0].getLeft()) / (float) m.getWidth(), m.cartas[3].getRight() - m.cartas[0].getLeft() >= m.getWidth() * 0.85f);
 
-        // La mano boca abajo del rival: cuatro sitios de 20 dp o mas; de dorso las que le quedan, hueco las gastadas
+        // La mano boca abajo del rival: cuatro sitios de 20 dp o mas; de dorso las que le quedan, hueco las gastadas.
+        // En vertical va fuera del panel, en la columna que deja libre a su izquierda, una carta debajo de otra
         assertEquals(2, m.partida().enMano(EL));
         assertNull("el panel del jugador no ensena mano boca abajo", m.panel[H].rectDorso(0));
-        Bitmap b = foto(m.panel[EL]);
+        assertNull("ni el del oponente, que la lleva al lado", m.panel[EL].rectDorso(0));
+        JuegoLado lado = m.lado[EL];
+        assertEquals(View.VISIBLE, lado.getVisibility());
+        assertEquals(JuegoLado.MANO, lado.que());
+        assertTrue("a la izquierda de su panel", lado.getRight() <= m.panel[EL].getLeft() && lado.getLeft() >= 0);
+        assertTrue("a su altura", lado.getTop() >= m.panel[EL].getTop() && lado.getBottom() <= m.panel[EL].getBottom());
+        Bitmap b = foto(lado);
         int quedan = 0;
         RectF anterior = null;
         for (int i = 0; i < JuegoPartida.MANO; i++) {
-            RectF r = m.panel[EL].rectDorso(i);
-            assertNotNull(r);
+            RectF r = lado.rectCarta(i);
             assertTrue("carta boca abajo de " + r.width() / dp + " dp de ancho: 20 o mas", r.width() >= 20 * dp && r.height() > r.width());
-            assertTrue(m.panel[EL].rectInfo().contains(r));
-            if (anterior != null) assertTrue(r.left >= anterior.right);
+            assertTrue("dentro de su columna", r.left >= 0 && r.right <= lado.getWidth() && r.top >= 0 && r.bottom <= lado.getHeight());
+            if (anterior != null) assertTrue("una debajo de otra", r.top >= anterior.bottom && r.left == anterior.left);
             anterior = r;
             // El rombo de acento en el centro solo lo llevan las que quedan
             boolean dorso = distancia(b.getPixel(Math.round(r.centerX()), Math.round(r.centerY())), k.acentoTrazo) < 40;
@@ -620,12 +639,30 @@ public class JuegoMesaTest {
             if (dorso) quedan++;
         }
         assertEquals("de dorso, tantas como le quedan", m.partida().enMano(EL), quedan);
-        // Con el tanteo a la vista no hay marcas de rondas: la mano boca abajo empieza donde empezaban ellas
-        assertFalse(m.panel[EL].conRondas());
-        assertEquals(m.panel[EL].rectInfo().left, m.panel[EL].rectDorso(0).left, 0.5f);
-        m.panel[EL].conRondas(true);
-        assertTrue("con marcas, no las pisan", m.panel[EL].rectDorso(0).left >= m.panel[EL].rectRonda(2).right + 8 * dp);
+        assertTrue("las cuatro llenan la columna: " + (lado.rectCarta(3).bottom - lado.rectCarta(0).top) / lado.getHeight(), lado.rectCarta(3).bottom - lado.rectCarta(0).top >= lado.getHeight() * 0.9f);
         assertTrue(m.panel[EL].getContentDescription().toString().contains(app.getString(R.string.juego_a11y_mano_rival, 2)));
+
+        // Donde no hay columna (los paneles uno junto al otro) la lleva dentro, en su fila de marcas
+        JuegoTablero t = m.panel[EL];
+        t.sinFila(false);
+        Bitmap dentro = foto(t);
+        quedan = 0;
+        anterior = null;
+        for (int i = 0; i < JuegoPartida.MANO; i++) {
+            RectF r = t.rectDorso(i);
+            assertNotNull(r);
+            assertTrue("carta boca abajo de " + r.width() / dp + " dp de ancho: 14 o mas", r.width() >= 14 * dp && r.height() > r.width());
+            assertTrue(t.rectInfo().contains(r));
+            if (anterior != null) assertTrue(r.left >= anterior.right);
+            anterior = r;
+            if (distancia(dentro.getPixel(Math.round(r.centerX()), Math.round(r.centerY())), k.acentoTrazo) < 40) quedan++;
+        }
+        assertEquals(m.partida().enMano(EL), quedan);
+        // Sin marcas de rondas (el tanteo a la vista), la mano boca abajo empieza donde empezaban ellas
+        assertFalse(t.conRondas());
+        assertEquals(t.rectInfo().left, t.rectDorso(0).left, 0.5f);
+        t.conRondas(true);
+        assertTrue("con marcas, no las pisan", t.rectDorso(0).left >= t.rectRonda(2).right + 8 * dp);
     }
 
     // ================================================================== 6) el alto, bien repartido
@@ -662,9 +699,10 @@ public class JuegoMesaTest {
         assertTrue(donde + ": el aire entre las zonas es parejo: de " + min + " a " + max + " dp", max - min <= 3);
         // Lo que se usa del alto: barra, paneles, tanteo, mano y botones suman casi todo
         float usado = m.barra.getHeight() + m.panel[EL].getHeight() + m.panel[H].getHeight() + m.tanteo.getHeight() + m.cartas[0].getHeight() + m.terminar.getHeight();
-        assertTrue(donde + ": las zonas ocupan el " + 100 * usado / m.getHeight() + " % del alto", usado >= 0.86f * m.getHeight());
-        // Y los paneles se llevan la mayor parte
-        assertTrue(m.panel[EL].getHeight() + m.panel[H].getHeight() >= 0.55f * m.getHeight());
+        assertTrue(donde + ": las zonas ocupan el " + 100 * usado / m.getHeight() + " % del alto", usado >= 0.84f * m.getHeight());
+        // Y los paneles se llevan la mayor parte (no crecen mas alla de lo que piden sus cartas: lo que sobra en una pantalla muy alta va al aire entre zonas)
+        assertTrue("los paneles ocupan el " + 100f * (m.panel[EL].getHeight() + m.panel[H].getHeight()) / m.getHeight() + " % del alto",
+                m.panel[EL].getHeight() + m.panel[H].getHeight() >= 0.52f * m.getHeight());
     }
 
     @Test
@@ -750,7 +788,7 @@ public class JuegoMesaTest {
                     }
                 } else if (t.rectTurno() != null) {
                     assertFalse(caso + ": la senal de turno no pisa el contador", RectF.intersects(t.rectTurno(), contador));
-                    assertTrue(caso + ": ni el nombre", t.rectTurno().left >= nombre.right);
+                    assertFalse(caso + ": ni el nombre", RectF.intersects(t.rectTurno(), nombre));
                     assertTrue(caso + ": y cabe en su mitad", t.rectTurno().right <= info.right + 0.5f);
                 }
             }

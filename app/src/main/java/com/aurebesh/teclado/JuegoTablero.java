@@ -95,6 +95,8 @@ final class JuegoTablero extends View {
     private ValueAnimator anim;
     // ... y la marca de la ronda recien ganada
     private int ganadasVistas;
+    private int anilloColor;                             // el anillo de estado del panel (0 = no lleva) y su grosor en px
+    private float anilloGrosor;
     private boolean sinFila;                             // la mesa ensena fuera el tanteo y la mano del rival: el panel no lleva esa fila
     private boolean turnoEnMarca;                        // la pastilla de estado dice ahora de quien es el turno
     private final android.graphics.Path icono = new android.graphics.Path();
@@ -162,7 +164,9 @@ final class JuegoTablero extends View {
         // El anillo del panel dice como esta su jugador: gana la ronda (el color de ganar, grueso), la pierde o se
         // paso (el color de aviso) o tiene el turno (el acento)
         boolean pierde = this.marcaTipo == PASADO || this.marcaTipo == PIERDE;
-        vidrio.anillo(ganador ? k.bien : pierde ? k.mal : activo ? k.acentoTrazo : 0, (ganador ? 3.5f : 2.5f) * ui.dp);
+        anilloColor = ganador ? k.bien : pierde ? k.mal : activo ? k.acentoTrazo : 0;
+        anilloGrosor = (ganador ? 3.5f : 2.5f) * ui.dp;
+        vidrio.anillo(anilloColor, anilloGrosor);
         if (anim == null && p != null) ultimo = p.total(jugador);
         if (p != null) {
             int ganadas = p.rondasGanadas(jugador);
@@ -852,6 +856,8 @@ final class JuegoTablero extends View {
         if (oscurecido()) {
             r.set(0f, 0f, w, getHeight() - vidrio.sombraPx());
             k.velar(cv, r, ui.px(20), k.veloPanel);
+            // El anillo de estado (pierde la ronda, se paso) no se apaga con el velo: se repinta encima, con su color
+            if (anilloColor != 0) k.anillo(cv, r, ui.px(20), anilloColor, anilloGrosor);
         }
 
         // Las tintas del juego ya estan corregidas contra el interior de los paneles, con el velo y con el liquido
@@ -1015,20 +1021,36 @@ final class JuegoTablero extends View {
         }
         // Dibujo y texto, juntos y centrados; si la pastilla es mas corta de lo que piden, el texto encoge
         float lado = ladoIcono(alto), hueco = huecoIcono(alto);
+        float x = encajar(donde, s), cy = donde.centerY();
+        icono(cv, tipo, x, cy, lado, encima);
+        texto.setTextAlign(Paint.Align.LEFT);
+        texto.setColor(encima);
+        cv.drawText(s, x + lado + hueco, lineaBase(cy), texto);
+    }
+
+    /**
+     * Deja el pincel del texto con el tamano con el que ese texto cabe en esa pastilla junto a su dibujo, y devuelve
+     * la x en la que empieza el dibujo (dibujo y texto van juntos y centrados).
+     */
+    private float encajar(RectF donde, String s) {
+        float alto = donde.height(), lado = ladoIcono(alto), hueco = huecoIcono(alto);
         texto.setTypeface(k.negrita);
         float tam = tamPastilla(alto);
         texto.setTextSize(tam);
         float ancho = texto.measureText(s), sitio = donde.width() - alto * 0.6f - lado - hueco;
         if (ancho > sitio && ancho > 0f && sitio > 0f) {
-            tam *= sitio / ancho;
-            texto.setTextSize(tam);
+            texto.setTextSize(tam * sitio / ancho);
             ancho = sitio;
         }
-        float x = donde.centerX() - (lado + hueco + ancho) / 2f, cy = donde.centerY();
-        icono(cv, tipo, x, cy, lado, encima);
-        texto.setTextAlign(Paint.Align.LEFT);
-        texto.setColor(encima);
-        cv.drawText(s, x + lado + hueco, lineaBase(cy), texto);
+        return donde.centerX() - (lado + hueco + ancho) / 2f;
+    }
+
+    /** El cuadrado en el que va el dibujo de la pastilla de estado, o null si ahora no hay pastilla. */
+    RectF rectIconoEstado() {
+        RectF donde = rectEstado();
+        if (donde == null) return null;
+        float lado = ladoIcono(donde.height()), x = encajar(donde, hayMarca ? marca : turno);
+        return new RectF(x, donde.centerY() - lado / 2f, x + lado, donde.centerY() + lado / 2f);
     }
 
     /** El dibujo de cada estado, en un cuadrado de lado {@code l} con su borde izquierdo en {@code x} y centrado en {@code cy}. */

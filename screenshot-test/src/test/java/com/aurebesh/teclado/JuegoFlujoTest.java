@@ -351,7 +351,8 @@ public class JuegoFlujoTest {
         assertEquals("los controles ceden su sitio al cartel", View.INVISIBLE, mesa.cartas[1].getVisibility());
         assertEquals("quien gana la ronda lo lleva escrito, no solo con color", app.getString(R.string.juego_marca_gana_tu), mesa.panel[H].marca());
         assertEquals(JuegoTablero.GANA, mesa.panel[H].marcaTipo());
-        assertEquals("el otro sigue con lo suyo", JuegoTablero.PLANTADO, mesa.panel[RIVAL].marcaTipo());
+        assertEquals("y quien la pierde, tambien", JuegoTablero.PIERDE, mesa.panel[RIVAL].marcaTipo());
+        assertEquals(app.getString(R.string.juego_marca_pierde), mesa.panel[RIVAL].marca());
         assertTrue("y el panel del ganador queda marcado", mesa.panel[H].ganador() && !mesa.panel[RIVAL].ganador());
         assertEquals("las mesas siguen como acabaron", 4, p.enMesa(H));
         JuegoVistaArnes.pasar(5000);

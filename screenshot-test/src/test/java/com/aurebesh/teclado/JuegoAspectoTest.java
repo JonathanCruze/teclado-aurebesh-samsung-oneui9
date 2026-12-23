@@ -564,7 +564,8 @@ public class JuegoAspectoTest {
         assertTrue("la mano, debajo", mesa.panel[H].getBottom() <= mesa.cartas[0].getTop());
         assertTrue("y los botones, debajo de la mano", mesa.cartas[0].getBottom() <= mesa.terminar.getTop());
         assertFalse("en vertical, la informacion a un lado y la rejilla al otro", mesa.panel[H].compacto());
-        assertTrue("la rejilla, a la derecha de la informacion", mesa.panel[H].rectInfo().right <= mesa.panel[H].rectHueco(0).left);
+        assertTrue("en el del oponente, la rejilla a la derecha de la informacion", mesa.panel[EL].rectInfo().right <= mesa.panel[EL].rectHueco(0).left);
+        assertTrue("y en el del jugador, en espejo: la rejilla a la izquierda", mesa.panel[H].rectHueco(2).right <= mesa.panel[H].rectInfo().left);
         float dp = a.getResources().getDisplayMetrics().density;
         assertTrue("el espacio que sobra no se queda al fondo", mesa.getHeight() - mesa.terminar.getBottom() <= Math.round(24 * dp));
         // De quien es el turno se ve en su panel, y el rival que se planta lleva su marca
