@@ -118,6 +118,8 @@ final class JuegoCristal {
     final int mal;               // aviso (pasarse, falta saldo) como texto
     final int sobreTinte;        // texto sobre las cartas azules y rojas
     final int sobreRelleno;      // texto sobre el boton principal
+    final int insignia;          // el disco de la pista (esta carta te deja en 20): el acento, opaco
+    final int sobreInsignia;     // lo escrito dentro del disco (>= 4,5:1)
 
     final Typeface medio, negrita;
 
@@ -136,7 +138,7 @@ final class JuegoCristal {
     private final LinearGradient brumaTinteUnidad, brumaNeutraUnidad;
     private final Matrix encaje = new Matrix();
     private final Path forma = new Path(), mitad = new Path(), mitadRoja = new Path(), corte = new Path();
-    private final RectF caja = new RectF(), dentro = new RectF();
+    private final RectF caja = new RectF(), dentro = new RectF(), cajaInsignia = new RectF();
 
     JuegoCristal(AppPalette pal, float dp) {
         this.pal = pal;
@@ -363,6 +365,9 @@ final class JuegoCristal {
         }
         relleno = capa;
         sobreRelleno = encima;
+        insignia = AppPalette.alpha(pal.accent, 0xFF);
+        sobreInsignia = AppPalette.contrast(encima, insignia) >= 4.5 ? encima
+                : AppPalette.contrast(BLANCO, insignia) >= AppPalette.contrast(NEGRO, insignia) ? BLANCO : NEGRO;
         double borde = 21;
         for (int i = 0; i < superficies.length; i++) {
             if (i % 6 == 2 || i % 6 == 3) continue;
@@ -963,6 +968,44 @@ final class JuegoCristal {
                 x = fin + aire;
                 primera = true;
             }
+        }
+    }
+
+    /**
+     * Donde va la insignia de la pista en una carta pintada en {@code r}: un disco en su esquina de arriba a la
+     * derecha, siempre por encima de donde empieza la cifra de la carta. Devuelve el mismo rectangulo cada vez.
+     */
+    RectF rectInsignia(RectF r) {
+        float w = r.width();
+        float radio = Math.min(Math.max(w * 0.14f, 9f * dp), w * 0.18f), m = w * 0.045f;
+        float cx = r.right - m - radio, cy = r.top + m + radio;
+        cajaInsignia.set(cx - radio, cy - radio, cx + radio, cy + radio);
+        return cajaInsignia;
+    }
+
+    /**
+     * La pista: esta carta, jugada ahora, deja en 20 justos. Un disco del acento del tema con un aro del color de
+     * la pagina (que lo separa del color de la carta) y el 20 dentro: en cifras Aurebesh o, con la ayuda encendida,
+     * en cifras normales.
+     */
+    void insignia(Canvas cv, RectF r, boolean ayuda) {
+        RectF z = rectInsignia(r);
+        float cx = z.centerX(), cy = z.centerY(), radio = z.width() / 2f;
+        lleno.setStyle(Paint.Style.FILL);
+        lleno.setColor(fondo | 0xFF000000);
+        cv.drawCircle(cx, cy, radio + Math.max(1.5f, 1.5f * dp), lleno);
+        lleno.setColor(insignia);
+        cv.drawCircle(cx, cy, radio, lleno);
+        String veinte = String.valueOf(JuegoPartida.OBJETIVO);
+        if (ayuda) {
+            letra.setTypeface(negrita);
+            letra.setTextAlign(Paint.Align.CENTER);
+            letra.setTextSize(radio * 1.05f);
+            letra.setColor(sobreInsignia);
+            Paint.FontMetrics fm = letra.getFontMetrics();
+            cv.drawText(veinte, cx, cy - (fm.ascent + fm.descent) / 2f, letra);
+        } else {
+            numeroCentrado(cv, veinte, cx, cy, radio * 0.78f, radio * 1.45f, sobreInsignia);
         }
     }
 

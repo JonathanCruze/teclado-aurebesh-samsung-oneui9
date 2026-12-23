@@ -30,6 +30,7 @@ final class JuegoCartaView extends View {
     private boolean gastada;     // ya se jugo: queda el hueco
     private boolean apagada;     // ahora no se puede usar: rebajada
     private boolean elegida;     // anillo de acento
+    private boolean senalada;    // la pista: jugada ahora, deja en 20 justos (lleva la insignia del 20)
     private float anchoMaxPx;    // 0 = sin tope
     private int principal;       // > 0: en vez de una carta de mano, una del mazo principal con ese valor (las reglas)
     private float temblor;       // desplazamiento lateral del "no se puede", en px
@@ -151,6 +152,7 @@ final class JuegoCartaView extends View {
     boolean gastada() { return gastada; }
     boolean apagada() { return apagada; }
     boolean elegida() { return elegida; }
+    boolean senalada() { return senalada; }
 
     /** True si ahora mismo pinta, bajo la cifra Aurebesh, la cifra normal de ayuda. */
     boolean conAyuda() { return ui.ayuda() && (principal > 0 || (carta != null && !gastada)); }
@@ -176,6 +178,13 @@ final class JuegoCartaView extends View {
     void elegir(boolean si) {
         if (elegida == si) return;
         elegida = si;
+        invalidate();
+    }
+
+    /** Pone o quita la pista de esta carta: la insignia del 20 en su esquina (jugarla ahora deja en 20 justos). */
+    void senalar(boolean si) {
+        if (senalada == si) return;
+        senalada = si;
         invalidate();
     }
 
@@ -281,11 +290,12 @@ final class JuegoCartaView extends View {
         cv.restoreToCount(guardado);
     }
 
-    /** Lo que la carta pinta encima de su color (y de su liquido): esmerilado, canto, cifra, velo y anillo de elegida. */
+    /** Lo que la carta pinta encima de su color (y de su liquido): esmerilado, canto, cifra, velo, la pista y el anillo de elegida. */
     private void encima(Canvas cv) {
         pintadas++;
         rectCarta();
         ui.k.cartaEncima(cv, r, carta.tipo, JuegoUi.signo(carta), String.valueOf(carta.valor), ui.ayuda(), apagada, 0);
+        if (senalada && !apagada) ui.k.insignia(cv, r, ui.ayuda());
         if (elegida) {
             float g = Math.max(2f, 2.5f * ui.dp);
             r.inset(-g, -g);

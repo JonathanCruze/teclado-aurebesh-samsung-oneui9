@@ -154,7 +154,7 @@
     <string name="juego_reglas_4_t">Der Tisch</string>
     <string name="juego_reglas_4">Auf deinen Tisch passen 9 Karten: Füllst du ihn, ohne zu überkaufen, gewinnst du die Runde sofort. Die erste Runde beginnst du; danach beginnt, wer die vorige verloren hat, und nach einem Unentschieden, wer diese Runde nicht begonnen hat.</string>
     <string name="juego_reglas_5_t">Handkarten</string>
-    <string name="juego_reglas_5">Dein Seitendeck hat 10 Karten. Zu Beginn der Partie bekommst du 4 zufällige: Sie gelten für die ganze Partie, und jede lässt sich nur einmal spielen. Manche addieren (+), manche ziehen ab (−), und Wendekarten (±) tun, was du beim Ausspielen wählst.</string>
+    <string name="juego_reglas_5">Dein Seitendeck hat 10 Karten. Zu Beginn der Partie bekommst du 4 zufällige: Sie gelten für die ganze Partie, und jede lässt sich nur einmal spielen. Manche addieren (+), manche ziehen ab (−), und Wendekarten (±) tun, was du beim Ausspielen wählst. Bringt dich eine Handkarte auf genau 20, markiert der Tisch sie mit einer 20.</string>
     <string name="juego_reglas_6_t">Der Laden</string>
     <string name="juego_reglas_6">Du beginnst mit zehn Pluskarten. Minus- und Wendekarten kaufst du im Laden (Minuskarten für %1$d Credits, Wendekarten für %2$d) und legst sie danach ins Deck.</string>
     <string name="juego_reglas_7_t">Einsätze und Gegner</string>
@@ -192,6 +192,7 @@
     <string name="juego_tienda_titulo_resta">Minus %1$d</string>
     <string name="juego_tienda_titulo_doble">Wendekarte %1$d</string>
     <string name="juego_tienda_tope">Du hast schon %1$d gekaufte Karten: Mehr passen nicht.</string>
+    <string name="juego_a11y_clava">%1$s. Bringt dich auf genau 20.</string>
     <string name="juego_a11y_apagada">%1$s, jetzt nicht spielbar</string>
 
     <!-- Precios distintos: las dobles cuestan mas que las que restan -->

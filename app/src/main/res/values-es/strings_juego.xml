@@ -154,7 +154,7 @@
     <string name="juego_reglas_4_t">La mesa</string>
     <string name="juego_reglas_4">En tu mesa caben 9 cartas: si la llenas sin pasarte, ganas la ronda al momento. La primera ronda la empiezas tú; después empieza quien perdió la anterior y, tras un empate, quien no empezó esa ronda.</string>
     <string name="juego_reglas_5_t">Cartas de mano</string>
-    <string name="juego_reglas_5">Tu mazo lateral tiene 10 cartas. Al empezar la partida recibes 4 al azar: valen para toda la partida y cada una se usa una sola vez. Unas suman (+), otras restan (−) y las dobles (±) hacen lo que elijas al jugarlas.</string>
+    <string name="juego_reglas_5">Tu mazo lateral tiene 10 cartas. Al empezar la partida recibes 4 al azar: valen para toda la partida y cada una se usa una sola vez. Unas suman (+), otras restan (−) y las dobles (±) hacen lo que elijas al jugarlas. Cuando una carta de tu mano te deja en 20 justos, la mesa la marca con un 20.</string>
     <string name="juego_reglas_6_t">La tienda</string>
     <string name="juego_reglas_6">Empiezas con diez cartas que suman. Las que restan y las dobles se compran en la tienda (las que restan, a %1$d créditos; las dobles, a %2$d) y después se ponen en el mazo.</string>
     <string name="juego_reglas_7_t">Apuestas y rivales</string>
@@ -192,6 +192,7 @@
     <string name="juego_tienda_titulo_resta">Resta %1$d</string>
     <string name="juego_tienda_titulo_doble">Doble %1$d</string>
     <string name="juego_tienda_tope">Ya tienes %1$d cartas compradas: no caben más.</string>
+    <string name="juego_a11y_clava">%1$s. Te deja en 20 justos.</string>
     <string name="juego_a11y_apagada">%1$s, ahora no se puede jugar</string>
 
     <!-- Precios distintos: las dobles cuestan mas que las que restan -->

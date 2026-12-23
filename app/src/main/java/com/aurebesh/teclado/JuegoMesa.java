@@ -496,6 +496,17 @@ final class JuegoMesa extends ViewGroup {
         hecho(p.jugarCarta(i, positivo));
     }
 
+    /**
+     * La pista: true si jugar ahora la carta del hueco {@code i} de la mano deja al jugador en 20 justos (la doble,
+     * con cualquiera de sus dos signos). Solo cuenta lo que el jugador ya ve: su total y su mano.
+     */
+    boolean clava(int i) {
+        JuegoCarta carta = p.mano(YO, i);
+        if (carta == null || p.usada(YO, i) || !p.puedeJugarCarta(i)) return false;
+        if (carta.eligeSigno()) return p.totalCon(i, true) == JuegoPartida.OBJETIVO || p.totalCon(i, false) == JuegoPartida.OBJETIVO;
+        return p.totalCon(i, true) == JuegoPartida.OBJETIVO;
+    }
+
     private void abrirSigno(int i) {
         JuegoCarta carta = p.mano(YO, i);
         signoDe = i;
@@ -505,6 +516,8 @@ final class JuegoMesa extends ViewGroup {
         signoMasTexto.setText(c.getString(R.string.juego_signo_queda, mas));
         signoMas.setContentDescription(c.getString(R.string.juego_signo_mas_a11y, carta.valor, mas));
         signoMenosCarta.poner(JuegoCarta.negativa(carta.valor), false);
+        signoMasCarta.senalar(mas == JuegoPartida.OBJETIVO);         // la pista tambien dice con que signo
+        signoMenosCarta.senalar(menos == JuegoPartida.OBJETIVO);
         signoMenosTexto.setText(c.getString(R.string.juego_signo_queda, menos));
         signoMenos.setContentDescription(c.getString(R.string.juego_signo_menos_a11y, carta.valor, menos));
         signo.setVisibility(VISIBLE);
@@ -612,10 +625,13 @@ final class JuegoMesa extends ViewGroup {
             cartas[i].poner(carta, usada);
             cartas[i].apagar(!usada && !p.puedeJugarCarta(i));
             cartas[i].elegir(signoDe == i);
-            // Oscurecida = ahora no se puede jugar (no es tu turno o ya jugaste una): tambien se lo dice a quien no la ve
+            cartas[i].senalar(clava(i));
+            // Oscurecida = ahora no se puede jugar (no es tu turno o ya jugaste una): tambien se lo dice a quien no la ve.
+            // Y la pista: la que ahora deja en 20 justos
             cartas[i].setContentDescription(usada
                     ? c.getString(R.string.juego_a11y_usada, JuegoPantalla.nombre(c, carta))
                     : cartas[i].apagada() ? c.getString(R.string.juego_a11y_apagada, JuegoPantalla.nombre(c, carta))
+                    : cartas[i].senalada() ? c.getString(R.string.juego_a11y_clava, JuegoPantalla.nombre(c, carta))
                     : JuegoPantalla.nombre(c, carta));
         }
         terminar.setEnabled(humano);
