@@ -85,22 +85,41 @@ public class JuegoLiquidoFasesTest {
         return juego.mesa;
     }
 
-    private static boolean mueven(JuegoMesa m) { return m.panel[H].moviendo() && m.panel[RIVAL].moviendo(); }
-    private static boolean alguno(JuegoMesa m) { return m.panel[H].moviendo() || m.panel[RIVAL].moviendo(); }
+    /** Todo el liquido de la mesa se mueve: el reloj de la mesa, los dos paneles y cada carta de mano que lo lleva. */
+    private static boolean mueven(JuegoMesa m) {
+        if (!(m.goteando() && m.panel[H].moviendo() && m.panel[RIVAL].moviendo())) return false;
+        for (JuegoCartaView c : m.cartas) if (c.liquido() != null && !c.moviendo()) return false;
+        return true;
+    }
 
-    /** El liquido de esa mesa esta parado de verdad: ni la bandera ni la fase se mueven aunque pase el tiempo. */
+    /** Algo del liquido de la mesa sigue en marcha: el reloj, un panel o una carta de mano. */
+    private static boolean alguno(JuegoMesa m) {
+        if (m.goteando() || m.panel[H].moviendo() || m.panel[RIVAL].moviendo()) return true;
+        for (JuegoCartaView c : m.cartas) if (c.moviendo()) return true;
+        return false;
+    }
+
+    private static double[] fasesDe(JuegoMesa m) {
+        double[] f = new double[2 + m.cartas.length];
+        f[0] = m.panel[H].liquido().fase();
+        f[1] = m.panel[RIVAL].liquido().fase();
+        for (int i = 0; i < m.cartas.length; i++) f[2 + i] = m.cartas[i].liquido() == null ? -1 : m.cartas[i].liquido().fase();
+        return f;
+    }
+
+    /** El liquido de esa mesa esta parado de verdad: ni la bandera ni la fase (de paneles y cartas) se mueven aunque pase el tiempo. */
     private static void parada(String donde, JuegoMesa m) {
         assertFalse(donde + ": el liquido sigue marcado como moviendose", alguno(m));
-        double a = m.panel[H].liquido().fase(), b = m.panel[RIVAL].liquido().fase();
+        double[] antes = fasesDe(m);
         JuegoVistaArnes.pasar(3000);
-        assertEquals(donde + ": el reloj sigue corriendo", a, m.panel[H].liquido().fase(), 0.0);
-        assertEquals(donde + ": el reloj sigue corriendo", b, m.panel[RIVAL].liquido().fase(), 0.0);
+        double[] despues = fasesDe(m);
+        for (int i = 0; i < antes.length; i++) assertEquals(donde + ": el reloj sigue corriendo (liquido " + i + ")", antes[i], despues[i], 0.0);
         assertFalse(donde, alguno(m));
     }
 
     /** El liquido de esa mesa se mueve de verdad: la fase avanza con el tiempo. */
     private static void enMarcha(String donde, JuegoMesa m) {
-        assertTrue(donde + ": el liquido no arranca (H " + m.panel[H].moviendo() + ", rival " + m.panel[RIVAL].moviendo() + ")", mueven(m));
+        assertTrue(donde + ": el liquido no arranca (reloj " + m.goteando() + ", H " + m.panel[H].moviendo() + ", rival " + m.panel[RIVAL].moviendo() + ")", mueven(m));
         double a = m.panel[H].liquido().fase();
         JuegoVistaArnes.pasar(1000);
         double d = m.panel[H].liquido().fase() - a;
@@ -261,18 +280,36 @@ public class JuegoLiquidoFasesTest {
         enMarcha("tras el giro", juego.mesa);
     }
 
-    /** mover(true) antes de unir el panel a la ventana lo deja parado para siempre. */
+    /**
+     * arrancar() antes de unir la mesa a la ventana la dejaba parada para siempre. El reloj del liquido es ahora uno
+     * solo, el de la mesa: una mesa que se ensena antes de estar en la ventana arranca al unirse a ella.
+     */
     @Test
-    public void moverAntesDeUnirseALaVentanaArrancaAlUnirse() {
+    public void arrancarAntesDeUnirseALaVentanaArrancaAlUnirse() {
+        JuegoVistaArnes.prepararPartida(app, 25, "p3,n2,d4,p5", "p1,p2,n2,p4", new int[]{7, 4, 6, 9, 2}, new int[]{9, 8, 5, 10});
         abrir(Themes.NOCHE.id);
         JuegoPantalla juego = JuegoVistaArnes.alJuego(actividad);
-        JuegoTablero t = new JuegoTablero(juego.ui, H);
-        assertFalse(t.isAttachedToWindow());
-        t.mover(true);                                   // la mesa a la vista, el panel aun sin ventana
-        juego.addView(t, new android.widget.FrameLayout.LayoutParams(600, 400));
+        JuegoMesa m = new JuegoMesa(juego, JuegoBanco.partidaEnCurso(app), 25);
+        assertFalse(m.isAttachedToWindow());
+        m.arrancar();                                    // la mesa a la vista, aun sin ventana
+        assertFalse("sin ventana no corre nada", m.goteando() || alguno(m));
+        juego.addView(m, new android.widget.FrameLayout.LayoutParams(1000, 2000));
         JuegoVistaArnes.pasar(500);
-        assertTrue(t.isAttachedToWindow());
-        assertTrue("unido a la ventana con la mesa a la vista, el liquido deberia moverse", t.moviendo());
+        assertTrue(m.isAttachedToWindow() && m.panel[H].isAttachedToWindow());
+        assertTrue("unida a la ventana con la mesa a la vista, el liquido deberia moverse", m.goteando() && mueven(m));
+        double fase = m.panel[H].liquido().fase();
+        JuegoVistaArnes.pasar(1000);
+        assertTrue("y avanza", m.panel[H].liquido().fase() != fase);
+        // Un panel suelto, sin mesa, no tiene reloj: no se queda nada corriendo por su cuenta
+        JuegoTablero t = new JuegoTablero(juego.ui, H);
+        t.mover(true);
+        juego.addView(t, new android.widget.FrameLayout.LayoutParams(600, 400));
+        double suelta = t.liquido().fase();
+        JuegoVistaArnes.pasar(1000);
+        assertEquals("un panel sin mesa no avanza solo", suelta, t.liquido().fase(), 0.0);
+        juego.removeView(m);
+        JuegoVistaArnes.pasar(200);
+        parada("quitada de la ventana", m);
     }
 
     /** el ahorro de bateria solo se mira al arrancar; si se activa con la mesa a la vista, el reloj sigue. */
@@ -535,11 +572,15 @@ public class JuegoLiquidoFasesTest {
         return min;
     }
 
-    /** Donde se escribe en el panel: todo (nombre, marcas, contador, pastilla) o solo la fila del contador y la pastilla. */
+    /**
+     * Donde se escribe en el panel: toda su mitad de informacion (nombre, marcas, contador, pastilla) o solo donde
+     * van el acento y el aviso (el contador y, debajo, la marca escrita).
+     */
     private static android.graphics.Rect zonaEscrita(JuegoTablero t, float dp, boolean soloContador) {
+        RectF info = t.rectInfo();
+        if (!soloContador) return JuegoMedidasArnes.enPantalla(t, info);
         RectF rc = t.rectContador();
-        float izq = t.rectHueco(0).left + 2 * dp;
-        return JuegoMedidasArnes.enPantalla(t, new RectF(izq, rc.top - (soloContador ? 4 : 46) * dp, t.getWidth() - izq, rc.bottom + 4 * dp));
+        return JuegoMedidasArnes.enPantalla(t, new RectF(info.left, rc.top - 4 * dp, info.right, info.bottom));
     }
 
     /**

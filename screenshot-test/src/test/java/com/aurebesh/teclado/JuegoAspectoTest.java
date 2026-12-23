@@ -32,7 +32,7 @@ import static org.junit.Assert.assertTrue;
  * El aspecto del juego: el cristal da contraste en los ocho temas (4,5:1 el texto, 3:1 los controles); el azul es de
  * las cartas que suman y el rojo de las que restan, en todos los temas, y el signo va siempre escrito; los numeros
  * sueltos se pintan con las cifras Aurebesh y la cifra normal de ayuda sigue al ajuste del teclado; la mesa no tiene
- * linea de estado y si un contador por jugador con una sola fila de nueve huecos; todo lo pulsable mide 48 dp y
+ * linea de estado y si un contador por jugador con una rejilla de 3 x 3 huecos; todo lo pulsable mide 48 dp y
  * tiene nombre; y con las animaciones del sistema apagadas nada se mueve.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -297,12 +297,15 @@ public class JuegoAspectoTest {
 
     private static Espia espiar(View v) {
         Espia e = new Espia(Bitmap.createBitmap(Math.max(1, v.getWidth()), Math.max(1, v.getHeight()), Bitmap.Config.ARGB_8888));
-        // Un panel con el liquido en marcha pinta su contenido desde una copia guardada (un mapa de bits): para ver
-        // con que se pinta de verdad, se mira con el liquido parado, que es cuando pinta directamente
+        // Un panel (o una carta de mano) con el liquido en marcha pinta su contenido desde una copia guardada (un
+        // mapa de bits): para ver con que se pinta de verdad, se mira con el liquido parado, que es cuando pinta directamente
         boolean iba = v instanceof JuegoTablero && ((JuegoTablero) v).moviendo();
+        boolean ibaCarta = v instanceof JuegoCartaView && ((JuegoCartaView) v).moviendo();
         if (iba) ((JuegoTablero) v).mover(false);
+        if (ibaCarta) ((JuegoCartaView) v).mover(false);
         v.draw(e);
         if (iba) ((JuegoTablero) v).mover(true);
+        if (ibaCarta) ((JuegoCartaView) v).mover(true);
         return e;
     }
 
@@ -487,19 +490,33 @@ public class JuegoAspectoTest {
             RectF contador = panel.rectContador();
             assertTrue("el contador es grande", contador.height() >= 20 * dp);
             assertTrue(contador.left >= 0 && contador.right <= panel.getWidth() && contador.top >= 0 && contador.bottom <= panel.getHeight());
-            RectF anterior = null;
+            // La rejilla: nueve huecos en 3 x 3, que se llenan de izquierda a derecha y de arriba abajo
+            RectF[] hueco = new RectF[9];
             for (int i = 0; i < 9; i++) {
-                RectF r = panel.rectHueco(i);
+                RectF r = hueco[i] = panel.rectHueco(i);
                 assertTrue("hueco dentro del panel", r.left >= 0 && r.right <= panel.getWidth() + 0.5f && r.top >= 0 && r.bottom <= panel.getHeight());
                 assertTrue("huecos finos pero legibles", r.width() >= 26 * dp && r.height() >= r.width());
-                if (anterior != null) {
-                    assertEquals("una sola fila", anterior.top, r.top, 0.01f);
-                    assertEquals(anterior.bottom, r.bottom, 0.01f);
-                    assertTrue("uno al lado del otro, sin pisarse", r.left >= anterior.right);
+                assertFalse("el contador no pisa la rejilla", RectF.intersects(contador, r));
+                int fila = i / 3, columna = i % 3;
+                if (columna > 0) {
+                    assertEquals("tres por fila, a la misma altura", hueco[i - 1].top, r.top, 0.01f);
+                    assertEquals(hueco[i - 1].bottom, r.bottom, 0.01f);
+                    assertTrue("uno al lado del otro, sin pisarse", r.left >= hueco[i - 1].right);
                 }
-                assertTrue("el contador no pisa la fila", contador.bottom <= r.top + 0.5f || contador.left >= r.right);
-                anterior = r;
+                if (fila > 0) {
+                    assertEquals("tres filas, en columna", hueco[i - 3].left, r.left, 0.01f);
+                    assertEquals(hueco[i - 3].right, r.right, 0.01f);
+                    assertTrue("una fila debajo de la otra, sin pisarse", r.top >= hueco[i - 3].bottom);
+                }
             }
+            assertEquals("todos los huecos, iguales", hueco[0].width(), hueco[8].width(), 0.01f);
+            assertEquals(hueco[0].height(), hueco[8].height(), 0.01f);
+            // Lo demas de su mitad (nombre, marcas de rondas) tampoco pisa la rejilla ni se sale del panel
+            RectF info = panel.rectInfo();
+            assertTrue("la mitad de informacion, dentro del panel", info.left >= 0 && info.right <= panel.getWidth() && info.top >= 0 && info.bottom <= panel.getHeight());
+            for (int i = 0; i < 9; i++) assertFalse("la informacion y la rejilla, cada una en su mitad", RectF.intersects(info, hueco[i]));
+            assertTrue("el contador, en su mitad", info.contains(contador));
+            for (int i = 0; i < 3; i++) assertTrue("las marcas de rondas, en su mitad", info.contains(panel.rectRonda(i)));
             assertNotNull(panel.getContentDescription());
         }
         // Sin linea de estado: en la mesa no hay mas texto que los rotulos de la barra y los dos botones
@@ -533,15 +550,19 @@ public class JuegoAspectoTest {
     }
 
     @Test
-    public void laMesaTieneUnContadorPorJugadorUnaFilaDeNueveHuecosYNingunaLineaDeEstado() {
+    public void laMesaTieneUnContadorPorJugadorUnaRejillaDeNueveHuecosYNingunaLineaDeEstado() {
         MainActivity a = abrir(Themes.ESTELAR.id, "on");
         JuegoMesa mesa = mesa(a);
         comprobarMesa(a, mesa, true);
         assertFalse(mesa.lateral());
+        assertFalse(mesa.pareados());
         assertTrue("el rival arriba y el jugador abajo", mesa.panel[EL].getBottom() <= mesa.panel[H].getTop());
+        assertEquals("uno encima del otro", mesa.panel[EL].getLeft(), mesa.panel[H].getLeft());
+        assertTrue("el tanteo, entre los dos", mesa.panel[EL].getBottom() <= mesa.tanteo.getTop() && mesa.tanteo.getBottom() <= mesa.panel[H].getTop());
         assertTrue("la mano, debajo", mesa.panel[H].getBottom() <= mesa.cartas[0].getTop());
         assertTrue("y los botones, debajo de la mano", mesa.cartas[0].getBottom() <= mesa.terminar.getTop());
-        assertFalse("con sitio, el contador tiene su propia fila", mesa.panel[H].compacto());
+        assertFalse("en vertical, la informacion a un lado y la rejilla al otro", mesa.panel[H].compacto());
+        assertTrue("la rejilla, a la derecha de la informacion", mesa.panel[H].rectInfo().right <= mesa.panel[H].rectHueco(0).left);
         float dp = a.getResources().getDisplayMetrics().density;
         assertTrue("el espacio que sobra no se queda al fondo", mesa.getHeight() - mesa.terminar.getBottom() <= Math.round(24 * dp));
         // De quien es el turno se ve en su panel, y el rival que se planta lleva su marca
@@ -569,7 +590,10 @@ public class JuegoAspectoTest {
         JuegoMesa mesa = mesa(a);
         comprobarMesa(a, mesa, true);
         assertTrue(mesa.lateral());
-        assertTrue(mesa.panel[EL].getBottom() <= mesa.panel[H].getTop());
+        assertTrue("los dos paneles, uno junto al otro: el del rival a la izquierda", mesa.pareados() && mesa.panel[EL].getRight() <= mesa.panel[H].getLeft());
+        assertEquals(mesa.panel[EL].getTop(), mesa.panel[H].getTop());
+        assertTrue("el tanteo, en la barra", mesa.tanteo.getVisibility() == View.VISIBLE && mesa.tanteo.getBottom() <= mesa.barra.getBottom()
+                && mesa.tanteo.getRight() <= mesa.abandonar.getLeft());
         assertTrue("la mano, a la derecha de los paneles", mesa.cartas[0].getLeft() >= mesa.panel[H].getRight());
         assertTrue(mesa.terminar.getLeft() >= mesa.panel[H].getRight());
     }
@@ -581,9 +605,12 @@ public class JuegoAspectoTest {
         JuegoMesa mesa = mesa(a);
         comprobarMesa(a, mesa, true);
         float dp = a.getResources().getDisplayMetrics().density;
-        assertTrue(mesa.lateral());
+        assertTrue("los paneles, uno junto al otro", mesa.pareados() && mesa.panel[EL].getRight() <= mesa.panel[H].getLeft());
+        assertFalse("y la mano con los botones, debajo", mesa.lateral());
+        assertTrue(mesa.panel[H].getBottom() <= mesa.cartas[0].getTop());
+        assertTrue("los botones, a la derecha de la mano, uno sobre otro", mesa.terminar.getLeft() >= mesa.cartas[3].getRight() && mesa.terminar.getBottom() <= mesa.plantar.getTop());
         assertTrue(mesa.cartas[0].rectCarta().width() >= 96 * dp);
-        assertTrue(mesa.panel[H].rectHueco(0).width() >= 44 * dp);
+        assertTrue(mesa.panel[H].rectHueco(0).width() >= 60 * dp);
     }
 
     @Test
@@ -603,8 +630,11 @@ public class JuegoAspectoTest {
         MainActivity a = abrir(Themes.IMPERIAL.id, "on");
         JuegoMesa mesa = mesa(a);
         comprobarMesa(a, mesa, false);
-        assertTrue("con poco alto, el contador sube a la linea del nombre", mesa.panel[H].compacto());
-        assertTrue(mesa.panel[EL].getBottom() <= mesa.panel[H].getTop());
+        assertTrue("sin alto para dos paneles uno encima del otro, van uno junto al otro", mesa.pareados() && !mesa.lateral());
+        assertTrue(mesa.panel[EL].getRight() <= mesa.panel[H].getLeft());
+        assertTrue("y en cada uno la informacion va arriba, con el contador en la linea de las marcas", mesa.panel[H].compacto());
+        assertTrue(mesa.panel[H].rectInfo().bottom <= mesa.panel[H].rectHueco(0).top);
+        assertEquals("el tanteo no cabe: las rondas siguen en las marcas de cada panel", View.INVISIBLE, mesa.tanteo.getVisibility());
         assertTrue(mesa.panel[H].getBottom() <= mesa.cartas[0].getTop());
         assertTrue(mesa.cartas[0].getBottom() <= mesa.terminar.getTop());
     }

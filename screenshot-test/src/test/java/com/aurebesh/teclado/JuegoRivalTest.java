@@ -75,12 +75,16 @@ public class JuegoRivalTest {
     // ------------------------------------------------------------------ niveles, nombres y mazos
 
     @Test
-    public void cadaNivelTieneSuNombreYSuMazo() {
-        HashSet<String> nombres = new HashSet<>();
+    public void elRivalSeLlamaOponenteYCadaNivelTieneSuMazo() {
+        // Un solo nombre para los tres niveles, y traducido
+        android.content.Context app = org.robolectric.RuntimeEnvironment.getApplication();
+        assertEquals("Oponente", JuegoRival.nombre(app));
+        assertEquals(app.getString(com.aurebesh.teclado.R.string.juego_oponente), JuegoRival.nombre(app));
+        HashSet<String> mazos = new HashSet<>();
         for (int nivel : NIVELES) {
-            String nombre = JuegoRival.nombre(nivel);
-            assertTrue(nombre, nombre.matches("[A-Z][a-z]+ [A-Z][a-z]+"));
-            nombres.add(nombre);
+            StringBuilder firma = new StringBuilder();
+            for (JuegoCarta c : JuegoRival.mazoLateral(nivel)) firma.append(c.tipo).append(':').append(c.valor).append(',');
+            mazos.add(firma.toString());
             List<JuegoCarta> mazo = JuegoRival.mazoLateral(nivel);
             assertEquals(JuegoPartida.MAZO_LATERAL, mazo.size());
             int positivas = 0, negativas = 0, dobles = 0;
@@ -98,7 +102,7 @@ public class JuegoRivalTest {
                 assertTrue("el maestro lleva dobles", dobles >= 2);
             }
         }
-        assertEquals(3, nombres.size());
+        assertEquals("cada nivel, su mazo", 3, mazos.size());
     }
 
     // ------------------------------------------------------------------ jugar con sentido

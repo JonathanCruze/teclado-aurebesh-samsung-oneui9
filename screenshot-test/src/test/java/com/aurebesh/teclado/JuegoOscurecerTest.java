@@ -69,8 +69,21 @@ public class JuegoOscurecerTest {
         return juego.mesa;
     }
 
-    /** La luz media de lo que pinta una vista (0 negro, 255 blanco), contando solo lo que no es transparente. */
+    /**
+     * La luz media de lo que pinta una vista (0 negro, 255 blanco), contando solo lo que no es transparente. Una
+     * carta de mano lleva liquido dentro, que se mueve: se mide siempre con el liquido en el mismo punto de su
+     * bucle, para comparar la carta consigo misma y no con donde pillen sus manchas.
+     */
     private static double luz(View v) {
+        if (v instanceof JuegoCartaView && ((JuegoCartaView) v).liquido() != null) {
+            try {
+                java.lang.reflect.Field fase = JuegoCristal.Liquido.class.getDeclaredField("fase");
+                fase.setAccessible(true);
+                fase.setDouble(((JuegoCartaView) v).liquido(), 0.0);
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+        }
         Bitmap b = Bitmap.createBitmap(v.getWidth(), v.getHeight(), Bitmap.Config.ARGB_8888);
         v.draw(new Canvas(b));
         int[] px = new int[b.getWidth() * b.getHeight()];

@@ -19,15 +19,18 @@
     <string name="juego_apuesta_titulo">Tu apuesta</string>
     <string name="juego_apuesta_a11y">Apostar %1$d créditos</string>
     <string name="juego_apuesta_no_alcanza">Apostar %1$d créditos: no te alcanza</string>
-    <string name="juego_rival">Rival: %1$s · nivel %2$s</string>
+    <!-- El rival se llama asi en todos los niveles. En las frases de mas abajo el primer dato (%1$s o %2$s) sigue
+         siendo ese nombre, pero ya van escritas con su articulo y no lo usan -->
+    <string name="juego_oponente">Oponente</string>
+    <string name="juego_rival">%1$s · nivel %2$s</string>
     <string name="juego_nivel_aprendiz">aprendiz</string>
     <string name="juego_nivel_veterano">veterano</string>
     <string name="juego_nivel_maestro">maestro</string>
     <string name="juego_premio">Si ganas, +%1$d créditos; si pierdes, −%1$d.</string>
     <string name="juego_jugar">Jugar</string>
-    <string name="juego_jugar_a11y">Jugar apostando %1$d créditos contra %2$s</string>
+    <string name="juego_jugar_a11y">Jugar apostando %1$d créditos contra el oponente</string>
     <string name="juego_en_curso_titulo">Partida en curso</string>
-    <string name="juego_en_curso">Contra %1$s · apuesta de %2$d · rondas %3$d a %4$d</string>
+    <string name="juego_en_curso">Nivel %1$s · apuesta de %2$d · rondas %3$d a %4$d</string>
     <string name="juego_continuar_partida">Continuar partida</string>
     <string name="juego_abandonar">Abandonar</string>
     <string name="juego_abandonar_titulo">¿Abandonar la partida?</string>
@@ -62,20 +65,20 @@
     <string name="juego_una_por_turno">Solo una carta de mano por turno.</string>
     <string name="juego_salvate">Pasas de 20: resta con una carta o perderás la ronda.</string>
     <string name="juego_ev_ronda_tu">Ronda %1$d. Empiezas tú.</string>
-    <string name="juego_ev_ronda_rival">Ronda %1$d. Empieza %2$s.</string>
+    <string name="juego_ev_ronda_rival">Ronda %1$d. Empieza el oponente.</string>
     <string name="juego_ev_robas">Robas un %1$d. Llevas %2$d.</string>
-    <string name="juego_ev_roba">%1$s roba un %2$d. Lleva %3$d.</string>
+    <string name="juego_ev_roba">El oponente roba un %2$d. Lleva %3$d.</string>
     <string name="juego_ev_juegas">Juegas %1$s. Llevas %2$d.</string>
-    <string name="juego_ev_juega">%1$s juega %2$s. Lleva %3$d.</string>
-    <string name="juego_ev_turno_rival">Turno de %1$s.</string>
+    <string name="juego_ev_juega">El oponente juega %2$s. Lleva %3$d.</string>
+    <string name="juego_ev_turno_rival">Turno del oponente.</string>
     <string name="juego_ev_plantas">Te plantas con %1$d.</string>
-    <string name="juego_ev_planta">%1$s se planta con %2$d.</string>
+    <string name="juego_ev_planta">El oponente se planta con %2$d.</string>
     <string name="juego_ev_veinte_tu">¡20 justos! Te plantas.</string>
-    <string name="juego_ev_veinte_rival">%1$s clava 20 y se planta.</string>
+    <string name="juego_ev_veinte_rival">El oponente clava 20 y se planta.</string>
     <string name="juego_ev_pasas">Te pasas con %1$d.</string>
-    <string name="juego_ev_pasa">%1$s se pasa con %2$d.</string>
+    <string name="juego_ev_pasa">El oponente se pasa con %2$d.</string>
     <string name="juego_ev_mesa_tu">Llenas la mesa sin pasarte.</string>
-    <string name="juego_ev_mesa_rival">%1$s llena su mesa sin pasarse.</string>
+    <string name="juego_ev_mesa_rival">El oponente llena su mesa sin pasarse.</string>
     <string name="juego_signo_titulo">Carta %1$s: ¿sumar o restar?</string>
     <string name="juego_signo_queda">quedas en %1$d</string>
     <string name="juego_signo_mas_a11y">Sumar %1$d: quedas en %2$d</string>
@@ -86,14 +89,14 @@
     <string name="juego_fin_ganada">¡Partida ganada!</string>
     <string name="juego_fin_perdida">Partida perdida</string>
     <string name="juego_motivo_total_tu">Tu %1$d gana a su %2$d.</string>
-    <string name="juego_motivo_total_rival">%1$s gana con %2$d contra tu %3$d.</string>
+    <string name="juego_motivo_total_rival">El oponente gana con %2$d contra tu %3$d.</string>
     <string name="juego_motivo_pasas">Te pasas de 20 con %1$d.</string>
-    <string name="juego_motivo_pasa">%1$s se pasa de 20 con %2$d.</string>
+    <string name="juego_motivo_pasa">El oponente se pasa de 20 con %2$d.</string>
     <string name="juego_motivo_mesa_tu">Llenas la mesa sin pasarte.</string>
-    <string name="juego_motivo_mesa_rival">%1$s llena su mesa sin pasarse.</string>
+    <string name="juego_motivo_mesa_rival">El oponente llena su mesa sin pasarse.</string>
     <string name="juego_motivo_empate">Los dos con %1$d: no cuenta para nadie.</string>
     <string name="juego_motivo_abandono">Abandonaste la partida.</string>
-    <string name="juego_rondas_marcador">Rondas: tú %1$d · %2$s %3$d</string>
+    <string name="juego_rondas_marcador">Rondas: tú %1$d · oponente %3$d</string>
     <string name="juego_cambio_mas">+%1$d créditos</string>
     <string name="juego_cambio_menos">−%1$d créditos</string>
     <string name="juego_saldo">tienes %1$d</string>
@@ -199,8 +202,8 @@
     <string name="juego_sonido_resumen">Efectos al jugar, sin música</string>
     <string name="juego_sonido_si">Sonido encendido</string>
     <string name="juego_sonido_no">Sonido apagado</string>
-    <string name="juego_sonido_poco">Solo lo importante</string>
-    <string name="juego_sonido_poco_resumen">Sin el sonido de cada carta ni de los botones</string>
-    <string name="juego_sonido_poco_si">Solo los sonidos importantes</string>
-    <string name="juego_sonido_poco_no">Todos los sonidos</string>
+    <!-- La mesa en dos mitades: la senal de turno y quien va por delante -->
+    <string name="juego_turno_tu">Tu turno</string>
+    <string name="juego_turno_rival">Su turno</string>
+    <string name="juego_a11y_delante">Va por delante en la ronda.</string>
 </resources>

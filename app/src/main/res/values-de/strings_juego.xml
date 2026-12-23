@@ -19,15 +19,18 @@
     <string name="juego_apuesta_titulo">Dein Einsatz</string>
     <string name="juego_apuesta_a11y">%1$d Credits setzen</string>
     <string name="juego_apuesta_no_alcanza">%1$d Credits setzen: reicht nicht</string>
-    <string name="juego_rival">Gegner: %1$s · Stufe %2$s</string>
+    <!-- El rival se llama asi en todos los niveles. En las frases de mas abajo el primer dato (%1$s o %2$s) sigue
+         siendo ese nombre, pero ya van escritas con su articulo y no lo usan -->
+    <string name="juego_oponente">Gegner</string>
+    <string name="juego_rival">%1$s · Stufe %2$s</string>
     <string name="juego_nivel_aprendiz">Lehrling</string>
     <string name="juego_nivel_veterano">Veteran</string>
     <string name="juego_nivel_maestro">Meister</string>
     <string name="juego_premio">Bei Sieg +%1$d Credits, bei Niederlage −%1$d.</string>
     <string name="juego_jugar">Spielen</string>
-    <string name="juego_jugar_a11y">Mit %1$d Credits Einsatz gegen %2$s spielen</string>
+    <string name="juego_jugar_a11y">Mit %1$d Credits Einsatz gegen den Gegner spielen</string>
     <string name="juego_en_curso_titulo">Laufende Partie</string>
-    <string name="juego_en_curso">Gegen %1$s · Einsatz %2$d · Runden %3$d zu %4$d</string>
+    <string name="juego_en_curso">Stufe %1$s · Einsatz %2$d · Runden %3$d zu %4$d</string>
     <string name="juego_continuar_partida">Partie fortsetzen</string>
     <string name="juego_abandonar">Aufgeben</string>
     <string name="juego_abandonar_titulo">Partie aufgeben?</string>
@@ -62,20 +65,20 @@
     <string name="juego_una_por_turno">Nur eine Handkarte pro Zug.</string>
     <string name="juego_salvate">Du bist über 20: Zieh mit einer Karte ab, sonst verlierst du die Runde.</string>
     <string name="juego_ev_ronda_tu">Runde %1$d. Du beginnst.</string>
-    <string name="juego_ev_ronda_rival">Runde %1$d. %2$s beginnt.</string>
+    <string name="juego_ev_ronda_rival">Runde %1$d. Der Gegner beginnt.</string>
     <string name="juego_ev_robas">Du ziehst eine %1$d. Du hast %2$d.</string>
-    <string name="juego_ev_roba">%1$s zieht eine %2$d und hat %3$d.</string>
+    <string name="juego_ev_roba">Der Gegner zieht eine %2$d und hat %3$d.</string>
     <string name="juego_ev_juegas">Du spielst %1$s. Du hast %2$d.</string>
-    <string name="juego_ev_juega">%1$s spielt %2$s und hat %3$d.</string>
-    <string name="juego_ev_turno_rival">%1$s ist dran.</string>
+    <string name="juego_ev_juega">Der Gegner spielt %2$s und hat %3$d.</string>
+    <string name="juego_ev_turno_rival">Der Gegner ist dran.</string>
     <string name="juego_ev_plantas">Du hältst mit %1$d.</string>
-    <string name="juego_ev_planta">%1$s hält mit %2$d.</string>
+    <string name="juego_ev_planta">Der Gegner hält mit %2$d.</string>
     <string name="juego_ev_veinte_tu">Genau 20! Du hältst.</string>
-    <string name="juego_ev_veinte_rival">%1$s trifft die 20 und hält.</string>
+    <string name="juego_ev_veinte_rival">Der Gegner trifft die 20 und hält.</string>
     <string name="juego_ev_pasas">Du überkaufst dich mit %1$d.</string>
-    <string name="juego_ev_pasa">%1$s überkauft sich mit %2$d.</string>
+    <string name="juego_ev_pasa">Der Gegner überkauft sich mit %2$d.</string>
     <string name="juego_ev_mesa_tu">Du füllst deinen Tisch, ohne zu überkaufen.</string>
-    <string name="juego_ev_mesa_rival">%1$s füllt den Tisch, ohne zu überkaufen.</string>
+    <string name="juego_ev_mesa_rival">Der Gegner füllt den Tisch, ohne zu überkaufen.</string>
     <string name="juego_signo_titulo">Karte %1$s: addieren oder abziehen?</string>
     <string name="juego_signo_queda">ergibt %1$d</string>
     <string name="juego_signo_mas_a11y">%1$d addieren: ergibt %2$d</string>
@@ -86,14 +89,14 @@
     <string name="juego_fin_ganada">Partie gewonnen!</string>
     <string name="juego_fin_perdida">Partie verloren</string>
     <string name="juego_motivo_total_tu">Deine %1$d schlägt die %2$d.</string>
-    <string name="juego_motivo_total_rival">%1$s gewinnt mit %2$d gegen deine %3$d.</string>
+    <string name="juego_motivo_total_rival">Der Gegner gewinnt mit %2$d gegen deine %3$d.</string>
     <string name="juego_motivo_pasas">Du kommst mit %1$d über 20.</string>
-    <string name="juego_motivo_pasa">%1$s kommt mit %2$d über 20.</string>
+    <string name="juego_motivo_pasa">Der Gegner kommt mit %2$d über 20.</string>
     <string name="juego_motivo_mesa_tu">Du füllst deinen Tisch, ohne zu überkaufen.</string>
-    <string name="juego_motivo_mesa_rival">%1$s füllt den Tisch, ohne zu überkaufen.</string>
+    <string name="juego_motivo_mesa_rival">Der Gegner füllt den Tisch, ohne zu überkaufen.</string>
     <string name="juego_motivo_empate">Beide mit %1$d: Die Runde zählt für niemanden.</string>
     <string name="juego_motivo_abandono">Du hast die Partie aufgegeben.</string>
-    <string name="juego_rondas_marcador">Runden: du %1$d · %2$s %3$d</string>
+    <string name="juego_rondas_marcador">Runden: du %1$d · Gegner %3$d</string>
     <string name="juego_cambio_mas">+%1$d Credits</string>
     <string name="juego_cambio_menos">−%1$d Credits</string>
     <string name="juego_saldo">du hast %1$d</string>
@@ -199,8 +202,8 @@
     <string name="juego_sonido_resumen">Soundeffekte beim Spielen, keine Musik</string>
     <string name="juego_sonido_si">Ton an</string>
     <string name="juego_sonido_no">Ton aus</string>
-    <string name="juego_sonido_poco">Nur das Wichtige</string>
-    <string name="juego_sonido_poco_resumen">Kein Ton für jede Karte und für Tasten</string>
-    <string name="juego_sonido_poco_si">Nur die wichtigen Töne</string>
-    <string name="juego_sonido_poco_no">Alle Töne</string>
+    <!-- La mesa en dos mitades: la senal de turno y quien va por delante -->
+    <string name="juego_turno_tu">Du bist dran</string>
+    <string name="juego_turno_rival">Am Zug</string>
+    <string name="juego_a11y_delante">Liegt in dieser Runde vorn.</string>
 </resources>

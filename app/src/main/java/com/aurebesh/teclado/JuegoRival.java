@@ -1,5 +1,7 @@
 package com.aurebesh.teclado;
 
+import android.content.Context;
+
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
@@ -50,9 +52,9 @@ final class JuegoRival {
         return apuesta >= 100 ? MAESTRO : apuesta >= 25 ? VETERANO : APRENDIZ;
     }
 
-    /** Nombre propio del rival de cada nivel (inventados; no se traducen). */
-    static String nombre(int nivel) {
-        return nivel == MAESTRO ? "Ilse Korvan" : nivel == VETERANO ? "Vera Soldan" : "Milo Arce";
+    /** Como se llama el rival en la mesa y en el vestibulo: "Oponente", sea cual sea su nivel. */
+    static String nombre(Context c) {
+        return c.getString(R.string.juego_oponente);
     }
 
     /** El mazo lateral (diez cartas) con el que juega el rival de ese nivel. */

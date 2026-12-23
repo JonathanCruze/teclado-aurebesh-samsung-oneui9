@@ -156,7 +156,7 @@ public class JuegoFlujoTest {
             ficha.performClick();
             assertTrue(ficha.isSelected());
             int nivel = JuegoRival.nivelDeApuesta(apuesta);
-            assertTrue(juego.lineaRival.getText().toString().contains(JuegoRival.nombre(nivel)));
+            assertTrue(juego.lineaRival.getText().toString().contains(JuegoRival.nombre(app)));
             assertTrue(juego.lineaRival.getText().toString().contains(JuegoPantalla.nivel(app, nivel)));
             assertTrue(juego.lineaPremio.getText().toString().contains("+" + apuesta));
             juego.jugar.performClick();
@@ -255,7 +255,7 @@ public class JuegoFlujoTest {
         assertEquals(9, p.total(RIVAL));
         assertEquals(JuegoPartida.FASE_DECIDIR, p.fase());
         assertEquals(RIVAL, p.turno());
-        assertTrue(mesa.anunciado.contains(JuegoRival.nombre(p.nivel())));
+        assertTrue(mesa.anunciado, mesa.anunciado.toLowerCase(java.util.Locale.ROOT).contains(JuegoRival.nombre(app).toLowerCase(java.util.Locale.ROOT)));
         assertEquals("su carta llega y su contador cambia", 9, mesa.panel[RIVAL].total());
         sinNarracion(mesa);
         JuegoVistaArnes.pasar(JuegoMesa.PAUSA_RIVAL + 50);
@@ -270,7 +270,7 @@ public class JuegoFlujoTest {
         String mio = mesa.panel[H].getContentDescription().toString();
         String suyo = mesa.panel[RIVAL].getContentDescription().toString();
         assertTrue(mio, mio.contains(app.getString(R.string.juego_tu) + ": 11"));
-        assertTrue(suyo, suyo.contains(JuegoRival.nombre(p.nivel()) + ": 9"));
+        assertTrue(suyo, suyo.contains(JuegoRival.nombre(app) + ": 9"));
         assertTrue(mio, mio.contains("7, 4"));
         assertTrue(suyo, suyo.contains(app.getString(R.string.juego_a11y_mano_rival, 4)));
         assertEquals("Suma 3", mesa.cartas[0].getContentDescription().toString());
@@ -345,7 +345,7 @@ public class JuegoFlujoTest {
         assertTrue(mesa.cartelVisible());
         assertEquals(app.getString(R.string.juego_ronda_ganada), mesa.cartelTitulo.getText().toString());
         assertEquals(app.getString(R.string.juego_motivo_total_tu, 20, 17), mesa.cartelDetalle.getText().toString());
-        assertEquals(app.getString(R.string.juego_rondas_marcador, 1, JuegoRival.nombre(p.nivel()), 0), mesa.cartelRondas.getText().toString());
+        assertEquals(app.getString(R.string.juego_rondas_marcador, 1, JuegoRival.nombre(app), 0), mesa.cartelRondas.getText().toString());
         assertEquals(View.GONE, mesa.cartelCreditos.getVisibility());
         assertEquals(app.getString(R.string.juego_siguiente_ronda), mesa.cartelBoton.getText().toString());
         assertEquals("los controles ceden su sitio al cartel", View.INVISIBLE, mesa.cartas[1].getVisibility());
@@ -449,7 +449,7 @@ public class JuegoFlujoTest {
         JuegoPantalla juego = JuegoVistaArnes.alJuego(d);
         assertEquals(JuegoPantalla.VESTIBULO, juego.pantalla());
         assertNotNull(juego.continuar);
-        assertTrue(JuegoVistaArnes.hayTexto(juego, JuegoRival.nombre(JuegoRival.VETERANO)));
+        assertTrue("la partida en curso dice contra que nivel es", JuegoVistaArnes.hayTexto(juego, JuegoPantalla.nivel(app, JuegoRival.VETERANO)));
         juego.continuar.performClick();
         assertEquals(despues, juego.mesa.partida().guardar());
         assertEquals(25, JuegoBanco.apuestaEnCurso(app));
@@ -502,7 +502,8 @@ public class JuegoFlujoTest {
         int[] apuestas = JuegoBanco.apuestas();
         for (int i = 0; i < 3; i++) {
             ficha(juego, apuestas[i]).performClick();
-            assertTrue(juego.lineaRival.getText().toString().contains(JuegoRival.nombre(JuegoRival.nivelDeApuesta(apuestas[i]))));
+            assertTrue(juego.lineaRival.getText().toString().contains(JuegoPantalla.nivel(app, JuegoRival.nivelDeApuesta(apuestas[i]))));
+            assertTrue(juego.lineaRival.getText().toString().contains(JuegoRival.nombre(app)));
         }
     }
 

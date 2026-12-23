@@ -105,7 +105,7 @@ public class JuegoCortesTest {
                     : g == H ? R.string.juego_ronda_ganada : g == RIVAL ? R.string.juego_ronda_perdida : R.string.juego_ronda_empate;
             assertEquals(donde + ": el cartel dice quien gana", app.getString(titulo), mesa.cartelTitulo.getText().toString());
             assertEquals(donde + ": y las rondas que lleva cada uno",
-                    app.getString(R.string.juego_rondas_marcador, p.rondasGanadas(H), JuegoRival.nombre(p.nivel()), p.rondasGanadas(RIVAL)), mesa.cartelRondas.getText().toString());
+                    app.getString(R.string.juego_rondas_marcador, p.rondasGanadas(H), JuegoRival.nombre(app), p.rondasGanadas(RIVAL)), mesa.cartelRondas.getText().toString());
             assertEquals(donde + ": el panel del ganador, marcado", g == H, mesa.panel[H].ganador());
             assertEquals(g == RIVAL, mesa.panel[RIVAL].ganador());
             assertEquals(donde + ": los creditos solo al acabar la partida", fin ? View.VISIBLE : View.GONE, mesa.cartelCreditos.getVisibility());

@@ -37,8 +37,7 @@ import java.util.List;
  *
  * <p><b>Para que no cansen.</b> Lo que mas se repite en una partida ({@link #frecuente}: la carta de cada turno,
  * los botones, el "no se puede") no suena dos veces igual: cada vez sale un pelo mas flojo o mas fuerte y un pelo
- * mas grave o mas agudo ({@link #FUERZA_MIN}, {@link #RITMO_MIN}, {@link #RITMO_MAX}). Y con "Solo lo importante"
- * ({@link #discreto}, el segundo interruptor del vestibulo) eso mismo no suena en absoluto.
+ * mas grave o mas agudo ({@link #FUERZA_MIN}, {@link #RITMO_MIN}, {@link #RITMO_MAX}).
  *
  * <p>Todo ocurre en el hilo principal. Lo ultimo que se ha mandado sonar queda apuntado en {@link #registro} (con
  * su hora), que es lo que miran las pruebas: asi no dependen de que haya un altavoz.
@@ -108,36 +107,21 @@ final class JuegoSonido {
     /** Hace sonar ese efecto ahora (si el sonido del juego esta encendido y el juego a la vista). */
     static void tocar(Context c, int cual) {
         if (cual < 0 || cual >= CUANTOS || !puede(c)) return;
-        if (frecuente(cual) && discreto(c)) return;
         sonar(c, cual);
     }
 
     /**
      * Los efectos que mas se repiten en una partida (la carta que llega en cada turno, los botones, el "no se
-     * puede"). Con "solo lo importante" no suenan: es lo que acaba cansando en una sesion larga.
+     * puede"): son los que cambian un poco cada vez que suenan, junto con la carta de mano.
      */
     static boolean frecuente(int cual) {
         return cual == CARTA || cual == TOQUE || cual == NO;
-    }
-
-    /** Si se ha pedido "solo lo importante" (el segundo interruptor del vestibulo; de fabrica, no). */
-    static boolean discreto(Context c) {
-        return JuegoBanco.sonidoDiscreto(c);
-    }
-
-    static void ponerDiscreto(Context c, boolean si) {
-        JuegoBanco.ponerSonidoDiscreto(c, si);
     }
 
     /** Lo que acaba de pasar en la mesa, en orden: suena lo que corresponda a cada cosa, sin pisarse. */
     static void eventos(Context c, List<JuegoPartida.Evento> ev) {
         if (ev == null || ev.isEmpty() || !puede(c)) return;
         int[] tanda = traducir(ev);
-        if (discreto(c)) {                                   // solo lo importante: fuera lo que mas se repite
-            int n = 0;
-            for (int i = 0; i < tanda.length; i++) if (!frecuente(tanda[i])) tanda[n++] = tanda[i];
-            tanda = java.util.Arrays.copyOf(tanda, n);
-        }
         if (tanda.length == 0) return;
         app = c.getApplicationContext();
         long ahora = SystemClock.uptimeMillis();
@@ -212,7 +196,7 @@ final class JuegoSonido {
             cargar(a);
         }
         volumen(a, si && aLaVista);
-        if (si && puede(a)) sonar(a, TOQUE);                 // se oye que funciona, tambien con "solo lo importante"
+        if (si) tocar(a, TOQUE);
     }
 
     /**

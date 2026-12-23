@@ -1,8 +1,10 @@
 package com.aurebesh.teclado;
 
 import android.animation.ValueAnimator;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.RectF;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.animation.LinearInterpolator;
 
@@ -13,6 +15,12 @@ import android.view.animation.LinearInterpolator;
  * principal, azul si suma, roja si resta y partida en diagonal si es doble, con el signo siempre escrito y el valor
  * en cifras Aurebesh. La carta guarda su proporcion dentro de la vista, centrada; el alto que pide sale del ancho
  * que le dan. Gastada, queda como un hueco tenue.
+ *
+ * <p><b>El liquido.</b> Las cartas de la mano en la mesa llevan liquido dentro ({@link #conLiquido}), como los
+ * paneles: unas manchas de un tono mas hondo de su propio color que se mueven despacio bajo el esmerilado. El reloj
+ * no es suyo, es el de la mesa ({@link #mover} y {@link #gota}). Mientras el liquido se mueve, de la carta solo se
+ * repintan el color y el liquido; lo de encima (esmerilado, canto, cifra, velo y anillo) se pinta una vez y se
+ * guarda, y solo se rehace cuando algo de la carta cambia.
  */
 final class JuegoCartaView extends View {
 
@@ -27,6 +35,18 @@ final class JuegoCartaView extends View {
     private float temblor;       // desplazamiento lateral del "no se puede", en px
     private ValueAnimator anim;
 
+    private boolean mojada;      // lleva liquido dentro (las cartas de mano de la mesa)
+    private int semilla;
+    private int tipoLiquido = SIN_LIQUIDO;
+    private JuegoCristal.Liquido liquido;
+    private boolean moviendo;
+    /** Lo de encima del liquido, ya pintado, mientras el liquido se mueve (ver {@link #invalidate()}). */
+    private Bitmap fijo;
+    private Canvas lienzoFijo;
+    private boolean fijoAlDia;
+    private int pintadas;
+    private static final int SIN_LIQUIDO = -99;
+
     JuegoCartaView(JuegoUi ui) {
         super(ui.c);
         this.ui = ui;
@@ -38,6 +58,7 @@ final class JuegoCartaView extends View {
         this.carta = carta;
         this.gastada = gastada;
         principal = 0;
+        ajustarLiquido();
         invalidate();
     }
 
@@ -46,7 +67,84 @@ final class JuegoCartaView extends View {
         carta = null;
         gastada = false;
         principal = valor;
+        ajustarLiquido();
         invalidate();
+    }
+
+    // ------------------------------------------------------------------ el liquido
+
+    /** Esta carta lleva liquido dentro; {@code semilla} decide por donde se mueven sus manchas (cada carta, las suyas). */
+    void conLiquido(int semilla) {
+        mojada = true;
+        this.semilla = semilla;
+        ajustarLiquido();
+        invalidate();
+    }
+
+    /** El liquido que toca a la carta que ensena ahora: ninguno si no lo lleva, si esta gastada o si el tema no lo tiene. */
+    private void ajustarLiquido() {
+        int tipo = mojada && carta != null && !gastada && principal == 0 ? carta.tipo : SIN_LIQUIDO;
+        if (tipo == tipoLiquido) return;
+        tipoLiquido = tipo;
+        liquido = tipo == SIN_LIQUIDO ? null : ui.k.liquidoCarta(tipo, semilla);
+        if (liquido == null) {
+            fijo = null;
+            lienzoFijo = null;
+        } else if (moviendo) {
+            liquido.avanzar(SystemClock.uptimeMillis(), 0f);
+        }
+    }
+
+    /**
+     * La mesa pone en marcha ({@code si}) o para el liquido de sus cartas, con las mismas reglas que el de los
+     * paneles: solo a la vista, con las animaciones del sistema encendidas y sin ahorro de bateria. Parado se queda
+     * como estaba.
+     */
+    void mover(boolean si) {
+        if (moviendo == si) return;
+        moviendo = si;
+        if (si) {
+            if (liquido != null) liquido.avanzar(SystemClock.uptimeMillis(), 0f);
+        } else {
+            if (liquido != null) liquido.parar();
+            fijo = null;                                 // lo guardado solo hace falta mientras el liquido se mueve
+            lienzoFijo = null;
+        }
+        invalidate();
+    }
+
+    /** Un paso del liquido, que da el reloj de la mesa: mas despacio en la carta que ahora no se puede jugar. */
+    void gota(long ahora) {
+        if (!moviendo || liquido == null) return;
+        liquido.avanzar(ahora, apagada ? 0.45f : 1.25f);
+        super.invalidate();                              // solo se mueve el liquido: lo de encima, guardado, sigue valiendo
+    }
+
+    /** True mientras el liquido de esta carta se esta moviendo. */
+    boolean moviendo() { return moviendo && liquido != null; }
+
+    /** El liquido de esta carta, o null si no lo lleva (gastada, tema de alto contraste, carta de otra pantalla). */
+    JuegoCristal.Liquido liquido() { return liquido; }
+
+    /** Cuantas veces se ha pintado lo de encima de la carta (para las pruebas: los pasos del liquido no lo repintan). */
+    int pintadas() { return pintadas; }
+
+    /**
+     * Cualquier cambio de lo que pinta la carta pasa por aqui y deja caducado lo guardado. El paso del liquido no:
+     * ese repinta sin tocarlo (ver {@link #gota}).
+     */
+    @Override
+    public void invalidate() {
+        fijoAlDia = false;
+        super.invalidate();
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int ow, int oh) {
+        super.onSizeChanged(w, h, ow, oh);
+        fijo = null;
+        lienzoFijo = null;
+        fijoAlDia = false;
     }
 
     JuegoCarta carta() { return carta; }
@@ -163,12 +261,36 @@ final class JuegoCartaView extends View {
         if (temblor != 0f) cv.translate(temblor, 0f);
         if (isPressed() && isClickable()) cv.scale(0.96f, 0.96f, r.centerX(), r.centerY());
         // Lo que ahora no se puede jugar se oscurece con un velo (y pierde su halo): no es solo transparencia
-        ui.k.carta(cv, r, carta.tipo, JuegoUi.signo(carta), String.valueOf(carta.valor), ui.ayuda(), apagada);
+        ui.k.cartaFondo(cv, r, carta.tipo, !apagada);
+        if (liquido != null) ui.k.cartaLiquido(cv, r, carta.tipo, liquido);
+        if (liquido == null || !moviendo || getWidth() <= 0 || getHeight() <= 0) {
+            encima(cv);                                  // sin liquido en marcha se pinta directamente
+        } else {
+            if (fijo == null || fijo.getWidth() != getWidth() || fijo.getHeight() != getHeight()) {
+                fijo = Bitmap.createBitmap(getWidth(), getHeight(), Bitmap.Config.ARGB_8888);
+                lienzoFijo = new Canvas(fijo);
+                fijoAlDia = false;
+            }
+            if (!fijoAlDia) {
+                fijo.eraseColor(0);
+                encima(lienzoFijo);
+                fijoAlDia = true;
+            }
+            cv.drawBitmap(fijo, 0f, 0f, null);
+        }
+        cv.restoreToCount(guardado);
+    }
+
+    /** Lo que la carta pinta encima de su color (y de su liquido): esmerilado, canto, cifra, velo y anillo de elegida. */
+    private void encima(Canvas cv) {
+        pintadas++;
+        rectCarta();
+        ui.k.cartaEncima(cv, r, carta.tipo, JuegoUi.signo(carta), String.valueOf(carta.valor), ui.ayuda(), apagada, 0);
         if (elegida) {
             float g = Math.max(2f, 2.5f * ui.dp);
             r.inset(-g, -g);
             ui.k.anillo(cv, r, ui.k.radioCarta(r) + g * 0.5f, ui.k.acentoTrazo, g);
+            rectCarta();
         }
-        cv.restoreToCount(guardado);
     }
 }

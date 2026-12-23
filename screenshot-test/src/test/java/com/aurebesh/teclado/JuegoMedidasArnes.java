@@ -212,21 +212,23 @@ final class JuegoMedidasArnes {
 
     /** La franja central de la pastilla de la marca del panel (solo su relleno y su texto). */
     static Rect zonaPastilla(JuegoTablero t, float dp, float sp) {
-        RectF rc = t.rectContador();
-        float hCont = rc.height() / 0.62f;
-        float alto = Math.min(30f * dp, hCont * 0.6f);
-        android.graphics.Paint p = new android.graphics.Paint();
-        p.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-        p.setTextSize(Math.min(13f * sp, alto * 0.56f));
-        float ancho = p.measureText(t.marca()) + alto * 0.9f;
-        float der = t.getWidth() - t.rectHueco(0).left - 2 * dp;
-        return enPantalla(t, new RectF(der - ancho + alto * 0.45f, rc.centerY() - alto * 0.22f, der - alto * 0.45f, rc.centerY() + alto * 0.22f));
+        RectF m = t.rectMarca();
+        if (m == null) throw new AssertionError("el panel no lleva marca escrita");
+        float alto = m.height();
+        return enPantalla(t, new RectF(m.left + alto * 0.45f, m.centerY() - alto * 0.22f, m.right - alto * 0.45f, m.centerY() + alto * 0.22f));
     }
 
-    /** La zona del nombre del jugador en un panel alto (sobre el contador, a la izquierda). */
+    /** La zona del nombre del jugador en su panel. */
     static Rect zonaNombre(JuegoTablero t, float dp) {
-        RectF rc = t.rectContador();
-        return enPantalla(t, new RectF(rc.left, rc.top - 46 * dp, rc.left + 110 * dp, rc.top - 14 * dp));
+        return enPantalla(t, t.rectNombre());
+    }
+
+    /** La franja central de la pastilla de la senal de turno del panel. */
+    static Rect zonaTurno(JuegoTablero t) {
+        RectF m = t.rectTurno();
+        if (m == null) throw new AssertionError("el panel no lleva senal de turno");
+        float alto = m.height();
+        return enPantalla(t, new RectF(m.left + alto * 0.45f, m.centerY() - alto * 0.24f, m.right - alto * 0.45f, m.centerY() + alto * 0.24f));
     }
 
     /** Una vista en la captura, metida hacia dentro esos px por cada lado. */

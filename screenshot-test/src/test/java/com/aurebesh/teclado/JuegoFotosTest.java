@@ -19,7 +19,8 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * Capturas del juego para revisarlas a ojo (carpeta target/fotos-juego, o la de la propiedad fotos.dir): la principal
- * con el marcador, el vestibulo, la mesa a media partida, la eleccion de signo, el fin de ronda y de partida, la
+ * con el marcador, el vestibulo, la mesa a media partida (y con ventaja de uno y de otro, rondas ganadas y el turno
+ * del rival), la eleccion de signo, el fin de ronda y de partida, la
  * tienda con su hoja de compra, el mazo y las reglas, en 411 dp con un tema claro y uno oscuro; la mesa, la eleccion
  * de signo, la tienda y el vestibulo con el resto de temas; y ademas un plegable desplegado (832 x 750), apaisado,
  * 360 dp en aleman, la tapa de un plegable de concha (360 x 400) y las letras de ayuda apagadas. Cada captura
@@ -255,6 +256,11 @@ public class JuegoFotosTest {
             mesa.cartas[2].performClick();
             JuegoVistaArnes.idle();
             JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "13_signo_plegable_" + tema + ".png");
+            mesa.signoCancelar.performClick();
+            mesa.cartas[0].performClick();               // +3: 20 justos, gana la ronda
+            JuegoVistaArnes.hastaJugador(mesa);
+            assertTrue(mesa.cartelVisible());
+            JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "13_fin_ronda_plegable_" + tema + ".png");
         }
         MainActivity a = abrir(Themes.ESTELAR.id);
         JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "13_principal_plegable.png");
@@ -281,6 +287,44 @@ public class JuegoFotosTest {
         mesa.cartas[0].performClick();
         JuegoVistaArnes.hastaJugador(mesa);
         JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "14_fin_ronda_apaisada.png");
+    }
+
+    /** Una partida avanzada puesta a mano: rondas ganadas de cada uno, quien va por delante y de quien es el turno. */
+    private JuegoMesa avanzada(String tema, int turno, String mesaJugador, String mesaRival, boolean rivalPlantado, int ganadasJugador, int ganadasRival) {
+        JuegoBanco.borrarTodo(app);
+        JuegoMedidasArnes.Lado h = new JuegoMedidasArnes.Lado("p3,n2,d4,p5", "0100", mesaJugador, false);
+        JuegoMedidasArnes.Lado r = new JuegoMedidasArnes.Lado("p2,n1,p1,p4", "1010", mesaRival, rivalPlantado);
+        h.ganadas = ganadasJugador;
+        r.ganadas = ganadasRival;
+        assertNotNull(JuegoMedidasArnes.estado(app, 50, turno == JuegoVistaArnes.H ? JuegoPartida.FASE_DECIDIR : JuegoPartida.FASE_ROBAR, turno, false, 4, JuegoPartida.NADIE, h, r));
+        MainActivity a = abrir(tema);
+        JuegoPantalla juego = JuegoVistaArnes.alJuego(a);
+        juego.mostrar(JuegoPantalla.MESA);
+        JuegoVistaArnes.disponer(a);
+        return juego.mesa;
+    }
+
+    /** Quien va ganando, de un vistazo: el tanteo, las marcas de rondas, el destello de quien va por delante y la senal de turno. */
+    @Test
+    public void quienVaGanando() throws Exception {
+        for (String tema : new String[]{Themes.DATAPAD.id, Themes.ESTELAR.id}) {
+            // El jugador, por delante (16 a 12) y con el turno; en rondas va perdiendo 1 a 2
+            JuegoMesa mesa = avanzada(tema, JuegoVistaArnes.H, "9,7", "8,4", false, 1, 2);
+            assertTrue(mesa.panel[JuegoVistaArnes.H].delante() && !mesa.panel[JuegoVistaArnes.R].delante());
+            JuegoVistaArnes.guardar(JuegoVistaArnes.foto(abierta.get()), "20_ventaja_jugador_" + tema + ".png");
+            // El rival, por delante (19 a 12), plantado; el jugador con mas cartas en la rejilla
+            mesa = avanzada(tema, JuegoVistaArnes.H, "3,2,4,1,2", "10,9", true, 2, 1);
+            assertTrue(mesa.panel[JuegoVistaArnes.R].delante());
+            JuegoVistaArnes.guardar(JuegoVistaArnes.foto(abierta.get()), "20_ventaja_rival_" + tema + ".png");
+            // El jugador se ha pasado (23) y aun puede salvarse con una carta que reste
+            mesa = avanzada(tema, JuegoVistaArnes.H, "9,7,7", "8,4,5", false, 0, 0);
+            assertEquals(JuegoTablero.PASADO, mesa.panel[JuegoVistaArnes.H].marcaTipo());
+            JuegoVistaArnes.guardar(JuegoVistaArnes.foto(abierta.get()), "20_mas_de_veinte_" + tema + ".png");
+        }
+        // El turno del rival: la mano y los botones del jugador, oscurecidos
+        JuegoMesa mesa = avanzada(Themes.NOCHE.id, JuegoVistaArnes.R, "9,7", "8,4", false, 1, 1);
+        assertTrue(mesa.panel[JuegoVistaArnes.R].activo());
+        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(abierta.get()), "20_turno_rival_noche.png");
     }
 
     /** El liquido del cristal en movimiento: la misma mesa cada seis segundos, en un tema oscuro y en uno claro. */

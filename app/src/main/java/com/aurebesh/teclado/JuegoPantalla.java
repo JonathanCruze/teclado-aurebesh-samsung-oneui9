@@ -79,9 +79,6 @@ final class JuegoPantalla extends FrameLayout {
     /** El interruptor del sonido: la fila entera es lo que se toca (y lo que lee un lector de pantalla). */
     View filaSonido;
     Switch sonido;
-    /** "Solo lo importante": sin el sonido de cada carta ni el de los botones. Solo cuenta con el sonido encendido. */
-    View filaDiscreto;
-    Switch discreto;
 
     JuegoPantalla(Activity a, AppPalette pal, Bundle estado) {
         super(a);
@@ -425,7 +422,7 @@ final class JuegoPantalla extends FrameLayout {
         if (enCurso != null) {
             int enJuego = JuegoBanco.apuestaEnCurso(c);
             juego.addView(ui.texto(c.getString(R.string.juego_en_curso_titulo), 17, k.tinta, true), ui.bloque(0));
-            juego.addView(ui.texto(c.getString(R.string.juego_en_curso, JuegoRival.nombre(enCurso.nivel()), enJuego,
+            juego.addView(ui.texto(c.getString(R.string.juego_en_curso, nivel(c, enCurso.nivel()), enJuego,
                     enCurso.rondasGanadas(JuegoPartida.HUMANO), enCurso.rondasGanadas(JuegoPartida.RIVAL)), 14, k.tenue, false), ui.bloque(4));
             continuar = ui.boton(c.getString(R.string.juego_continuar_partida), true);
             continuar.setOnClickListener(new OnClickListener() {
@@ -514,8 +511,6 @@ final class JuegoPantalla extends FrameLayout {
         filaReglas = enlace(lista, c.getString(R.string.juego_reglas), c.getString(R.string.juego_reglas_resumen), REGLAS);
         separador(lista);
         filaSonido = interruptorSonido(lista);
-        separador(lista);
-        filaDiscreto = interruptorDiscreto(lista);
         col.addView(lista, ui.bloque(12));
 
         ScrollView sv = desplazable(col);
@@ -534,9 +529,9 @@ final class JuegoPantalla extends FrameLayout {
             ficha.color(elegida ? k.sobreRelleno : k.tintaCarta(JuegoCristal.NEUTRA));
         }
         int nivel = JuegoRival.nivelDeApuesta(apuesta);
-        lineaRival.setText(c.getString(R.string.juego_rival, JuegoRival.nombre(nivel), nivel(c, nivel)));
+        lineaRival.setText(c.getString(R.string.juego_rival, JuegoRival.nombre(c), nivel(c, nivel)));
         lineaPremio.setText(c.getString(R.string.juego_premio, apuesta));
-        jugar.setContentDescription(c.getString(R.string.juego_jugar_a11y, apuesta, JuegoRival.nombre(nivel)));
+        jugar.setContentDescription(c.getString(R.string.juego_jugar_a11y, apuesta, JuegoRival.nombre(c)));
     }
 
     /** Fila de la lista del vestibulo: titulo, resumen y la flecha; abre esa pantalla. */
@@ -609,58 +604,8 @@ final class JuegoPantalla extends FrameLayout {
                 sw.setChecked(si);
                 JuegoSonido.encender(actividad, si);     // al encender suena un toque: se oye que funciona
                 fila.announceForAccessibility(c.getString(si ? R.string.juego_sonido_si : R.string.juego_sonido_no));
-                if (filaDiscreto != null) filaDiscreto.setAlpha(si ? 1f : 0.5f);   // sin sonido, el otro no cambia nada
             }
         });
-        parent.addView(fila, ui.bloque(0));
-        return fila;
-    }
-
-    /**
-     * La fila de "Solo lo importante": con ella encendida no suenan la carta de cada turno ni los botones, que es lo
-     * que cansa en una sesion larga; lo demas (plantarse, clavar 20, pasarse, rondas, partida) sigue sonando.
-     */
-    private View interruptorDiscreto(LinearLayout parent) {
-        final String titulo = c.getString(R.string.juego_sonido_poco);
-        String resumen = c.getString(R.string.juego_sonido_poco_resumen);
-        final LinearLayout fila = ui.fila();
-        fila.setMinimumHeight(ui.px(64));
-        fila.setPadding(ui.px(20), ui.px(10), ui.px(14), ui.px(10));
-        fila.setBackground(ui.onda(0x00000000, ui.px(16)));
-        LinearLayout textos = ui.columna();
-        textos.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        textos.addView(ui.texto(titulo, 16, ui.k.tinta, false), ui.bloque(0));
-        textos.addView(ui.texto(resumen, 14, ui.k.tenue, false), ui.bloque(1));
-        fila.addView(textos, new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f));
-        final Switch sw = new Switch(c);
-        sw.setThumbTintList(ui.pal.switchThumb());
-        sw.setTrackTintList(ui.pal.switchTrack());
-        sw.setChecked(JuegoSonido.discreto(c));
-        sw.setClickable(false);
-        sw.setFocusable(false);
-        sw.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(JuegoUi.WRAP, JuegoUi.WRAP);
-        sp.leftMargin = ui.px(12);
-        fila.addView(sw, sp);
-        discreto = sw;
-        fila.setContentDescription(titulo + ". " + resumen);
-        fila.setAccessibilityDelegate(new AccessibilityDelegate() {
-            @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
-                super.onInitializeAccessibilityNodeInfo(host, info);
-                info.setClassName(Switch.class.getName());
-                info.setCheckable(true);
-                info.setChecked(sw.isChecked());
-            }
-        });
-        fila.setOnClickListener(new OnClickListener() {
-            @Override public void onClick(View v) {
-                boolean si = !sw.isChecked();
-                sw.setChecked(si);
-                JuegoSonido.ponerDiscreto(c, si);
-                fila.announceForAccessibility(c.getString(si ? R.string.juego_sonido_poco_si : R.string.juego_sonido_poco_no));
-            }
-        });
-        fila.setAlpha(JuegoSonido.encendido(c) ? 1f : 0.5f);
         parent.addView(fila, ui.bloque(0));
         return fila;
     }
