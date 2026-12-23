@@ -2,7 +2,7 @@
 <!-- Words the search uses to find each setting: what people actually type (synonyms, verbs, names used by other
      keyboards). Never shown. The search reads them in all three languages at once. -->
 <resources>
-    <string name="kw_theme">theme themes color colour colors colours appearance look design background dark light dark mode night mode style skin</string>
+    <string name="kw_theme">theme themes color colour colors colours appearance look design background dark light dark mode night mode day mode style skin</string>
     <string name="kw_saber">trail trace lightsaber saber trail color line color</string>
     <string name="kw_toolbar">toolbar tools icons top buttons bar emoji gear remove bar</string>
     <string name="kw_height">height size bigger larger smaller taller shorter resize big small large keys</string>
@@ -53,4 +53,7 @@
     <string name="kw_switch">switch keyboard change keyboard back to samsung previous keyboard other keyboard remove keyboard picker turn off turned on enable</string>
     <string name="kw_about">about version licenses licences credits compatibility</string>
     <string name="kw_tricks">tips tricks gestures keyboard shortcuts hints</string>
+    <string name="kw_accent">accent accents accented letter umlaut diacritics tilde</string>
+    <string name="kw_enye">ñ enye spanish n</string>
+    <string name="kw_flip">cover screen outer screen front screen flip closed</string>
 </resources>

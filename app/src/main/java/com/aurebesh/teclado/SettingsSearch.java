@@ -11,11 +11,19 @@ import java.util.List;
  * <ul>
  * <li>Sin tildes ni mayusculas; guiones y signos cuentan como espacios ("auto-correct" = "auto correct").</li>
  * <li>Palabra por palabra: cada palabra buscada tiene que ser el principio de alguna palabra del ajuste. Asi "ia" no
- * encuentra "copias" ni "tema" encuentra "sistema", y "fila de numeros" encuentra "Fila de arriba · Numeros".</li>
- * <li>Singular y plural valen lo mismo ("temas" = "tema", "colores" = "color").</li>
- * <li>Orden: primero lo que coincide en el titulo, luego en las palabras clave y al final en la explicacion; lo de
- * Ayuda (preguntas y trucos) siempre detras de los ajustes.</li>
- * <li>Si no hay nada, se reintenta tolerando una errata por palabra ("vibracon", "corector").</li>
+ * encuentra "copias" ni "tema" encuentra "sistema", y "fila de numeros" encuentra "Fila de arriba · Numeros". En la
+ * explicacion, las palabras de menos de cuatro letras tienen que estar enteras ("sol" no encuentra "solo").</li>
+ * <li>Singular y plural valen lo mismo ("temas" = "tema", "colores" = "color", "doble" = "dobles").</li>
+ * <li>Las frases corrientes llevan un verbo o un "teclado" que no dicen que ajuste se busca ("desactivar corrector",
+ * "cambiar tema", "color del teclado"): esas palabras no se exigen; solo suben a quien ademas las lleva en el titulo
+ * o en sus palabras clave. Si la frase solo tiene palabras de esas ("cambiar teclado"), se exigen todas.</li>
+ * <li>Las palabras clave del idioma de la app pesan como tales; las de los otros dos idiomas encuentran ("swipe" con la
+ * app en español) pero puntuan poco y no toleran erratas, para que no pongan arriba un ajuste que no viene a cuento.</li>
+ * <li>Orden: primero lo que coincide en el titulo, luego en las palabras clave y al final en la explicacion. Lo de
+ * Ayuda (preguntas y trucos) va detras de los ajustes, salvo cuando es lo unico que coincide por titulo o palabra
+ * clave y los ajustes solo lo mencionan: entonces va delante.</li>
+ * <li>Si no hay nada, se reintenta tolerando una errata por palabra ("vibracon", "corector") y, si tampoco, sin las
+ * palabras que no estan en ningun ajuste.</li>
  * </ul>
  */
 final class SettingsSearch {
@@ -30,36 +38,64 @@ final class SettingsSearch {
         final int kind;
         final Object target;             // lo que el llamador quiera recuperar (la fila)
         final String titleNorm;
-        final String[] title, keys, body;
+        final String[] title, keys, other, body;         // other: palabras clave en los idiomas que no son el de la app
 
         Entry(String id, int kind, Object target, String title, String keywords, String body) {
+            this(id, kind, target, title, keywords, "", body);
+        }
+
+        Entry(String id, int kind, Object target, String title, String keywords, String otherKeywords, String body) {
             this.id = id;
             this.kind = kind;
             this.target = target;
             this.titleNorm = normalize(title);
             this.title = words(this.titleNorm);
             this.keys = words(normalize(keywords));
+            this.other = words(normalize(otherKeywords));
             this.body = words(normalize(body));
         }
     }
 
-    /** Resultado: la entrada y su puntuacion (mas alta, mejor). */
+    /** Resultado: la entrada, su puntuacion (mas alta, mejor) y si coincide por titulo o palabra clave (no solo de pasada). */
     static final class Hit {
         final Entry entry;
         final int score;
-        Hit(Entry entry, int score) { this.entry = entry; this.score = score; }
+        final boolean strong;
+        Hit(Entry entry, int score, boolean strong) { this.entry = entry; this.score = score; this.strong = strong; }
     }
 
-    /** Lo que devuelve una busqueda: los resultados en orden y si salieron tolerando erratas. */
+    /**
+     * Lo que devuelve una busqueda: los resultados en orden, si salieron tolerando erratas o dejando palabras fuera
+     * ({@code fuzzy}) y si lo de Ayuda va delante de los ajustes ({@code helpFirst}).
+     */
     static final class Result {
         final List<Hit> hits;
-        final boolean fuzzy;
-        Result(List<Hit> hits, boolean fuzzy) { this.hits = hits; this.fuzzy = fuzzy; }
+        final boolean fuzzy, helpFirst;
+        Result(List<Hit> hits, boolean fuzzy, boolean helpFirst) { this.hits = hits; this.fuzzy = fuzzy; this.helpFirst = helpFirst; }
     }
 
-    private static final String[] STOP = {"de", "del", "la", "el", "los", "las", "un", "una", "y", "a", "al", "en", "para", "con",
-            "mi", "mis", "que", "como", "the", "of", "to", "an", "and", "my", "in", "on", "for", "how", "der", "die", "das", "und",
-            "zu", "mit", "den", "dem", "ein", "eine", "wie"};
+    /** Palabras que no dicen nada: se quitan de la busqueda (salvo que no quede otra cosa). */
+    private static final String[] STOP = {"de", "del", "la", "el", "los", "las", "un", "una", "y", "o", "a", "al", "en", "para", "con",
+            "por", "mi", "mis", "que", "como", "se", "me", "lo", "le", "es", "quiero", "puedo", "hay", "donde",
+            "the", "of", "to", "an", "and", "or", "my", "in", "on", "for", "how", "is", "it", "i", "do", "does", "can", "want", "where",
+            "der", "die", "das", "und", "oder", "zu", "mit", "den", "dem", "ein", "eine", "wie", "ich", "ist", "kann", "man", "wo"};
+
+    /**
+     * Palabras de accion o de relleno de las frases corrientes: no se exigen (el ajuste no las lleva), pero suben a quien
+     * las tiene en el titulo o en sus palabras clave ("cambiar de teclado", "quitar sonido"). Enteras, sin tildes.
+     */
+    private static final String[] WEAK = {
+            "poner", "pon", "ponle", "pongo", "usar", "usa", "hacer", "haz", "hago", "elegir", "escoger", "ajustar", "sin", "no", "mas",
+            "menos", "muy", "teclado", "teclados",
+            "turn", "off", "enable", "disable", "activate", "deactivate", "change", "set", "configure", "use", "make", "switch", "remove",
+            "delete", "add", "stop", "get", "put", "without", "not", "more", "less", "keyboard", "keyboards",
+            "ausschalten", "einschalten", "abschalten", "anschalten", "ausmachen", "anmachen", "aktivieren", "deaktivieren", "andern",
+            "wechseln", "einstellen", "stellen", "machen", "verwenden", "benutzen", "nutzen", "entfernen", "loschen", "aus", "ohne",
+            "nicht", "kein", "keine", "mehr", "weniger", "tastatur"};
+
+    /** Lo mismo por su raiz, para las formas de los verbos en español (desactivar, desactiva, desactivo, desactivado…). */
+    private static final String[] WEAK_STEMS = {"activ", "desactiv", "apag", "encend", "enciend", "prend", "quit", "cambi", "configur",
+            "habilit", "deshabilit", "inhabilit", "elimin", "borr"};
 
     /** Minusculas sin tildes ni marcas; todo lo que no es letra o cifra pasa a ser un espacio. */
     static String normalize(String s) {
@@ -101,43 +137,88 @@ final class SettingsSearch {
         return w;
     }
 
-    private static boolean stop(String w) {
-        for (String s : STOP) if (s.equals(w)) return true;
+    private static boolean in(String[] list, String w) {
+        for (String s : list) if (s.equals(w)) return true;
         return false;
     }
 
-    /** Palabras utiles de la busqueda: sin articulos ni preposiciones, salvo que no quede otra cosa. */
-    static String[] queryWords(String raw) {
+    /** True si la palabra (normalizada, sin reducir) es de las que no se exigen: un verbo de accion, "sin", "teclado"… */
+    static boolean weak(String w) {
+        if (in(WEAK, w)) return true;
+        for (String s : WEAK_STEMS) if (w.length() > s.length() && w.startsWith(s)) return true;
+        return false;
+    }
+
+    /**
+     * Palabras de la busqueda, ya reducidas: en [0] las que el ajuste tiene que llevar y en [1] las que solo suman.
+     * Fuera articulos y preposiciones; las de accion pasan a [1] salvo que no haya otras (entonces se exigen todas).
+     */
+    static String[][] queryWords(String raw) {
         String[] all = normalize(raw).split(" ");
-        List<String> out = new ArrayList<>();
-        for (String w : all) if (!w.isEmpty() && !stop(w)) out.add(stem(w));
-        if (out.isEmpty()) for (String w : all) if (!w.isEmpty()) out.add(stem(w));
-        return out.toArray(new String[0]);
+        List<String> must = new ArrayList<>(), bonus = new ArrayList<>();
+        for (String w : all) {
+            if (w.isEmpty() || in(STOP, w)) continue;
+            (weak(w) ? bonus : must).add(stem(w));
+        }
+        if (must.isEmpty()) {
+            must = bonus;
+            bonus = new ArrayList<>();
+        }
+        if (must.isEmpty()) for (String w : all) if (!w.isEmpty()) must.add(stem(w));
+        return new String[][]{must.toArray(new String[0]), bonus.toArray(new String[0])};
     }
 
     /** Busca en las entradas; con {@code limit} > 0 se queda con las mejores. */
     static Result search(List<Entry> entries, String raw, int limit) {
-        String[] q = queryWords(raw);
-        if (q.length == 0) return new Result(new ArrayList<Hit>(), false);
+        String[][] words = queryWords(raw);
+        String[] q = words[0];
+        if (q.length == 0) return new Result(new ArrayList<Hit>(), false, false);
         String phrase = normalize(raw);
-        List<Hit> hits = collect(entries, q, phrase, false);
+        List<Hit> hits = collect(entries, q, words[1], phrase, false);
         boolean fuzzy = false;
         if (hits.isEmpty()) {
-            hits = collect(entries, q, phrase, true);
+            hits = collect(entries, q, words[1], phrase, true);
             fuzzy = !hits.isEmpty();
         }
+        if (hits.isEmpty() && q.length > 1) {
+            // Una palabra que no esta en ningun ajuste (un verbo raro, un nombre) no deja la busqueda en blanco: se
+            // busca con las demas y se avisa de que el resultado es solo parecido
+            List<String> known = new ArrayList<>();
+            for (String w : q) if (anywhere(entries, w)) known.add(w);
+            if (!known.isEmpty() && known.size() < q.length) {
+                hits = collect(entries, known.toArray(new String[0]), words[1], phrase, false);
+                fuzzy = !hits.isEmpty();
+            }
+        }
+        // Lo de Ayuda va detras de los ajustes y las paginas, salvo cuando es lo unico que coincide por titulo o palabra
+        // clave: una pregunta tecleada tal cual no se queda debajo de un ajuste que solo la menciona
+        boolean strongHelp = false, strongMain = false;
+        for (Hit h : hits) {
+            if (!h.strong) continue;
+            if (h.entry.kind == KIND_HELP) strongHelp = true; else strongMain = true;
+        }
+        final boolean helpFirst = strongHelp && !strongMain;
         Collections.sort(hits, new Comparator<Hit>() {
             @Override public int compare(Hit a, Hit b) {
-                int ka = a.entry.kind == KIND_HELP ? 1 : 0, kb = b.entry.kind == KIND_HELP ? 1 : 0;
-                if (ka != kb) return ka - kb;            // lo de Ayuda, siempre detras de los ajustes y las paginas
+                int ka = (a.entry.kind == KIND_HELP) == helpFirst ? 0 : 1, kb = (b.entry.kind == KIND_HELP) == helpFirst ? 0 : 1;
+                if (ka != kb) return ka - kb;
                 return b.score - a.score;                // Collections.sort es estable: a igualdad, el orden de las paginas
             }
         });
         if (limit > 0 && hits.size() > limit) hits = new ArrayList<>(hits.subList(0, limit));
-        return new Result(hits, fuzzy);
+        return new Result(hits, fuzzy, helpFirst);
     }
 
-    private static List<Hit> collect(List<Entry> entries, String[] q, String phrase, boolean fuzzy) {
+    private static boolean anywhere(List<Entry> entries, String w) {
+        for (Entry e : entries) if (score(e, w) > 0) return true;
+        return false;
+    }
+
+    /**
+     * Entradas que llevan TODAS las palabras de {@code q}. Las de {@code bonus} no se exigen: suman solo si estan en el
+     * titulo o en las palabras clave.
+     */
+    private static List<Hit> collect(List<Entry> entries, String[] q, String[] bonus, String phrase, boolean fuzzy) {
         List<Hit> hits = new ArrayList<>();
         for (Entry e : entries) {
             int total = 0;
@@ -149,39 +230,67 @@ final class SettingsSearch {
                 total += s;
             }
             if (!all) continue;
+            for (String w : bonus) {
+                int s = score(e, w);
+                if (s >= 6) total += s;
+            }
             if (!fuzzy) {
                 if (e.titleNorm.equals(phrase)) total += 30;
                 else if (e.titleNorm.startsWith(phrase)) total += 20;
                 else if ((" " + e.titleNorm + " ").contains(" " + phrase + " ")) total += 10;
             }
             if (strong) total += 100;                    // algo coincide en titulo o palabras clave: por delante de lo que solo lo menciona
-            hits.add(new Hit(e, total));
+            hits.add(new Hit(e, total, strong));
         }
         return hits;
     }
 
-    /** Puntos de una palabra buscada en una entrada: titulo 12/10, palabra clave 8/6, explicacion 3/2 (igual / empieza por). */
+    /**
+     * La misma palabra, tambien cuando una es el singular en -e de la otra: el indice guarda "dobles" como "dobl" y
+     * "ajustes" como "ajust", y quien teclea "doble" o "ajuste" (o va por "ingle" camino de "ingles") busca lo mismo.
+     */
+    static boolean same(String t, String w) {
+        if (t.equals(w)) return true;
+        String longer = t.length() > w.length() ? t : w, shorter = longer == t ? w : t;
+        return longer.length() >= 5 && longer.length() == shorter.length() + 1 && longer.charAt(longer.length() - 1) == 'e'
+                && longer.startsWith(shorter);
+    }
+
+    /**
+     * Puntos de una palabra buscada en una entrada (igual / empieza por): titulo 12/10, palabra clave en el idioma de
+     * la app 8/6, palabra clave en otro idioma 5/4, explicacion 3/2. Con menos de cuatro letras no vale el "empieza por"
+     * ni en la explicacion ni en las palabras clave de otro idioma ("sol" no es "solo"; "tip" no es "Tippfehler").
+     */
     private static int score(Entry e, String w) {
         int best = 0;
         for (String t : e.title) {
-            if (t.equals(w)) return 12;
+            if (same(t, w)) return 12;
             if (t.startsWith(w)) best = Math.max(best, 10);
         }
         if (best > 0) return best;
         for (String t : e.keys) {
-            if (t.equals(w)) return 8;
+            if (same(t, w)) return 8;
             if (t.startsWith(w)) best = Math.max(best, 6);
+        }
+        if (best > 0) return best;
+        boolean prefix = w.length() >= 4;
+        for (String t : e.other) {
+            if (same(t, w)) return 5;
+            if (prefix && t.startsWith(w)) best = Math.max(best, 4);
         }
         if (best > 0) return best;
         if (w.length() < 3) return 0;                    // dos letras sueltas en una explicacion no dicen nada
         for (String t : e.body) {
-            if (t.equals(w)) return 3;
-            if (t.startsWith(w)) best = Math.max(best, 2);
+            if (same(t, w)) return 3;
+            if (prefix && t.startsWith(w)) best = Math.max(best, 2);
         }
         return best;
     }
 
-    /** Lo mismo con una errata de margen, solo en titulo y palabras clave y con palabras de cinco letras o mas. */
+    /**
+     * Lo mismo con una errata de margen, solo en el titulo y en las palabras clave del idioma de la app (contra las de
+     * otros idiomas, "gemma" se parecia a "german" e "ingle" a "single") y con palabras de cinco letras o mas.
+     */
     private static int fuzzyScore(Entry e, String w) {
         int exact = score(e, w);
         if (exact > 0) return exact;

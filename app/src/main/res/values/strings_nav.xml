@@ -37,6 +37,7 @@
     <string name="nav_value_on">On</string>
     <string name="nav_value_off">Off</string>
     <string name="nav_results_help">In Help</string>
+    <string name="nav_results_settings">In settings</string>
     <string name="nav_results_similar">Nothing has that exact word. These look similar:</string>
     <string name="nav_none_title">Nothing found for “%1$s”</string>
     <string name="nav_none_try">Try one of these words</string>
@@ -107,6 +108,12 @@
     <string name="nav_ai_url_help">On your computer, something like http://192.168.1.20:11434/v1. For a cloud service, the address the service gives you; it almost always ends in /v1.</string>
     <string name="nav_ai_key_label">Key (only if the service asks for one)</string>
     <string name="nav_ai_model_label">Model name</string>
+    <string name="nav_ai_local_models">Models on this phone</string>
+    <string name="nav_ai_local_models_some">Downloaded: %1$d · %2$s.</string>
+    <string name="nav_ai_local_models_none">None downloaded.</string>
+    <string name="nav_ai_local_models_hint">Not used while the assistant runs on your server, but they still take up space.</string>
+    <string name="nav_ai_local_models_show">Tap to show them</string>
+    <string name="nav_ai_local_models_hide">Tap to hide them</string>
 
     <!-- Short explanations (one idea per row); the old long one still feeds the search -->
     <string name="nav_s_autocorrect">Up to three words above the keys; tap one to use it.</string>

@@ -2,7 +2,7 @@
 <!-- Palabras por las que el buscador encuentra cada ajuste: lo que la gente teclea de verdad (sinonimos, verbos,
      nombres de otros teclados). No se muestran. El buscador las lee en los tres idiomas a la vez. -->
 <resources>
-    <string name="kw_theme">tema temas color colores apariencia aspecto diseño fondo oscuro claro modo oscuro modo noche estilo skin</string>
+    <string name="kw_theme">tema temas color colores apariencia aspecto diseño fondo oscuro claro modo oscuro modo noche día modo día estilo skin</string>
     <string name="kw_saber">estela rastro trazo sable de luz color del trazo color de la estela línea</string>
     <string name="kw_toolbar">barra de herramientas iconos botones de arriba emoji engrane quitar barra</string>
     <string name="kw_height">altura alto tamaño grande pequeño chico más grande más chico agrandar achicar teclas grandes teclas pequeñas</string>
@@ -26,13 +26,13 @@
     <string name="kw_learn">aprender palabras nuevas aprendizaje recordar palabras</string>
     <string name="kw_learn_uses">cuántas veces recordar palabra aprendizaje usos</string>
     <string name="kw_starwars">star wars palabras nombres jedi sith galaxia diccionario starwars guerra de las galaxias</string>
-    <string name="kw_learned">diccionario personal palabras aprendidas mis palabras vocabulario olvidar borrar palabras quitar palabra agregar palabra añadir palabra historial olvidar todo</string>
+    <string name="kw_learned">diccionario personal palabras aprendidas mis palabras vocabulario olvidar borrar palabras quitar palabra eliminar palabra agregar palabra añadir palabra historial olvidar todo</string>
     <string name="kw_shortcuts">atajos de texto atajo abreviaturas abreviatura reemplazo sustitución texto rápido frases guardadas</string>
     <string name="kw_glide">deslizar deslizando deslizamiento swipe glide gesto gestos escribir sin levantar el dedo trazo</string>
     <string name="kw_space_slide">espacio barra espaciadora cursor mover el cursor deslizar el espacio</string>
     <string name="kw_preview">burbuja ampliar tecla globo emergente vista previa de la tecla</string>
     <string name="kw_longpress">pulsación larga mantener pulsado tiempo retardo demora toque largo</string>
-    <string name="kw_sound">sonido sonidos ruido clic silencio silenciar tono audio quitar sonido</string>
+    <string name="kw_sound">sonido sonidos ruido clic silencio silenciar mudo tono audio quitar sonido</string>
     <string name="kw_custom_sound">sonido personalizado audio propio elegir sonido tono archivo</string>
     <string name="kw_volume">volumen fuerte bajo subir bajar sonido</string>
     <string name="kw_vibrate">vibración vibrar vibra háptica respuesta táctil quitar vibración</string>
@@ -53,4 +53,7 @@
     <string name="kw_switch">cambiar de teclado volver a samsung teclado de antes otro teclado quitar teclado selector desactivar activado activar</string>
     <string name="kw_about">acerca de versión licencias créditos compatibilidad</string>
     <string name="kw_tricks">trucos gestos consejos atajos del teclado</string>
+    <string name="kw_accent">tilde tildes acento acentos diéresis vocal acentuada</string>
+    <string name="kw_enye">eñe ñ letra eñe</string>
+    <string name="kw_flip">tapa pantalla de fuera pantalla exterior cubierta flip cerrado</string>
 </resources>

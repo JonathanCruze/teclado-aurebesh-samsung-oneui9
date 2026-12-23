@@ -48,7 +48,7 @@ final class AiSettingsCard {
 
     /** Partes de la tarjeta a las que la pantalla de ajustes puede llevar (buscador y accesos rapidos). */
     static final String PART_MODE = "mode", PART_MODELS = "models", PART_SERVER = "server",
-            PART_LOCAL_ROW = "local_row", PART_REMOTE_ROW = "remote_row";
+            PART_LOCAL_ROW = "local_row", PART_REMOTE_ROW = "remote_row", PART_MODELS_TOGGLE = "models_toggle";
 
     /** La vista de una parte de la tarjeta: donde se elige el motor, el bloque de modelos, el del servidor o cada opcion. */
     static View part(View card, String name) {
@@ -60,8 +60,17 @@ final class AiSettingsCard {
             case PART_SERVER: return c.server;
             case PART_LOCAL_ROW: return c.localRow;
             case PART_REMOTE_ROW: return c.remoteRow;
+            case PART_MODELS_TOGGLE: return c.localToggle;
             default: return card;
         }
+    }
+
+    /**
+     * Deja a la vista los modelos del telefono aunque el motor elegido sea el servidor propio (ahi van plegados tras
+     * la fila "Modelos en este telefono"): para verlos y borrarlos sin tener que cambiar de motor.
+     */
+    static void showModels(View card) {
+        if (card instanceof Card) ((Card) card).setLocalOpen(true);
     }
 
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
@@ -117,7 +126,11 @@ final class AiSettingsCard {
         private final ProgressBar importBar;
         private final LinearLayout mode;                 // "Donde se ejecuta la IA" con sus dos opciones
         private final View localRow, remoteRow;
-        private final LinearLayout local;                // todo lo del modelo en el telefono: solo se ve con esa opcion
+        private final LinearLayout local;                // todo lo del modelo en el telefono: con esa opcion, o desplegado desde localToggle
+        private final LinearLayout localToggle;          // con servidor propio: "Modelos en este telefono", que despliega ese bloque
+        private final TextView localToggleSub;
+        private final android.widget.ImageView localChevron;
+        private boolean localOpen;                       // con servidor propio: el bloque de modelos esta desplegado
         private final LinearLayout server;               // los campos del servidor: solo se ven con esa opcion
         private final EditText url, key, model;
         private final TextView testResult;
@@ -237,7 +250,6 @@ final class AiSettingsCard {
             LinearLayout.LayoutParams ib = new LinearLayout.LayoutParams(MATCH, px(4));
             ib.leftMargin = px(18); ib.rightMargin = px(18); ib.bottomMargin = px(10);
             local.addView(importBar, ib);
-            addView(local, new LinearLayout.LayoutParams(MATCH, WRAP));
 
             // Servidor propio
             server = new LinearLayout(a);
@@ -283,6 +295,34 @@ final class AiSettingsCard {
             tp.topMargin = px(10);
             server.addView(testRow, tp);
             addView(server, new LinearLayout.LayoutParams(MATCH, WRAP));
+
+            // Con servidor propio los modelos ya descargados siguen en el telefono (cientos de MB): una fila los cuenta
+            // y despliega su bloque, para verlos y borrarlos sin cambiar de motor. Antes no habia forma de llegar a ellos
+            localToggle = new LinearLayout(a);
+            localToggle.setOrientation(VERTICAL);
+            localToggle.addView(dividerLine(), new LinearLayout.LayoutParams(MATCH, Math.max(1, px(1))));
+            LinearLayout toggleRow = new LinearLayout(a);
+            toggleRow.setOrientation(HORIZONTAL);
+            toggleRow.setGravity(Gravity.CENTER_VERTICAL);
+            toggleRow.setMinimumHeight(px(56));
+            toggleRow.setPadding(px(18), px(10), px(14), px(10));
+            toggleRow.setBackground(ripple(0));
+            LinearLayout toggleCol = new LinearLayout(a);
+            toggleCol.setOrientation(VERTICAL);
+            toggleCol.addView(text(a.getString(R.string.nav_ai_local_models), 15, ink, true), new LinearLayout.LayoutParams(MATCH, WRAP));
+            localToggleSub = text("", 13, secondary, false);
+            toggleCol.addView(localToggleSub, new LinearLayout.LayoutParams(MATCH, WRAP));
+            toggleRow.addView(toggleCol, new LinearLayout.LayoutParams(0, WRAP, 1f));
+            localChevron = new android.widget.ImageView(a);
+            localChevron.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            toggleRow.addView(localChevron, new LinearLayout.LayoutParams(px(24), px(24)));
+            MainActivity.a11y(toggleRow, Button.class, false, null);
+            toggleRow.setOnClickListener(new OnClickListener() {
+                @Override public void onClick(View v) { setLocalOpen(!localOpen); }
+            });
+            localToggle.addView(toggleRow, new LinearLayout.LayoutParams(MATCH, WRAP));
+            addView(localToggle, new LinearLayout.LayoutParams(MATCH, WRAP));
+            addView(local, new LinearLayout.LayoutParams(MATCH, WRAP));
             addView(dividerLine(), new LinearLayout.LayoutParams(MATCH, Math.max(1, px(1))));
 
             // Privacidad
@@ -301,10 +341,14 @@ final class AiSettingsCard {
             boolean remote = AiModels.remote(a);
             localRadio.setChecked(!remote);
             remoteRadio.setChecked(remote);
-            // El bloque de la otra opcion se quita de la vista (antes el del servidor solo se atenuaba, y seguia editable)
-            local.setVisibility(remote ? GONE : VISIBLE);
+            // El bloque de la otra opcion se quita de la vista (antes el del servidor solo se atenuaba, y seguia editable).
+            // Con servidor propio, el de los modelos queda plegado tras su fila: lo descargado se puede ver y borrar
+            if (!remote) localOpen = false;
+            local.setVisibility(!remote || localOpen ? VISIBLE : GONE);
             server.setVisibility(remote ? VISIBLE : GONE);
+            localToggle.setVisibility(remote ? VISIBLE : GONE);
             stepLine.setText(AiModels.localAvailable(a) ? R.string.ai_models_ready : R.string.ai_models_step);
+            stepLine.setVisibility(remote ? GONE : VISIBLE);   // "pulsa ✦" y "toca Descargar" hablan del motor del telefono
             filling = true;
             setIfDifferent(url, AiModels.remoteUrl(a));
             setIfDifferent(key, AiModels.remoteKey(a));
@@ -312,9 +356,26 @@ final class AiSettingsCard {
             filling = false;
             models.removeAllViews();
             List<AiModels.Entry> entries = AiModels.entries(a);
+            int installed = 0;
+            long bytes = 0;
             for (int i = 0; i < entries.size(); i++) {
                 models.addView(new ModelRow(entries.get(i)), new LinearLayout.LayoutParams(MATCH, WRAP));
+                if (entries.get(i).installed) { installed++; bytes += entries.get(i).size; }
             }
+            String sub = installed == 0 ? a.getString(R.string.nav_ai_local_models_none)
+                    : a.getString(R.string.nav_ai_local_models_some, installed, AiModels.sizeLabel(bytes))
+                    + " " + a.getString(R.string.nav_ai_local_models_hint);
+            localToggleSub.setText(sub);
+            localChevron.setImageDrawable(UiIcons.drawable(localOpen ? UiIcons.CHEVRON_UP : UiIcons.CHEVRON_DOWN, secondary, px(22)));
+            localToggle.getChildAt(1).setContentDescription(a.getString(R.string.nav_ai_local_models) + ". " + sub + ". "
+                    + a.getString(localOpen ? R.string.nav_ai_local_models_hide : R.string.nav_ai_local_models_show));
+        }
+
+        /** Con servidor propio: despliega o pliega el bloque de los modelos del telefono. */
+        void setLocalOpen(boolean open) {
+            if (!AiModels.remote(a) || localOpen == open) return;
+            localOpen = open;
+            refresh();
         }
 
         void importing(boolean on, long done, long total) {
@@ -461,7 +522,8 @@ final class AiSettingsCard {
                 buttons.removeAllViews();
                 bar.setVisibility(GONE);
                 if (entry.installed) {
-                    state.setText(entry.selected ? R.string.ai_in_use : R.string.ai_ready);
+                    // "En uso" solo si el asistente va de verdad por el telefono (con servidor propio el modelo esta, pero no se usa)
+                    state.setText(entry.selected && !AiModels.remote(a) ? R.string.ai_in_use : R.string.ai_ready);
                     if (!entry.selected) {
                         Button use = button(R.string.ai_use, true);
                         use.setOnClickListener(new OnClickListener() {
@@ -641,10 +703,15 @@ final class AiSettingsCard {
             return e;
         }
 
-        /** Etiqueta fija de un campo; tocarla le da el foco, y los lectores de pantalla la leen como su nombre. */
+        /**
+         * Etiqueta fija de un campo: los lectores de pantalla la leen como su nombre (labelFor). No se le pone
+         * contentDescription al campo: en uno editable se diria EN LUGAR de lo escrito (la direccion guardada no se oia).
+         */
         private TextView label(int res, EditText forField) {
             TextView t = text(a.getString(res), 13, ink, true);
-            forField.setContentDescription(a.getString(res));
+            if (forField.getId() == View.NO_ID) forField.setId(View.generateViewId());
+            forField.setSaveEnabled(false);              // su texto sale de las preferencias, no del estado guardado por id
+            t.setLabelFor(forField.getId());
             return t;
         }
 

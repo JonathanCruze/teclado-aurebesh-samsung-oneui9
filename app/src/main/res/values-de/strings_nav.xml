@@ -37,6 +37,7 @@
     <string name="nav_value_on">An</string>
     <string name="nav_value_off">Aus</string>
     <string name="nav_results_help">In der Hilfe</string>
+    <string name="nav_results_settings">In den Einstellungen</string>
     <string name="nav_results_similar">Nichts mit genau diesem Wort. Das hier ist ähnlich:</string>
     <string name="nav_none_title">Nichts gefunden für „%1$s“</string>
     <string name="nav_none_try">Versuch es mit einem dieser Wörter</string>
@@ -107,6 +108,12 @@
     <string name="nav_ai_url_help">Auf deinem Computer etwa http://192.168.1.20:11434/v1. Bei einem Cloud-Dienst die Adresse, die der Dienst dir nennt; sie endet fast immer auf /v1.</string>
     <string name="nav_ai_key_label">Schlüssel (nur wenn der Dienst ihn verlangt)</string>
     <string name="nav_ai_model_label">Name des Modells</string>
+    <string name="nav_ai_local_models">Modelle auf diesem Telefon</string>
+    <string name="nav_ai_local_models_some">Heruntergeladen: %1$d · %2$s.</string>
+    <string name="nav_ai_local_models_none">Keine heruntergeladen.</string>
+    <string name="nav_ai_local_models_hint">Sie werden nicht verwendet, solange der Assistent über deinen Server läuft, belegen aber weiter Speicher.</string>
+    <string name="nav_ai_local_models_show">Tippe, um sie anzuzeigen</string>
+    <string name="nav_ai_local_models_hide">Tippe, um sie auszublenden</string>
 
     <!-- Kurze Erklärungen (eine Idee pro Zeile); die alte lange dient weiter der Suche -->
     <string name="nav_s_autocorrect">Bis zu drei Wörter über den Tasten; tippe eins an, um es zu nehmen.</string>

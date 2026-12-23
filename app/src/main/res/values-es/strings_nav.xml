@@ -37,6 +37,7 @@
     <string name="nav_value_on">Activado</string>
     <string name="nav_value_off">Desactivado</string>
     <string name="nav_results_help">En Ayuda</string>
+    <string name="nav_results_settings">En los ajustes</string>
     <string name="nav_results_similar">No hay nada con esa palabra exacta. Esto se parece:</string>
     <string name="nav_none_title">No encontré «%1$s»</string>
     <string name="nav_none_try">Prueba con una de estas palabras</string>
@@ -107,6 +108,12 @@
     <string name="nav_ai_url_help">En tu computadora, algo como http://192.168.1.20:11434/v1. En un servicio en la nube, la dirección que te da el servicio; casi siempre termina en /v1.</string>
     <string name="nav_ai_key_label">Clave (solo si el servicio la pide)</string>
     <string name="nav_ai_model_label">Nombre del modelo</string>
+    <string name="nav_ai_local_models">Modelos en este teléfono</string>
+    <string name="nav_ai_local_models_some">Descargados: %1$d · %2$s.</string>
+    <string name="nav_ai_local_models_none">Ninguno descargado.</string>
+    <string name="nav_ai_local_models_hint">No se usan mientras el asistente va por tu servidor, pero siguen ocupando espacio.</string>
+    <string name="nav_ai_local_models_show">Toca para verlos</string>
+    <string name="nav_ai_local_models_hide">Toca para ocultarlos</string>
 
     <!-- Explicaciones cortas (una idea por fila); la larga de antes sigue sirviendo al buscador -->
     <string name="nav_s_autocorrect">Hasta tres palabras sobre las teclas; toca una para usarla.</string>

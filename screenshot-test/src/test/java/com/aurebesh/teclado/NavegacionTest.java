@@ -147,6 +147,16 @@ public class NavegacionTest {
         return true;
     }
 
+    /** Opacidad con que se ve una vista dentro de su fila: la suya por la de cada contenedor hasta la fila. */
+    private static float effectiveAlpha(View v, View row) {
+        float alpha = 1f;
+        for (View p = v; p != null; p = p.getParent() instanceof View ? (View) p.getParent() : null) {
+            alpha *= p.getAlpha();
+            if (p == row) break;
+        }
+        return alpha;
+    }
+
     private static TextView visibleText(MainActivity a, String s) {
         for (View v : all(a.getWindow().getDecorView())) {
             if (v instanceof TextView && s.equals(((TextView) v).getText().toString()) && shown(v)) return (TextView) v;
@@ -889,13 +899,21 @@ public class NavegacionTest {
         Prefs.get(app).edit().putBoolean(Prefs.SOUND, false).apply();
         idle();
         assertFalse("sin sonido, el volumen no responde", volume.isEnabled());
-        assertTrue("y se atenua", volume.getAlpha() < 0.6f);
+        // Se atenuan sus controles y su explicacion; el titulo, que dice QUE ajuste no responde, se queda legible
+        // (antes se atenuaba la fila entera y el titulo quedaba por debajo de 3:1 en cinco temas)
+        View volumeBar = null, volumeTitle = null;
+        for (View v : all(volume)) {
+            if (v instanceof android.widget.SeekBar) volumeBar = v;
+            if (v instanceof TextView && a.getString(R.string.aj_volume).contentEquals(((TextView) v).getText())) volumeTitle = v;
+        }
+        assertTrue("y se atenua", effectiveAlpha(volumeBar, volume) < 0.6f);
+        assertEquals("su titulo no", 1f, effectiveAlpha(volumeTitle, volume), 0.001f);
         assertNotNull("y dice que hay que activar antes", visibleText(a, needsSound));
         assertTrue("la vibracion no depende del sonido", intensity.isEnabled());
         Prefs.get(app).edit().putBoolean(Prefs.SOUND, true).putBoolean(Prefs.VIBRATE, false).apply();
         idle();
         assertTrue(volume.isEnabled());
-        assertEquals(1f, volume.getAlpha(), 0.001f);
+        assertEquals(1f, effectiveAlpha(volumeBar, volume), 0.001f);
         assertFalse(intensity.isEnabled());
         a.closePage(false);
         // La correccion automatica no hace nada sin las sugerencias: la fila lo dice
@@ -937,7 +955,12 @@ public class NavegacionTest {
             if (!(v instanceof EditText)) continue;
             fields++;
             assertTrue("campo de 48 dp", v.getHeight() >= Math.round(48 * dp) - 1);
-            assertNotNull("el campo lleva nombre para el lector de pantalla", v.getContentDescription());
+            // El nombre llega por su etiqueta fija (labelFor), no por contentDescription: en un campo editable el
+            // lector de pantalla diria la descripcion EN LUGAR de lo escrito
+            boolean named = false;
+            for (View label : all(serverB)) if (v.getId() != View.NO_ID && label.getLabelFor() == v.getId()) named = true;
+            assertTrue("el campo lleva nombre para el lector de pantalla", named);
+            assertTrue("y su nombre no tapa lo escrito", v.getContentDescription() == null);
         }
         assertEquals(3, fields);
     }

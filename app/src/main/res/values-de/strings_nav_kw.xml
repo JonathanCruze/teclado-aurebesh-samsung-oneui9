@@ -2,7 +2,7 @@
 <!-- Wörter, mit denen die Suche jede Einstellung findet: was Leute wirklich tippen (Synonyme, Verben, Namen aus
      anderen Tastaturen). Werden nie angezeigt. Die Suche liest sie in allen drei Sprachen zugleich. -->
 <resources>
-    <string name="kw_theme">design thema themen farbe farben aussehen hintergrund dunkel hell dunkelmodus dunkler modus nachtmodus stil</string>
+    <string name="kw_theme">design thema themen farbe farben aussehen hintergrund dunkel hell dunkelmodus dunkler modus nachtmodus tagmodus stil</string>
     <string name="kw_saber">spur wischspur lichtschwert farbe der spur linie</string>
     <string name="kw_toolbar">symbolleiste leiste werkzeuge symbole obere tasten emoji zahnrad leiste entfernen</string>
     <string name="kw_height">höhe größe größer kleiner höher niedriger tastaturhöhe große tasten kleine tasten</string>
@@ -53,4 +53,7 @@
     <string name="kw_switch">tastatur wechseln zurück zu samsung vorherige tastatur andere tastatur tastatur entfernen auswahl ausschalten aktiviert aktivieren</string>
     <string name="kw_about">über version lizenzen danksagung kompatibilität</string>
     <string name="kw_tricks">tricks tipps gesten tastenkürzel</string>
+    <string name="kw_accent">akzent akzente umlaut umlaute tilde</string>
+    <string name="kw_enye">ß eszett scharfes s ñ</string>
+    <string name="kw_flip">außendisplay frontdisplay cover zugeklappt flip außen</string>
 </resources>

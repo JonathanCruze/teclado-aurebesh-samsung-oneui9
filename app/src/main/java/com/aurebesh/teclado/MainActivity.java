@@ -65,14 +65,17 @@ import org.json.JSONObject;
  * <p>
  * El buscador ({@link SettingsSearch}) es la entrada principal: compara palabra por palabra, sin tildes ni mayusculas,
  * con singular y plural igualados y una errata de margen, contra el titulo, las palabras clave (strings_nav_kw.xml, en
- * los tres idiomas a la vez) y la explicacion de cada ajuste, de cada pagina y de cada texto de Ayuda. Cada resultado
- * dice donde esta ("Tema y colores › Estela al deslizar") y como esta ahora; al tocarlo se abre su pagina, se baja
- * hasta el control y se resalta un momento. Sin resultados ofrece palabras para probar y las paginas como botones.
+ * los tres idiomas a la vez; las del idioma de la app pesan mas) y la explicacion de cada ajuste, de cada pagina y de
+ * cada texto de Ayuda. Los verbos de las frases corrientes ("desactivar corrector") no se le exigen al ajuste. Cada
+ * resultado dice donde esta ("Tema y colores › Estela al deslizar") y como esta ahora; al tocarlo se abre su pagina,
+ * se baja hasta el control y se resalta un momento. Sin resultados ofrece palabras para probar y las paginas como
+ * botones.
  * <p>
  * Cada pagina se abre dentro de esta misma Activity y se construye al abrirla (o cuando el buscador necesita sus filas).
  * Arriba, siempre a la vista: flecha atras, titulo, lupa y, si la pagina no cabe entera, el indice de sus secciones.
- * Los enlaces entre paginas apilan la de origen: Atras vuelve a ella y al mismo punto. La pagina abierta, la fila que
- * estaba arriba, la pila y la busqueda sobreviven al giro y al cambio de tema.
+ * Los enlaces entre paginas apilan la de origen: Atras vuelve a ella y al mismo punto. La lupa de una pagina lleva al
+ * buscador de la principal y la deja apuntada: Atras, sin busqueda a la vista, vuelve a ella. La pagina abierta, la
+ * fila que estaba arriba, la pila, lo desplegado en Ayuda y la busqueda sobreviven al giro y al cambio de tema.
  * <p>
  * Anclado abajo, sobre la barra de navegacion del sistema y presente en la principal y en todas las paginas, va el
  * panel de prueba: una barra fina que, al tocarla, despliega la copia funcional del teclado con un campo de una linea
@@ -170,6 +173,7 @@ public final class MainActivity extends Activity {
         LinearLayout body;                               // columna con las tarjetas de la pagina; null hasta construirse
         View row;                                        // fila de la lista principal
         TextView summary;                                // resumen de una linea bajo el titulo de la fila
+        boolean split;                                   // en pantalla ancha, sus grupos van en dos columnas
         final java.util.List<View> sections = new java.util.ArrayList<>();        // primer elemento de cada grupo con rotulo
         final java.util.List<String> sectionNames = new java.util.ArrayList<>();  // su nombre corto en el indice
         Page(String key, int titleRes, int icon) { this.key = key; this.titleRes = titleRes; this.icon = icon; }
@@ -182,6 +186,20 @@ public final class MainActivity extends Activity {
     private int pendingPageRowOffset;
     /** Por donde se vino: paginas desde las que se abrio otra con un enlace (pagina y desplazamiento); Atras las recorre. */
     private final java.util.ArrayList<Object[]> backStack = new java.util.ArrayList<>();
+
+    /** Donde se estaba al tocar la lupa de una pagina: la pagina, su desplazamiento y su pila de vuelta. */
+    private static final class Origin {
+        final Page page;
+        final int scrollY;
+        final java.util.ArrayList<Object[]> stack;
+        Origin(Page page, int scrollY, java.util.List<Object[]> stack) {
+            this.page = page; this.scrollY = scrollY; this.stack = new java.util.ArrayList<>(stack);
+        }
+    }
+    private Origin searchOrigin;                         // Atras en la principal, sin busqueda a la vista, vuelve a ella
+    /** Lo que estaba desplegado antes de rehacer la pantalla y aun hay que reponer: preguntas ("pagina fila") y los trucos. */
+    private final java.util.Set<String> pendingOpen = new java.util.HashSet<>();
+    private boolean pendingTricks;
 
     /** Cualquier cambio de preferencia (desde aqui, desde la copia del teclado o desde el IME) pone al dia la pantalla. */
     private final SharedPreferences.OnSharedPreferenceChangeListener summaryListener =
@@ -220,9 +238,11 @@ public final class MainActivity extends Activity {
         final Page page;
         final String id, label, group, text;
         int kind = SettingsSearch.KIND_SETTING;
-        String keywords = "";
+        String keywords = "";                            // en el idioma de la app
+        String otherKeywords = "";                       // en los otros dos idiomas: encuentran, pero pesan menos
         Object state;                                    // clave del interruptor, ChipGroup o Slider: de ahi sale el valor actual del resultado
         View alt;                                        // adonde llevar si la vista esta oculta (p. ej. el bloque del servidor)
+        View folded;                                     // lo que la fila despliega (la respuesta de una pregunta): a la vista = desplegada
         Runnable reveal;                                 // despliega lo que haga falta antes de bajar hasta la fila
         Runnable action;                                 // resultado que actua en vez de abrir una pagina (cambiar de teclado)
         Row(View view, Page page, String id, String label, String group, String text) {
@@ -261,6 +281,9 @@ public final class MainActivity extends Activity {
     private static final String STATE_PAGE_ROW = "page_row";
     private static final String STATE_PAGE_ROW_OFFSET = "page_row_offset";
     private static final String STATE_STACK = "page_stack";
+    private static final String STATE_SEARCH_FROM = "search_from";
+    private static final String STATE_OPEN_ROWS = "open_rows";
+    private static final String STATE_TRICKS = "tricks_open";
 
     /** Claves de las paginas (categorias), en el orden de la lista. */
     static final String PAGE_LEARN = "learn", PAGE_KEYS = "keys", PAGE_STYLE = "style", PAGE_SIZE = "size", PAGE_SMART = "smart",
@@ -359,6 +382,8 @@ public final class MainActivity extends Activity {
         // Pagina a abrir: la guardada antes del giro, o la que pide el engrane del teclado ("ai")
         String want = savedInstanceState != null ? savedInstanceState.getString(STATE_PAGE) : null;
         if (want == null && savedInstanceState == null) want = pageKeyFor(getIntent().getStringExtra("section"));   // solo la primera vez
+        java.util.ArrayList<Object[]> savedStack = new java.util.ArrayList<>();
+        Origin savedOrigin = null;
         if (savedInstanceState != null) {
             pendingHomeScroll = savedInstanceState.getInt(STATE_HOME_SCROLL, -1);
             pendingPageScroll = savedInstanceState.getInt(STATE_PAGE_SCROLL, -1);
@@ -367,17 +392,27 @@ public final class MainActivity extends Activity {
             String[] stack = savedInstanceState.getStringArray(STATE_STACK);   // "clave desplazamiento" por pagina
             if (stack != null) {
                 for (String e : stack) {
-                    int cut = e.lastIndexOf(' ');
-                    Page from = cut > 0 ? pages.get(e.substring(0, cut)) : null;
-                    if (from == null) continue;
-                    int y = 0;
-                    try { y = Integer.parseInt(e.substring(cut + 1)); } catch (NumberFormatException ignored) { }
-                    backStack.add(new Object[]{from, y});
+                    Object[] at = pageAt(e);
+                    if (at != null) savedStack.add(at);
                 }
             }
+            String[] open = savedInstanceState.getStringArray(STATE_OPEN_ROWS);
+            if (open != null) pendingOpen.addAll(java.util.Arrays.asList(open));   // buildPage las despliega al construir su pagina
+            pendingTricks = savedInstanceState.getBoolean(STATE_TRICKS, false);
+            Object[] from = pageAt(savedInstanceState.getString(STATE_SEARCH_FROM));
+            if (from != null) savedOrigin = new Origin((Page) from[0], (Integer) from[1], savedStack);
         }
         Page p = want == null ? null : pages.get(want);
-        if (p != null) openPage(p, false);
+        if (p != null) {
+            openPage(p, false);
+            backStack.addAll(savedStack);                // openPage la vacia: se repone despues (antes se perdia al girar)
+            restorePagePosition(p);
+        } else {
+            searchOrigin = savedOrigin;                  // se giro en la principal tras tocar la lupa de una pagina
+        }
+        // Lo guardado solo vale para la pagina recien repuesta: nunca para la siguiente que se abra (engrane del teclado)
+        pendingPageRow = null;
+        pendingPageScroll = -1;
         if (pendingHomeScroll > 0) {
             scroll.post(new Runnable() {
                 @Override public void run() { scroll.scrollTo(0, pendingHomeScroll); pendingHomeScroll = -1; }
@@ -389,6 +424,22 @@ public final class MainActivity extends Activity {
             @Override public boolean enPrincipal() { return openPage == null && query.isEmpty(); }
             @Override public View tecladoDePrueba() { return previewPanel; }
         });
+    }
+
+    /** Pagina y desplazamiento guardados como "clave desplazamiento" (pila de vuelta, origen de la lupa), o null. */
+    private Object[] pageAt(String saved) {
+        int cut = saved == null ? -1 : saved.lastIndexOf(' ');
+        Page from = cut > 0 ? pages.get(saved.substring(0, cut)) : null;
+        if (from == null) return null;
+        int y = 0;
+        try { y = Integer.parseInt(saved.substring(cut + 1)); } catch (NumberFormatException ignored) { }
+        return new Object[]{from, y};
+    }
+
+    private static String[] stackState(java.util.List<Object[]> stack) {
+        String[] out = new String[stack.size()];
+        for (int i = 0; i < out.length; i++) out[i] = ((Page) stack.get(i)[0]).key + " " + stack.get(i)[1];
+        return out;
     }
 
     /** Clave de pagina para el extra "section" del intent (el engrane del teclado manda "ai"; se aceptan las secciones antiguas). */
@@ -426,18 +477,28 @@ public final class MainActivity extends Activity {
         super.onSaveInstanceState(out);
         if (openPage != null) out.putString(STATE_PAGE, openPage.key);
         if (scroll != null) out.putInt(STATE_HOME_SCROLL, scroll.getScrollY());
-        if (pageScroll != null) out.putInt(STATE_PAGE_SCROLL, pageScroll.getScrollY());
         if (openPage != null) {
+            // Solo con una pagina abierta: el desplazamiento de una ya cerrada no debe quedar pendiente para otra
+            out.putInt(STATE_PAGE_SCROLL, pageScroll.getScrollY());
             // La fila que queda arriba: tras girar o cambiar de tema el alto de las filas cambia y los pixeles ya no valen
             Row top = topRow();
             if (top != null) {
                 out.putString(STATE_PAGE_ROW, top.id);
                 out.putInt(STATE_PAGE_ROW_OFFSET, pageScroll.getScrollY() - offsetInPage(top.view));
             }
-            String[] stack = new String[backStack.size()];
-            for (int i = 0; i < stack.length; i++) stack[i] = ((Page) backStack.get(i)[0]).key + " " + backStack.get(i)[1];
-            out.putStringArray(STATE_STACK, stack);
+            out.putStringArray(STATE_STACK, stackState(backStack));
+        } else if (searchOrigin != null) {
+            // En la principal tras la lupa de una pagina: Atras debe seguir volviendo a ella despues del giro
+            out.putString(STATE_SEARCH_FROM, searchOrigin.page.key + " " + searchOrigin.scrollY);
+            out.putStringArray(STATE_STACK, stackState(searchOrigin.stack));
         }
+        // Lo desplegado (respuestas de Ayuda, trucos): lo que se estaba leyendo no se pliega al girar o plegar el telefono
+        java.util.ArrayList<String> open = new java.util.ArrayList<>(pendingOpen);
+        for (Row r : rows) {
+            if (r.folded != null && r.page != null && r.folded.getVisibility() == View.VISIBLE) open.add(r.page.key + " " + r.id);
+        }
+        if (!open.isEmpty()) out.putStringArray(STATE_OPEN_ROWS, open.toArray(new String[0]));
+        if (pendingTricks || (tricksBox != null && tricksBox.getVisibility() == View.VISIBLE)) out.putBoolean(STATE_TRICKS, true);
         if (input != null) out.putString(STATE_TRY_TEXT, input.getText().toString());
         if (searchField != null) out.putString(STATE_QUERY, searchField.getText().toString());
         if (paginador != null) paginador.guardar(out);   // en que pagina se esta (y lo que el juego tenga abierto)
@@ -447,7 +508,8 @@ public final class MainActivity extends Activity {
      * Atras, como en cualquier app: primero se recoge el teclado que haya en pantalla (el modo de ajuste con tiradores
      * y despues la copia del teclado del panel inferior; el del sistema lo cierra Android por su cuenta antes de llegar
      * aqui), luego se vuelve de la pagina abierta a la anterior o a la principal (closePage), despues se borra la
-     * busqueda si hay una a la vista y, por ultimo, se sale.
+     * busqueda si hay una a la vista, despues se vuelve a la pagina desde la que se toco la lupa (si se llego asi a la
+     * principal) y, por ultimo, se sale.
      */
     @Override
     public void onBackPressed() {
@@ -462,7 +524,20 @@ public final class MainActivity extends Activity {
         if (openPage != null) { closePage(true); return; }
         // Con una busqueda a la vista, Atras la borra y vuelve la principal (antes salia de la app con la busqueda puesta)
         if (searchField != null && searchField.length() > 0) { searchField.setText(""); return; }
+        if (backToSearchOrigin()) return;                     // la lupa de una pagina no la pierde: Atras vuelve a ella
         super.onBackPressed();
+    }
+
+    /** Atras en la principal tras la lupa de una pagina: reabre esa pagina donde estaba, con su pila de vuelta. */
+    private boolean backToSearchOrigin() {
+        Origin from = searchOrigin;
+        if (from == null) return false;
+        searchOrigin = null;
+        leaveSearchField();
+        backStack.clear();
+        backStack.addAll(from.stack);
+        showPage(from.page, false, from.scrollY);
+        return true;
     }
 
     @Override
@@ -582,7 +657,9 @@ public final class MainActivity extends Activity {
         LinearLayout compact = new LinearLayout(this);
         compact.setOrientation(LinearLayout.HORIZONTAL);
         compact.setGravity(Gravity.CENTER_VERTICAL);
-        compact.setPadding(px(4), 0, px(4), 0);
+        // A la derecha flota el marcador de pagina (el juego): la cabecera le deja su sitio
+        int markerRoom = px(JuegoMarcador.RESERVA_DP - 12);
+        compact.setPadding(px(4), 0, markerRoom, 0);
         compact.setMinimumHeight(px(44));
         TextView name = text(getString(R.string.app_name), 24, pal.onBg, true);
         name.setMaxLines(1);
@@ -597,7 +674,10 @@ public final class MainActivity extends Activity {
         for (Glyphs.Token tok : Glyphs.tokenize("aurebesh", false, false)) markW += Glyphs.tokenWidth(tok, 11 * dp, measurePaint);
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams((int) Math.ceil(markW) + px(2), WRAP);
         mp.leftMargin = px(12);
-        compact.addView(small, mp);
+        // La marca es un adorno: en un telefono estrecho o con la letra grande no cabe junto al nombre y el marcador,
+        // y entonces no se pone (cortada o debajo del marcador quedaba peor que sin ella)
+        float room = Math.min(screenWidthDp, 640) * dp - px(2 * 16) - px(4) - markerRoom;
+        if (name.getPaint().measureText(getString(R.string.app_name)) + px(12) + mp.width <= room) compact.addView(small, mp);
         compactHeader = compact;
 
         LinearLayout status = new LinearLayout(this);
@@ -732,7 +812,7 @@ public final class MainActivity extends Activity {
         a11y(all, Button.class, false, null);
         all.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (searchBox != null) scroll.smoothScrollTo(0, Math.max(0, searchBox.getTop() - px(12)));
+                if (searchBox != null) scroll.smoothScrollTo(0, searchScrollY());
             }
         });
         c.addView(all, block(0));
@@ -1256,7 +1336,9 @@ public final class MainActivity extends Activity {
             tile.setPadding(px(4), px(10), px(4), px(8));
             tile.setBackground(new RippleDrawable(ColorStateList.valueOf(pal.ripple), pal.cardDrawable(px(14), dp), null));
             tile.addView(iconView((Integer) q[1], pal.accentInk, 24), new LinearLayout.LayoutParams(px(28), px(28)));
-            TextView label = text(getString((Integer) q[0]), 12, ink, true);
+            // El rotulo solo se parte por sus espacios y guiones opcionales: si una palabra no cabe en la casilla
+            // ("Portapapeles" a 360 dp, o con la letra grande) encoge la letra en vez de partirse por donde caiga
+            TextView label = styled(new FitText.Label(this, 12, false, 1f), getString((Integer) q[0]), ink, true);
             label.setGravity(Gravity.CENTER_HORIZONTAL);
             label.setMaxLines(2);
             label.setLineSpacing(0, 1.05f);
@@ -1372,8 +1454,8 @@ public final class MainActivity extends Activity {
             @Override public void onClick(View v) { closePage(true); }
         });
         bar.addView(back, new LinearLayout.LayoutParams(px(48), px(48)));
-        pageTitle = text("", 20, pal.onBg, true);
-        pageTitle.setMaxLines(1);
+        // Un titulo largo con la letra grande ("Sonido, vibracion y gestos") encoge antes que acabar en puntos suspensivos
+        pageTitle = styled(new FitText.Label(this, 20, true, 0.62f), "", pal.onBg, true);
         pageTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, WRAP, 1f);
         tp.leftMargin = px(8);
@@ -1389,8 +1471,7 @@ public final class MainActivity extends Activity {
         pageSearch = lens;
         pageView.addView(bar, block(0));
 
-        pageIndex = new LinearLayout(this);
-        pageIndex.setOrientation(LinearLayout.HORIZONTAL);
+        pageIndex = new FitText.Row(this, 13, true);
         pageIndex.setPadding(px(16), 0, px(16), px(2));
         pageIndex.setVisibility(View.GONE);
         if (twoColumns) {
@@ -1419,8 +1500,10 @@ public final class MainActivity extends Activity {
     }
 
     /**
-     * Indice de la pagina abierta: un boton por grupo con rotulo, todos en una fila del mismo ancho (sin desplazamiento
-     * lateral). Solo sale si la pagina tiene al menos dos grupos.
+     * Indice de la pagina abierta: un boton por grupo con rotulo, todos en una fila (sin desplazamiento lateral). Cada
+     * boton toma el ancho de su rotulo y lo que sobra se reparte; si aun asi no caben (cuatro secciones con la letra
+     * grande, o en aleman) encoge la letra de todos en vez de cortarlos ("Vibrac…"). Solo sale si la pagina tiene al
+     * menos dos grupos.
      */
     private void fillPageIndex(final Page p) {
         pageIndex.removeAllViews();
@@ -1438,7 +1521,14 @@ public final class MainActivity extends Activity {
             chip.setMinHeight(px(48));
             chip.setPadding(px(6), 0, px(6), 0);
             chip.setContentDescription(getString(R.string.nav_index_cd, name));
-            a11y(chip, Button.class, false, null);
+            // La seccion en la que se esta no se distingue solo por el color: el lector de pantalla la da por seleccionada
+            chip.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+                @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+                    super.onInitializeAccessibilityNodeInfo(host, info);
+                    info.setClassName(Button.class.getName());
+                    info.setSelected(Boolean.TRUE.equals(host.getTag()));
+                }
+            });
             final int position = i;
             chip.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
@@ -1449,7 +1539,7 @@ public final class MainActivity extends Activity {
                     updatePageChrome();
                 }
             });
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, WRAP, 1f);
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(WRAP, WRAP, 1f);
             if (i > 0) cp.leftMargin = px(8);
             pageIndex.addView(chip, cp);
         }
@@ -1482,7 +1572,7 @@ public final class MainActivity extends Activity {
         if (bottom) current = openPage.sections.size() - 1;   // el ultimo grupo puede no llegar arriba del todo
         if (pinnedSection >= 0 && android.os.SystemClock.uptimeMillis() - pinnedAt < 700) current = pinnedSection;
         else pinnedSection = -1;
-        if (twoColumns) current = -1;                    // con los grupos lado a lado no hay "el de arriba": el indice solo salta
+        if (openPage.split) current = -1;                // con los grupos lado a lado no hay "el de arriba": el indice solo salta
         for (int i = 0; i < pageIndex.getChildCount(); i++) {
             TextView chip = (TextView) pageIndex.getChildAt(i);
             boolean sel = i == current;
@@ -1539,34 +1629,49 @@ public final class MainActivity extends Activity {
         }
         building = null;
         currentGroup = null;
-        if (twoColumns) splitColumns(body);
+        if (twoColumns) p.split = splitColumns(body);
         refreshControls();
         if (p.key.equals(PAGE_PRIVACY) || p.key.equals(PAGE_CLIPBOARD)) refreshDataCard();
+        // Tras rehacer la pantalla: lo que estaba desplegado en esta pagina vuelve a estarlo
+        if (!pendingOpen.isEmpty()) {
+            for (Row r : rows) {
+                if (r.page == p && r.folded != null && r.reveal != null && pendingOpen.remove(p.key + " " + r.id)) r.reveal.run();
+            }
+        }
+        if (pendingTricks && p.key.equals(PAGE_HELP)) {
+            pendingTricks = false;
+            setTricksOpen(true);
+        }
     }
 
     /**
      * Abre una pagina desde la principal: la construye si es la primera vez, la coloca en la columna y entra con un
-     * deslizamiento corto. Empieza arriba (salvo al rehacer la pantalla, que vuelve a la fila que estaba a la vista).
+     * deslizamiento corto. Empieza arriba y con la pila de vuelta vacia.
      */
     void openPage(final Page p, boolean animate) {
         backStack.clear();
+        searchOrigin = null;                             // se eligio otro sitio: ya no se vuelve a la pagina de la lupa
         showPage(p, animate, 0);
-        if (!animate) {
-            if (pendingPageRow != null || pendingPageScroll > 0) {
-                final String rowId = pendingPageRow;
-                final int rowOffset = pendingPageRowOffset, px = pendingPageScroll;
-                pendingPageRow = null;
-                afterPageLayout(new Runnable() {
-                    @Override public void run() {
-                        Row r = rowId == null ? null : findRow(p.key, rowId);
-                        if (r != null && r.view.isShown()) pageScroll.scrollTo(0, Math.max(0, offsetInPage(r.view) + rowOffset));
-                        else if (px > 0) pageScroll.scrollTo(0, px);
-                        pendingPageScroll = -1;
-                        updatePageChrome();
-                    }
-                });
+    }
+
+    /**
+     * Solo al rehacer la pantalla (onCreate): devuelve la pagina recien repuesta a la fila que estaba arriba o, si ya no
+     * existe, a los pixeles guardados. Antes lo hacia openPage, y un desplazamiento viejo se aplicaba a la pagina que
+     * abria despues el engrane del teclado.
+     */
+    private void restorePagePosition(final Page p) {
+        final String rowId = pendingPageRow;
+        final int rowOffset = pendingPageRowOffset, px = pendingPageScroll;
+        if (rowId == null && px <= 0) return;
+        afterPageLayout(new Runnable() {
+            @Override public void run() {
+                if (openPage != p) return;
+                Row r = rowId == null ? null : findRow(p.key, rowId);
+                if (r != null && r.view.isShown()) pageScroll.scrollTo(0, Math.max(0, offsetInPage(r.view) + rowOffset));
+                else if (px > 0) pageScroll.scrollTo(0, px);
+                updatePageChrome();
             }
-        }
+        });
     }
 
     /**
@@ -1658,17 +1763,34 @@ public final class MainActivity extends Activity {
         if (openPage == null) openPage(p, true); else openLinked(p, true);
     }
 
-    /** La lupa de una pagina: vuelve a la principal con el buscador listo para escribir. */
+    /**
+     * La lupa de una pagina: va a la principal con el buscador listo para escribir. La pagina queda apuntada (con su
+     * desplazamiento y su pila): si no era eso lo que se queria, Atras vuelve a ella en vez de salir de la app.
+     */
     void searchFromPage() {
+        Origin from = openPage == null ? null : new Origin(openPage, pageScroll.getScrollY(), backStack);
         backStack.clear();
         closePage(false);
+        searchOrigin = from;
         focusSearch();
     }
 
-    /** Sube la principal hasta el buscador, le da el foco y pide el teclado. */
+    /**
+     * Desplazamiento de la principal que deja el buscador a la vista. Si ya se ve sin desplazar (con el teclado elegido
+     * va arriba del todo), 0: asi no aparece la barra fina. Si no, lo justo para dejarlo DEBAJO de esa barra, que con
+     * la lista desplazada esta a la vista y es opaca: antes se dejaba a 12 px del borde, justo donde ella lo tapaba.
+     */
+    private int searchScrollY() {
+        int viewport = scroll.getHeight() > 0 ? scroll.getHeight() : px(getResources().getConfiguration().screenHeightDp);
+        if (searchBox.getBottom() <= viewport / 2) return 0;
+        int bar = homeBar != null && homeBar.getHeight() > 0 ? homeBar.getHeight() : px(56);
+        return Math.max(0, searchBox.getTop() - bar - px(8));
+    }
+
+    /** Lleva la principal hasta el buscador (a la vista, nunca bajo la barra fina), le da el foco y pide el teclado. */
     void focusSearch() {
         if (searchField == null) return;
-        if (searchBox.getParent() == homeColumn) scroll.scrollTo(0, Math.max(0, searchBox.getTop() - px(12)));
+        if (searchBox.getParent() == homeColumn) scroll.scrollTo(0, searchScrollY());
         searchField.requestFocus();
         searchField.setSelection(searchField.length());
         InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
@@ -2042,8 +2164,9 @@ public final class MainActivity extends Activity {
 
     /**
      * Asistente de IA: que hace (y que es opcional) y, debajo, donde se ejecuta con solo el bloque de la opcion
-     * elegida (los modelos para el telefono, o los campos del servidor). Cada bloque se apunta por separado en el
-     * buscador; si el suyo esta oculto, el resultado lleva al boton que lo enseña.
+     * elegida (los modelos para el telefono, o los campos del servidor y, plegados tras una fila, los modelos que
+     * sigan descargados). Cada bloque se apunta por separado en el buscador; si el del servidor esta oculto, el
+     * resultado lleva al boton que lo enseña, y el de los modelos se despliega al llegar.
      */
     private void buildAi(LinearLayout body) {
         LinearLayout intro = column();
@@ -2063,7 +2186,13 @@ public final class MainActivity extends Activity {
         Row models = register(AiSettingsCard.part(aiCard, AiSettingsCard.PART_MODELS), R.string.ai_models_title, getString(R.string.ai_models_title),
                 getString(R.string.ai_models_title) + " " + getString(R.string.ai_models_sub) + " " + getString(R.string.ai_download)
                         + " " + getString(R.string.ai_import) + " " + getString(R.string.sum_ai_none) + names);
-        if (models != null) models.alt = AiSettingsCard.part(aiCard, AiSettingsCard.PART_LOCAL_ROW);
+        if (models != null) {
+            // Con servidor propio la lista va plegada tras "Modelos en este telefono": llegar a ella la despliega
+            models.alt = AiSettingsCard.part(aiCard, AiSettingsCard.PART_MODELS_TOGGLE);
+            models.reveal = new Runnable() {
+                @Override public void run() { AiSettingsCard.showModels(aiCard); }
+            };
+        }
         Row server = register(AiSettingsCard.part(aiCard, AiSettingsCard.PART_SERVER), R.string.ai_server_title, getString(R.string.ai_server_title),
                 getString(R.string.ai_server_title) + " " + getString(R.string.ai_server_sub) + " " + getString(R.string.nav_ai_url_label)
                         + " " + getString(R.string.nav_ai_key_label) + " " + getString(R.string.nav_ai_model_label) + " " + getString(R.string.ai_test));
@@ -2086,7 +2215,7 @@ public final class MainActivity extends Activity {
         faqRow(g, R.string.faq_remove_q, R.string.faq_remove_a, R.string.faq_remove_keys);
         faqRow(g, R.string.safe_title, R.string.safe_body, R.string.faq_safe_keys);
         faqRow(g, R.string.faq_warn_q, R.string.faq_warn_a, R.string.faq_warn_keys);
-        faqRow(g, R.string.faq_flip_q, R.string.top_status_cover, 0);
+        faqRow(g, R.string.faq_flip_q, R.string.top_status_cover, R.string.kw_flip);
         g = group(body, R.string.help_tricks_group, R.string.nav_ix_tricks);
         linkTo(g, R.string.alphabet_title, R.string.alphabet_sub, PAGE_LEARN, "alphabet_title");
         tricksRow(g);
@@ -2156,16 +2285,19 @@ public final class MainActivity extends Activity {
 
     /** Fila que depende de un interruptor: su vista, la clave del interruptor y la nota "Primero activa…". */
     private static final class Dependent {
-        final View view, note;
+        final View view;
+        final TextView title, note;                      // el titulo de la fila (se queda legible) y la nota de debajo
         final String key;
-        Dependent(View view, View note, String key) { this.view = view; this.note = note; this.key = key; }
+        Dependent(View view, TextView title, TextView note, String key) { this.view = view; this.title = title; this.note = note; this.key = key; }
     }
     private final java.util.List<Dependent> dependents = new java.util.ArrayList<>();
 
     /**
      * Marca una fila como dependiente de un interruptor: con el apagado, la fila se atenua, deja de responder y debajo
      * dice que hay que activar antes (p. ej. el volumen sin sonido, o la correccion automatica sin sugerencias). Antes
-     * seguian pareciendo activas aunque no hicieran nada.
+     * seguian pareciendo activas aunque no hicieran nada. El titulo no se atenua con el resto (pasa al color de los
+     * textos secundarios): es lo que dice QUE ajuste no responde, y al 42 % no se leia en cinco de los ocho temas. Y
+     * cada control de la fila añade el motivo a lo que dice el lector de pantalla, que lo lee antes que la nota.
      */
     private View depend(View row, String parentKey, boolean unused, int parentTitle) {
         if (row == null || !(row.getParent() instanceof LinearLayout)) return row;
@@ -2174,8 +2306,57 @@ public final class MainActivity extends Activity {
         note.setPadding(px(18), 0, px(18), px(12));
         note.setVisibility(View.GONE);
         parent.addView(note, parent.indexOfChild(row) + 1, block(0));
-        dependents.add(new Dependent(row, note, parentKey));
+        dependents.add(new Dependent(row, firstTitle(row), note, parentKey));
         return row;
+    }
+
+    /** El titulo de una fila: su primer texto que no es un boton ni un interruptor. */
+    private static TextView firstTitle(View v) {
+        if (v instanceof TextView) return v instanceof Button || v.hasOnClickListeners() ? null : (TextView) v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                TextView t = firstTitle(g.getChildAt(i));
+                if (t != null) return t;
+            }
+        }
+        return null;
+    }
+
+    /** Opacidad para todo lo de una fila menos {@code keep} (su titulo): va a cada pieza que no lo contiene. */
+    private static void dim(View v, View keep, float alpha) {
+        boolean holds = false;
+        for (View p = keep; p != null && !holds; p = p.getParent() instanceof View ? (View) p.getParent() : null) holds = p == v;
+        v.setAlpha(holds ? 1f : alpha);
+        if (holds && v != keep && v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) dim(g.getChildAt(i), keep, alpha);
+        }
+    }
+
+    /**
+     * Lo que oye quien usa un lector de pantalla en una fila que no responde: cada control suyo (interruptor, botones,
+     * deslizador) añade el motivo a su descripcion; con {@code reason} null vuelve a decir lo de siempre.
+     */
+    private static void explain(View v, CharSequence reason) {
+        boolean control = v instanceof CompoundButton || v instanceof SeekBar
+                || (v.hasOnClickListeners() && (v instanceof TextView || v.getContentDescription() != null));
+        if (control) {
+            Object saved = v.getTag(R.string.nav_needs);       // la descripcion de siempre, mientras lleva el motivo
+            if (reason != null) {
+                CharSequence base = saved instanceof CharSequence[] ? ((CharSequence[]) saved)[0] : v.getContentDescription();
+                if (!(saved instanceof CharSequence[])) v.setTag(R.string.nav_needs, new CharSequence[]{base});
+                String said = base != null ? base.toString() : v instanceof TextView ? ((TextView) v).getText().toString() : "";
+                v.setContentDescription(said + (said.isEmpty() ? "" : said.endsWith(".") ? " " : ". ") + reason);
+            } else if (saved instanceof CharSequence[]) {
+                v.setContentDescription(((CharSequence[]) saved)[0]);
+                v.setTag(R.string.nav_needs, null);
+            }
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) explain(g.getChildAt(i), reason);
+        }
     }
 
     private boolean prefOn(String key) {
@@ -2203,9 +2384,11 @@ public final class MainActivity extends Activity {
     private void refreshDependents() {
         for (Dependent d : dependents) {
             boolean on = prefOn(d.key);
-            d.view.setAlpha(on ? 1f : 0.42f);
+            dim(d.view, d.title, on ? 1f : 0.42f);
+            if (d.title != null) d.title.setTextColor(on ? ink : secondary);
             setEnabledDeep(d.view, on);
             d.note.setVisibility(on ? View.GONE : View.VISIBLE);
+            explain(d.view, on ? null : d.note.getText());
         }
     }
 
@@ -2517,10 +2700,8 @@ public final class MainActivity extends Activity {
         });
         dataModels = text("", 14, ink, false);
         dataLine(col, dataModels, R.string.aj_view, new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                Page ai = pages.get(PAGE_AI);
-                if (ai != null) openLinked(ai, true);    // Atras vuelve a esta pagina, no a la principal
-            }
+            // Hasta la lista de modelos, desplegada aunque el motor sea el servidor propio; Atras vuelve a esta pagina
+            @Override public void onClick(View v) { goTo(PAGE_AI, "ai_models_title"); }
         });
         dataSound = text("", 14, ink, false);
         dataSoundButton = dataLine(col, dataSound, R.string.aj_remove_sound, new View.OnClickListener() {
@@ -3114,11 +3295,12 @@ public final class MainActivity extends Activity {
         col.setPadding(px(18), px(14), px(18), px(16));
         col.addView(text(getString(title), 16, ink, false), block(0));
         if (sub != null && !sub.isEmpty()) col.addView(text(sub, 14, secondary, false), block(2));
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
         String current = g.current();
         boolean many = g.ids.length >= 4;       // cuatro chips en un telefono: letra algo menor y menos relleno
         int sp = many ? 12 : 14;
+        // Si un rotulo no cabe en su boton (letra del sistema grande, aleman), encoge la letra de toda la fila en vez
+        // de cortarse: "Desactivado" al 130 % se quedaba en "Desactivad"
+        LinearLayout row = new FitText.Row(this, sp, false);
         for (int i = 0; i < g.ids.length; i++) {
             final String id = g.ids[i];
             final TextView chip = text(g.labels[i], sp, ink, true);
@@ -3510,7 +3692,11 @@ public final class MainActivity extends Activity {
         Row r = register(col, question, q, q + " " + getString(answer));
         if (r != null) {
             r.reveal = open;
-            if (keys != 0) r.keywords = allLanguages(keys);   // las palabras de quien pregunta, en los tres idiomas
+            r.folded = body;
+            if (keys != 0) {                             // las palabras de quien pregunta, en los tres idiomas
+                r.keywords = getString(keys);
+                r.otherKeywords = otherLanguages(keys);
+            }
         }
         return body;
     }
@@ -4072,16 +4258,18 @@ public final class MainActivity extends Activity {
 
     /**
      * Pantalla ancha: reparte los grupos de una pagina recien construida en dos columnas de alto parecido, en orden
-     * de lectura (la izquierda primero). Cada rotulo viaja con su tarjeta.
+     * de lectura (la izquierda primero). Cada rotulo viaja con su tarjeta. Si el mejor reparto deja una columna con
+     * menos de un tercio de la otra (Asistente de IA y Aprender Aurebesh son una tarjeta corta y otra muy larga), la
+     * pagina se queda en una sola columna centrada: media pantalla vacia junto a otra que se desplaza era peor.
      */
-    private void splitColumns(LinearLayout body) {
+    private boolean splitColumns(LinearLayout body) {
         java.util.List<View[]> units = new java.util.ArrayList<>();
         for (int i = 0; i < body.getChildCount(); i++) {
             View c = body.getChildAt(i);
             if ("group-header".equals(c.getTag()) && i + 1 < body.getChildCount()) units.add(new View[]{c, body.getChildAt(++i)});
             else units.add(new View[]{c});
         }
-        if (units.size() < 2) return;
+        if (units.size() < 2) return false;
         int colW = (columnWidth - px(32) - px(16)) / 2;
         int[] h = new int[units.size()];
         int total = 0;
@@ -4098,6 +4286,12 @@ public final class MainActivity extends Activity {
             left += h[i];
             int worst = Math.max(left, total - left);
             if (worst < best) { best = worst; cut = i + 1; }
+        }
+        if ((total - best) * 3 < best) {
+            // Descompensadas: una sola columna, centrada y no mas ancha de lo que se lee bien
+            int side = (columnWidth - px(32) - px(640)) / 2;
+            if (side > 0) body.setPadding(side, 0, side, 0);
+            return false;
         }
         body.removeAllViews();
         body.setOrientation(LinearLayout.HORIZONTAL);
@@ -4117,6 +4311,7 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, WRAP, 1f);
         rp.leftMargin = px(16);
         body.addView(cols[1], rp);
+        return true;
     }
 
     // ------------------------------------------------------------------ buscador
@@ -4138,8 +4333,9 @@ public final class MainActivity extends Activity {
         box.addView(iconView(UiIcons.SEARCH, secondary, 20), new LinearLayout.LayoutParams(px(20), px(20)));
         searchField = new EditText(this);
         searchField.setBackground(null);
+        // Sin contentDescription: en un campo editable el lector de pantalla la diria EN LUGAR de lo escrito. Su nombre
+        // es la pista ("Buscar: tema, vibracion…"), que se lee con el campo vacio
         searchField.setHint(R.string.nav_search_hint);
-        searchField.setContentDescription(getString(R.string.aj_search_hint));
         searchField.setTextColor(ink);
         searchField.setHintTextColor(secondary);
         searchField.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
@@ -4219,7 +4415,8 @@ public final class MainActivity extends Activity {
             R.string.aj_export_settings, R.string.kw_export, R.string.aj_import_settings, R.string.kw_import,
             R.string.aj_wipe, R.string.kw_wipe, R.string.aj_reset, R.string.kw_reset, R.string.aj_data_title, R.string.kw_data,
             R.string.privacy_safe_title, R.string.kw_privacy, R.string.setup_done_change, R.string.kw_switch,
-            R.string.about_group, R.string.kw_about, R.string.nav_tricks_row, R.string.kw_tricks};
+            R.string.about_group, R.string.kw_about, R.string.nav_tricks_row, R.string.kw_tricks,
+            R.string.gesture_accent, R.string.kw_accent, R.string.gesture_enye, R.string.kw_enye};
 
     /**
      * Filas cuya explicacion visible se acorto a una idea: la larga de antes (por el recurso del titulo) se sigue
@@ -4246,21 +4443,34 @@ public final class MainActivity extends Activity {
         return 0;
     }
 
+    private static final String[] LANGS = {"es", "en", "de"};
+
     /** El texto de un recurso en espanol, ingles y aleman a la vez: quien busca "swipe" con la app en espanol tambien llega. */
     private String allLanguages(int res) {
+        return languages(res, null);
+    }
+
+    /**
+     * El texto de un recurso en los dos idiomas que no son el de la app. El buscador los cuenta aparte: encuentran,
+     * pero pesan menos que las palabras del idioma en que se esta leyendo y no toleran erratas.
+     */
+    private String otherLanguages(int res) {
+        return languages(res, AppLocale.current(this));
+    }
+
+    private String languages(int res, String except) {
         if (res == 0) return "";
         if (langContexts == null) {
-            String[] langs = {"es", "en", "de"};
-            langContexts = new Context[langs.length];
-            for (int i = 0; i < langs.length; i++) {
+            langContexts = new Context[LANGS.length];
+            for (int i = 0; i < LANGS.length; i++) {
                 Configuration conf = new Configuration();
                 conf.fontScale = 0f;
-                conf.setLocale(new java.util.Locale(langs[i]));
+                conf.setLocale(new java.util.Locale(LANGS[i]));
                 langContexts[i] = createConfigurationContext(conf);
             }
         }
         StringBuilder b = new StringBuilder();
-        for (Context c : langContexts) b.append(c.getString(res)).append(' ');
+        for (int i = 0; i < LANGS.length; i++) if (!LANGS[i].equals(except)) b.append(langContexts[i].getString(res)).append(' ');
         return b.toString();
     }
 
@@ -4274,7 +4484,11 @@ public final class MainActivity extends Activity {
         String id = titleRes != 0 ? getResources().getResourceEntryName(titleRes) : SettingsSearch.normalize(label);
         int extra = longTextFor(titleRes);
         Row r = new Row(view, building, id, label, currentGroup, extra == 0 ? text : text + " " + getString(extra));
-        r.keywords = allLanguages(keywordsFor(titleRes));
+        int kw = keywordsFor(titleRes);
+        if (kw != 0) {
+            r.keywords = getString(kw);
+            r.otherKeywords = otherLanguages(kw);
+        }
         if (PAGE_HELP.equals(building.key)) r.kind = SettingsSearch.KIND_HELP;
         rows.add(r);
         searchIndex = null;
@@ -4299,11 +4513,12 @@ public final class MainActivity extends Activity {
         ensureAllBuilt();
         java.util.List<SettingsSearch.Entry> out = new java.util.ArrayList<>();
         Row change = new Row(null, null, "setup_done_change", getString(R.string.setup_done_change), null, getString(R.string.setup_done_change));
-        change.keywords = allLanguages(R.string.kw_switch);
+        change.keywords = getString(R.string.kw_switch);
+        change.otherKeywords = otherLanguages(R.string.kw_switch);
         change.action = new Runnable() {
             @Override public void run() { showPicker.onClick(null); }
         };
-        out.add(new SettingsSearch.Entry(change.id, SettingsSearch.KIND_SETTING, change, change.label, change.keywords, ""));
+        out.add(new SettingsSearch.Entry(change.id, SettingsSearch.KIND_SETTING, change, change.label, change.keywords, change.otherKeywords, ""));
         // El juego de la segunda pantalla tampoco vive en una pagina: su resultado lleva a ella
         Row game = new Row(null, null, "juego_nombre", getString(R.string.juego_nombre), null, getString(R.string.juego_buscar));
         game.keywords = allLanguages(R.string.juego_kw);
@@ -4316,16 +4531,23 @@ public final class MainActivity extends Activity {
         out.add(new SettingsSearch.Entry(game.id, SettingsSearch.KIND_SETTING, game, game.label, game.keywords, game.text));
         String about = SettingsSearch.normalize(getString(R.string.about_group));
         for (Row r : rows) {
-            String kw = r.keywords;
-            if (r.kind == SettingsSearch.KIND_HELP && about.equals(r.id)) kw = allLanguages(R.string.kw_about);   // licencias y creditos
-            out.add(new SettingsSearch.Entry(r.id, r.kind, r, r.label, kw, r.text));
+            String kw = r.keywords, other = r.otherKeywords;
+            if (r.kind == SettingsSearch.KIND_HELP && about.equals(r.id)) {   // licencias y creditos
+                kw = getString(R.string.kw_about);
+                other = otherLanguages(R.string.kw_about);
+            }
+            out.add(new SettingsSearch.Entry(r.id, r.kind, r, r.label, kw, other, r.text));
         }
         for (Page p : pages.values()) {
             String title = getString(p.titleRes);
-            StringBuilder inside = new StringBuilder();  // los rotulos de sus grupos: "preguntas rapidas" lleva a Ayuda
-            for (View header : p.sections) if (header instanceof TextView) inside.append(((TextView) header).getText()).append(' ');
-            out.add(new SettingsSearch.Entry("page_" + p.key, SettingsSearch.KIND_PAGE, p, title,
-                    allLanguages(p.titleRes) + " " + allLanguages(oldTitle(p.key)), inside.toString()));
+            // Una pagina se encuentra por su nombre (el de ahora y el de antes) y por los rotulos de sus grupos, que
+            // cuentan como palabras clave: "trucos" o "acerca de" llevan a Ayuda antes que a una fila que solo los mencione
+            StringBuilder own = new StringBuilder();
+            int old = oldTitle(p.key);
+            if (old != 0) own.append(getString(old)).append(' ');
+            for (View header : p.sections) if (header instanceof TextView) own.append(((TextView) header).getText()).append(' ');
+            out.add(new SettingsSearch.Entry("page_" + p.key, SettingsSearch.KIND_PAGE, p, title, own.toString(),
+                    otherLanguages(p.titleRes) + " " + otherLanguages(old), ""));
         }
         searchIndex = out;
         return out;
@@ -4370,7 +4592,7 @@ public final class MainActivity extends Activity {
             SettingsSearch.Result res = SettingsSearch.search(index(), raw, 0);
             LinearLayout cardView = null;
             int help = 0, main = 0;
-            boolean helpHeader = false;
+            boolean helpHeader = false, mainHeader = false;
             for (SettingsSearch.Hit h : res.hits) {
                 if (!reachable(h.entry)) continue;
                 boolean isHelp = h.entry.kind == SettingsSearch.KIND_HELP;
@@ -4384,6 +4606,14 @@ public final class MainActivity extends Activity {
                     helpHeader = true;
                     TextView header = text(getString(R.string.nav_results_help), 13, pal.onBgSecondary, true);
                     header.setPadding(px(16), px(n == 0 ? 0 : 14), px(16), px(8));
+                    searchResults.addView(header, block(0));
+                    cardView = null;
+                }
+                if (!isHelp && helpHeader && !mainHeader) {
+                    // Lo de Ayuda fue delante (era lo que se buscaba): los ajustes que solo lo mencionan, bajo su rotulo
+                    mainHeader = true;
+                    TextView header = text(getString(R.string.nav_results_settings), 13, pal.onBgSecondary, true);
+                    header.setPadding(px(16), px(14), px(16), px(8));
                     searchResults.addView(header, block(0));
                     cardView = null;
                 }
@@ -4471,7 +4701,8 @@ public final class MainActivity extends Activity {
 
     /** Donde esta una fila, para la segunda linea del resultado: "Tema y colores › Estela al deslizar". */
     private String pathOf(Row r) {
-        if (r.page == null) return getString(R.string.nav_result_action);
+        // Sin pagina: "Cambiar de teclado" dice lo que hace; el juego, lo que es
+        if (r.page == null) return r.text != null && !r.text.equals(r.label) ? r.text : getString(R.string.nav_result_action);
         String page = getString(r.page.titleRes);
         return r.group == null || r.group.isEmpty() || r.group.equals(r.label) ? page : getString(R.string.nav_path, page, r.group);
     }
@@ -4773,8 +5004,13 @@ public final class MainActivity extends Activity {
 
     private TextView text(String s, int sp, int color, boolean bold) {
         TextView t = new TextView(this);
-        t.setText(s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        return styled(t, s, color, bold);
+    }
+
+    /** El aspecto de los textos de la app para un TextView que ya trae su tamaño (los que encogen para caber). */
+    private TextView styled(TextView t, String s, int color, boolean bold) {
+        t.setText(s);
         t.setTextColor(color);
         if (bold) t.setTypeface(medium);
         t.setLineSpacing(0, 1.2f);
