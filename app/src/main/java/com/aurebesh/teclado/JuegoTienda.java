@@ -84,6 +84,7 @@ final class JuegoTienda {
         LinearLayout cabecera = ui.panel();
         ui.dentro(cabecera, 20, 16, 20, 16);
         saldo = ui.cifra(28, k.tinta);
+        saldo.creditos(true);
         LinearLayout dato = ui.dato(c.getString(R.string.juego_creditos), saldo, Gravity.LEFT);
         cabecera.addView(dato, ui.bloque(0));
         TextView linea = ui.texto(c.getString(R.string.juego_tienda_precio_linea, JuegoBanco.PRECIO_RESTA, JuegoBanco.PRECIO_DOBLE), 13.5f, k.tenue, false);
@@ -157,8 +158,10 @@ final class JuegoTienda {
         LinearLayout datos = new LinearLayout(c);
         datos.setOrientation(LinearLayout.HORIZONTAL);
         hojaPrecio = ui.cifra(16, k.tinta);
+        hojaPrecio.creditos(true);
         datos.addView(ui.dato(c.getString(R.string.juego_tienda_precio), hojaPrecio, Gravity.LEFT), new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f));
         hojaQueda = ui.cifra(16, k.tinta);
+        hojaQueda.creditos(true);
         datos.addView(ui.dato(c.getString(R.string.juego_tienda_te_queda), hojaQueda, Gravity.LEFT), new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f));
         hojaTienes = ui.cifra(16, k.tinta);
         datos.addView(ui.dato(c.getString(R.string.juego_tienda_tienes_t), hojaTienes, Gravity.LEFT), new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f));
@@ -240,6 +243,7 @@ final class JuegoTienda {
             celda.addView(marco, ui.bloque(0));
             // Precio en una pastilla
             JuegoCifra precio = ui.cifra(10, k.tintaCarta(JuegoCristal.NEUTRA));
+            precio.creditos(true);
             precio.poner(JuegoBanco.precio(carta));
             precio.setBackground(ui.pastilla(k.cartaNeutra));
             precio.alinear(Gravity.CENTER_HORIZONTAL);

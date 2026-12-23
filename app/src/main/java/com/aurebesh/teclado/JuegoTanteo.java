@@ -16,8 +16,10 @@ import java.util.Locale;
 /**
  * El tanteo de la partida, a la vista entre los dos paneles de la mesa: las rondas que lleva cada uno, como puntos
  * que se van rellenando (tres por jugador: quien rellena los tres gana la partida), con su nombre al lado escrito en
- * Aurebesh. Los puntos de cada uno se rellenan desde su nombre hacia el centro: relleno o hueco se distinguen por
- * la forma, no solo por el color. Al ganar una ronda, su punto nuevo se rellena con un bote y un aro que se abre
+ * Aurebesh. Va como van los paneles: con uno encima del otro, en dos filas ({@link #apilado}: el oponente arriba y
+ * el jugador abajo, cada nombre seguido de sus puntos); con uno junto al otro, en una fila (el jugador a la
+ * izquierda y el oponente a la derecha, con los puntos hacia el centro). Los puntos de cada uno se rellenan desde su
+ * nombre: relleno o hueco se distinguen por la forma, no solo por el color. Al ganar una ronda, su punto nuevo se rellena con un bote y un aro que se abre
  * (sin gesto, con las animaciones del sistema apagadas).
  *
  * <p>No es un texto que narre: es un marcador. Para los lectores de pantalla lleva la frase que le ponga la mesa.
@@ -38,6 +40,7 @@ final class JuegoTanteo extends View {
     private final java.util.List<Glyphs.Token>[] letras = new java.util.List[]{JuegoCristal.letras(""), JuegoCristal.letras("")};
     private final float[] altoNombre = new float[2];
     private final int[] rondas = new int[2];
+    private boolean apilado;         // en dos filas: el oponente arriba y el jugador abajo
     private int pulsa = -1;          // el jugador cuyo punto nuevo esta dando el gesto
     private float t = 1f;
     private ValueAnimator anim;
@@ -60,6 +63,19 @@ final class JuegoTanteo extends View {
         requestLayout();
         invalidate();
     }
+
+    /**
+     * Con true, el tanteo va en dos filas, como los paneles cuando estan uno encima del otro: arriba el oponente y
+     * abajo el jugador, cada uno con su nombre y, a continuacion, sus puntos.
+     */
+    void apilado(boolean si) {
+        if (apilado == si) return;
+        apilado = si;
+        requestLayout();
+        invalidate();
+    }
+
+    boolean apilado() { return apilado; }
 
     /** El nombre de ese jugador tal como se le dio (lo que se ve son sus letras en Aurebesh). */
     String nombre(int jugador) { return nombre[jugador]; }
@@ -146,20 +162,24 @@ final class JuegoTanteo extends View {
         return h > 0 ? h : 34 * ui.dp;
     }
 
+    /** El alto de una fila: todo el de la vista o, en dos filas, la mitad. */
+    private float fila() { return apilado ? alto() / 2f : alto(); }
+
     /** Diametro de un punto: grande, para verse de un vistazo. */
-    private float punto() { return Math.min(alto() * 0.56f, 20 * ui.dp); }
+    private float punto() { return apilado ? Math.min(fila() * 0.70f, 18 * ui.dp) : Math.min(alto() * 0.56f, 20 * ui.dp); }
 
     private float hueco() { return punto() * 0.42f; }
 
     private float anchoGrupo() { return PUNTOS * punto() + (PUNTOS - 1) * hueco(); }
 
     /** Alto de letra de los nombres, en px. */
-    private float letra() { return Math.min(11.5f * ui.dp, alto() * 0.34f); }
+    private float letra() { return apilado ? Math.min(11.5f * ui.dp, fila() * 0.46f) : Math.min(11.5f * ui.dp, alto() * 0.34f); }
 
     /** El ancho que pide todo: nombre, puntos, guion, puntos y nombre (los dos lados iguales: el guion, en el centro). */
     private float anchoContenido() {
         float d = ui.dp;
         float nombres = Math.max(k.anchoLetras(letras[0], letra()), k.anchoLetras(letras[1], letra()));
+        if (apilado) return nombres + 12 * d + anchoGrupo();
         return 2 * (nombres + 12 * d + anchoGrupo()) + 30 * d;
     }
 
@@ -183,6 +203,28 @@ final class JuegoTanteo extends View {
         float w = getWidth() > 0 ? getWidth() : getMeasuredWidth();
         float p = punto(), h = hueco(), grupo = anchoGrupo();
         float cx = w / 2f, cy = alto() / 2f, centro = 15 * d;
+        if (apilado) {
+            // Dos filas: arriba el oponente y abajo el jugador. Los nombres acaban en la misma vertical y los puntos
+            // empiezan en la misma: se leen como una tabla. El bloque entero, centrado
+            float nombres = Math.max(k.anchoLetras(letras[0], letra()), k.anchoLetras(letras[1], letra()));
+            float sitio = Math.max(0f, Math.min(nombres, w - grupo - 12 * d));
+            float x0 = Math.max(0f, (w - (sitio + 12 * d + grupo)) / 2f), xp = x0 + sitio + 12 * d;
+            for (int j = 0; j < 2; j++) {
+                float fy = fila() * (j == JuegoPartida.RIVAL ? 0.5f : 1.5f);
+                for (int i = 0; i < PUNTOS; i++) {
+                    float xi = xp + i * (p + h);                         // el 0, junto al nombre
+                    rPunto[j][i].set(xi, fy - p / 2f, xi + p, fy + p / 2f);
+                }
+                float a = letra(), ancho = k.anchoLetras(letras[j], a);
+                if (ancho > sitio && ancho > 0f) {
+                    a *= sitio / ancho;
+                    ancho = sitio;
+                }
+                altoNombre[j] = a;
+                rNombre[j].set(x0 + sitio - ancho, fy - a / 2f, x0 + sitio, fy + a / 2f);
+            }
+            return;
+        }
         for (int i = 0; i < PUNTOS; i++) {
             float xi = cx - centro - grupo + i * (p + h);                // el jugador: el 0, a la izquierda del todo
             rPunto[JuegoPartida.HUMANO][i].set(xi, cy - p / 2f, xi + p, cy + p / 2f);
@@ -213,10 +255,10 @@ final class JuegoTanteo extends View {
         int gana = delante();
         float cy = alto() / 2f;
 
-        // El guion entre los dos grupos de puntos
+        // El guion entre los dos grupos de puntos (en dos filas no hace falta: cada fila es de uno)
         lleno.setColor(k.tenue);
         float cx = getWidth() / 2f;
-        cv.drawRect(cx - 5 * d, cy - d, cx + 5 * d, cy + d, lleno);
+        if (!apilado) cv.drawRect(cx - 5 * d, cy - d, cx + 5 * d, cy + d, lleno);
 
         float radio = punto() / 2f, g = Math.max(1.5f, punto() * 0.11f);
         for (int j = 0; j < 2; j++) {
@@ -242,7 +284,7 @@ final class JuegoTanteo extends View {
                 }
             }
             // El nombre, en Aurebesh y hacia fuera; el de quien va ganando la partida, con mas luz
-            k.letras(cv, letras[j], rNombre[j].left, cy, altoNombre[j], gana == j ? k.tinta : k.tenue);
+            k.letras(cv, letras[j], rNombre[j].left, rNombre[j].centerY(), altoNombre[j], gana == j ? k.tinta : k.tenue);
         }
     }
 

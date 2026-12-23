@@ -21,6 +21,7 @@ final class JuegoCifra extends View {
 
     private final JuegoUi ui;
     private String texto = "";
+    private boolean creditos;
     private float alto;                  // alto visible de las cifras, en px
     private int color;
     private int colorApagado;            // lo mismo, apagada: legible sobre el cristal con velo
@@ -36,6 +37,22 @@ final class JuegoCifra extends View {
         this.color = color;
         colorApagado = ui.k.tintaApagada(ui.k.cartaNeutra, color);
     }
+
+    /**
+     * Con true, el numero lleva delante el signo de los creditos ({@link JuegoCristal#CREDITOS}). Lo que se lee
+     * ({@link #getText}) sigue siendo solo el numero.
+     */
+    void creditos(boolean si) {
+        if (creditos == si) return;
+        creditos = si;
+        requestLayout();
+        invalidate();
+    }
+
+    boolean creditos() { return creditos; }
+
+    /** Lo que se dibuja: el numero y, si lo lleva, el signo de los creditos delante. */
+    private String visto() { return creditos && texto.length() > 0 ? JuegoCristal.CREDITOS + texto : texto; }
 
     /** El numero a ensenar: cifras y, si acaso, los signos + − ± × /. */
     void poner(String s) {
@@ -131,12 +148,12 @@ final class JuegoCifra extends View {
     /** True si el numero no cabe a su tamano en el ancho que tiene la vista y se dibuja encogido. */
     boolean encogida() {
         float sitio = getWidth() - getPaddingLeft() - getPaddingRight();
-        return sitio > 0 && ui.k.anchoNumero(texto, alto) > sitio + 0.5f;
+        return sitio > 0 && ui.k.anchoNumero(visto(), alto) > sitio + 0.5f;
     }
 
     /** Px que quedan libres a cada lado del numero (a su tamano) dentro de la vista. */
     float holgura() {
-        return (getWidth() - ui.k.anchoNumero(texto, alto)) / 2f;
+        return (getWidth() - ui.k.anchoNumero(visto(), alto)) / 2f;
     }
 
     @Override
@@ -147,7 +164,7 @@ final class JuegoCifra extends View {
 
     @Override
     protected void onMeasure(int wSpec, int hSpec) {
-        float ancho = ui.k.anchoNumero(texto, alto);
+        float ancho = ui.k.anchoNumero(visto(), alto);
         int w = (int) Math.ceil(ancho) + getPaddingLeft() + getPaddingRight();
         int h = (int) Math.ceil(alto * 1.3f) + getPaddingTop() + getPaddingBottom();
         w = Math.max(w, getSuggestedMinimumWidth());
@@ -160,10 +177,10 @@ final class JuegoCifra extends View {
         if (texto.length() == 0) return;
         float sitio = getWidth() - getPaddingLeft() - getPaddingRight();
         float a = alto;
-        float ancho = ui.k.anchoNumero(texto, a);
+        float ancho = ui.k.anchoNumero(visto(), a);
         if (ancho > sitio && sitio > 0 && ancho > 0) {       // no cabe: se encoge
             a *= Math.max(0.4f, sitio / ancho);
-            ancho = ui.k.anchoNumero(texto, a);
+            ancho = ui.k.anchoNumero(visto(), a);
         }
         float total = ancho;
         int g = gravedad & Gravity.HORIZONTAL_GRAVITY_MASK;
@@ -175,7 +192,7 @@ final class JuegoCifra extends View {
             guardado = cv.save();
             cv.scale(pulso, pulso, x + ancho / 2f, cy);
         }
-        ui.k.numero(cv, texto, x, cy, a, isEnabled() ? color : colorApagado);
+        ui.k.numero(cv, visto(), x, cy, a, isEnabled() ? color : colorApagado);
         if (guardado >= 0) cv.restoreToCount(guardado);
     }
 }

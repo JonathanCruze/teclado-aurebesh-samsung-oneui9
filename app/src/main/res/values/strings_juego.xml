@@ -81,8 +81,8 @@
     <string name="juego_signo_queda">total %1$d</string>
     <string name="juego_signo_mas_a11y">Add %1$d: your total becomes %2$d</string>
     <string name="juego_signo_menos_a11y">Subtract %1$d: your total becomes %2$d</string>
-    <string name="juego_ronda_ganada">You win the round</string>
-    <string name="juego_ronda_perdida">You lose the round</string>
+    <string name="juego_ronda_ganada">You won the round</string>
+    <string name="juego_ronda_perdida">You lost the round</string>
     <string name="juego_ronda_empate">Round tied</string>
     <string name="juego_fin_ganada">Match won!</string>
     <string name="juego_fin_perdida">Match lost</string>
@@ -105,6 +105,7 @@
     <string name="juego_a11y_zona">%1$s: %2$d with %3$d cards on the table; rounds won, %4$d.</string>
     <string name="juego_a11y_cartas">Cards: %1$s.</string>
     <string name="juego_a11y_mano_rival">%1$d hand cards left.</string>
+    <string name="juego_a11y_mazo">Your deck: %1$d cards left to draw this round.</string>
 
     <!-- Shop -->
     <string name="juego_tienda_tienes">You own %1$d</string>
@@ -157,8 +158,11 @@
     <string name="juego_marca_veinte">20!</string>
     <string name="juego_marca_pasado_tu">Bust</string>
     <string name="juego_marca_pasado">Bust</string>
-    <string name="juego_marca_gana_tu">You win</string>
-    <string name="juego_marca_gana">Wins</string>
+    <string name="juego_marca_gana_tu">You won</string>
+    <string name="juego_marca_gana">Won</string>
+    <string name="juego_marca_pierde_tu">You lost</string>
+    <string name="juego_marca_pierde">Lost</string>
+    <string name="juego_marca_empate">Tie</string>
     <string name="juego_marca_sobre">Over 20</string>
     <string name="juego_a11y_suma">Adds %1$d</string>
     <string name="juego_a11y_resta">Subtracts %1$d</string>

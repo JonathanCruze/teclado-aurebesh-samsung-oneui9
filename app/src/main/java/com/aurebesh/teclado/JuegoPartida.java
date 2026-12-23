@@ -241,6 +241,8 @@ final class JuegoPartida {
     JuegoCarta mano(int jugador, int i) { return mano[jugador][i]; }
     /** Si la carta del hueco i de su mano ya se jugo en esta partida. */
     boolean usada(int jugador, int i) { return usada[jugador][i]; }
+    /** Cartas que le quedan por robar de su mazo principal en esta ronda (se baraja entero al empezar cada una). */
+    int enMazo(int jugador) { return MAZO_PRINCIPAL - robadas[jugador]; }
     /** Cartas de mano que le quedan sin gastar. */
     int enMano(int jugador) {
         int n = 0;

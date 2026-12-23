@@ -81,8 +81,8 @@
     <string name="juego_signo_queda">ergibt %1$d</string>
     <string name="juego_signo_mas_a11y">%1$d addieren: ergibt %2$d</string>
     <string name="juego_signo_menos_a11y">%1$d abziehen: ergibt %2$d</string>
-    <string name="juego_ronda_ganada">Du gewinnst die Runde</string>
-    <string name="juego_ronda_perdida">Du verlierst die Runde</string>
+    <string name="juego_ronda_ganada">Runde gewonnen</string>
+    <string name="juego_ronda_perdida">Runde verloren</string>
     <string name="juego_ronda_empate">Runde unentschieden</string>
     <string name="juego_fin_ganada">Partie gewonnen!</string>
     <string name="juego_fin_perdida">Partie verloren</string>
@@ -105,6 +105,7 @@
     <string name="juego_a11y_zona">%1$s: %2$d mit %3$d Karten auf dem Tisch; gewonnene Runden: %4$d.</string>
     <string name="juego_a11y_cartas">Karten: %1$s.</string>
     <string name="juego_a11y_mano_rival">Noch %1$d Handkarten.</string>
+    <string name="juego_a11y_mazo">Dein Stapel: noch %1$d Karten in dieser Runde.</string>
 
     <!-- Laden -->
     <string name="juego_tienda_tienes">Du hast %1$d</string>
@@ -157,8 +158,11 @@
     <string name="juego_marca_veinte">20!</string>
     <string name="juego_marca_pasado_tu">Überkauft</string>
     <string name="juego_marca_pasado">Überkauft</string>
-    <string name="juego_marca_gana_tu">Du gewinnst</string>
-    <string name="juego_marca_gana">Gewinnt</string>
+    <string name="juego_marca_gana_tu">Gewonnen</string>
+    <string name="juego_marca_gana">Gewonnen</string>
+    <string name="juego_marca_pierde_tu">Verloren</string>
+    <string name="juego_marca_pierde">Verloren</string>
+    <string name="juego_marca_empate">Remis</string>
     <string name="juego_marca_sobre">Über 20</string>
     <string name="juego_a11y_suma">Addiert %1$d</string>
     <string name="juego_a11y_resta">Zieht %1$d ab</string>

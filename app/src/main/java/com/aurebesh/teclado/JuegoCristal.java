@@ -131,10 +131,16 @@ final class JuegoCristal {
     final int acento;            // el acento como texto (>= 4,5:1)
     final int acentoTrazo;       // el acento como trazo: anillos, marcas, bordes (>= 3:1)
     final int mal;               // aviso (pasarse, falta saldo) como texto
+    final int bien;              // lo que sale bien (20 justos, ganar la ronda) como texto o trazo
     final int sobreTinte;        // texto sobre las cartas azules y rojas
     final int sobreRelleno;      // texto sobre el boton principal
     final int malLleno;          // el aviso como relleno de una marca (se paso): opaco
     final int sobreMal;          // lo escrito sobre ese relleno (>= 4,5:1)
+    final int bienLleno;         // lo que sale bien como relleno de una marca (20, ganaste): opaco
+    final int sobreBien;         // lo escrito sobre ese relleno (>= 4,5:1)
+
+    /** El signo de los creditos, para escribirlo junto a una cifra con {@link #numero}: va delante del numero. */
+    static final char CREDITOS = '\u00a4';
 
     final Typeface medio, negrita;
 
@@ -346,6 +352,7 @@ final class JuegoCristal {
             acento = pal.accent;
             acentoTrazo = pal.accent;
             mal = 0xFFFF8A80;
+            bien = 0xFF7BE0A0;
         } else {
             // El texto principal y el secundario pueden ir sobre cualquier cosa (tambien sobre una carta neutra); el
             // acento y el aviso, nunca sobre una carta: se corrigen solo contra la pagina, los paneles y las hojas
@@ -359,6 +366,7 @@ final class JuegoCristal {
             acento = AppPalette.toward(pal.accent, tinta, 4.5, sinCartasTodo);
             acentoTrazo = AppPalette.toward(pal.accent, tinta, 3.0, sinCartasTodo);
             mal = AppPalette.toward(oscuro ? 0xFFFF8A80 : 0xFFC62828, tinta, 4.5, sinCartasTodo);
+            bien = AppPalette.toward(oscuro ? 0xFF7BE0A0 : 0xFF1B7A43, tinta, 4.5, sinCartasTodo);
         }
 
         // Azul y rojo: un punto de la tinta del tema para que combinen y, despues, tan oscuros como haga falta para
@@ -430,6 +438,9 @@ final class JuegoCristal {
         malLleno = mal | 0xFF000000;
         sobreMal = AppPalette.contrast(BLANCO, malLleno) >= 4.5 ? BLANCO
                 : AppPalette.contrast(NEGRO, malLleno) >= AppPalette.contrast(BLANCO, malLleno) ? NEGRO : BLANCO;
+        bienLleno = bien | 0xFF000000;
+        sobreBien = AppPalette.contrast(BLANCO, bienLleno) >= 4.5 ? BLANCO
+                : AppPalette.contrast(NEGRO, bienLleno) >= AppPalette.contrast(BLANCO, bienLleno) ? NEGRO : BLANCO;
         double borde = 21;
         for (int i = 0; i < superficies.length; i++) {
             if (i % 6 == 2 || i % 6 == 3) continue;
@@ -955,8 +966,14 @@ final class JuegoCristal {
 
     /** Dibuja una carta boca abajo (las de la mano del rival): cristal neutro con un rombo del acento. */
     void dorso(Canvas cv, RectF r) {
+        dorso(cv, r, true);
+    }
+
+    /** Lo mismo; sin el rombo, para las cartas que asoman debajo de la primera de un monton. */
+    void dorso(Canvas cv, RectF r, boolean rombo) {
         float radio = radioCarta(r);
         lamina(cv, r, radio, contraste ? 0xFF161616 : cartaNeutra, false);
+        if (!rombo) return;
         float d = Math.min(r.width(), r.height()) * 0.22f;
         forma.rewind();
         forma.moveTo(r.centerX(), r.centerY() - d);
@@ -999,6 +1016,7 @@ final class JuegoCristal {
             case '+': case '\u2212': case '-': case '\u00b1': return 0.66f;
             case '\u00d7': case 'x': return 0.56f;
             case '/': return 0.50f;
+            case CREDITOS: return 0.60f;
             case ' ': return 0.36f;
             default: return 0f;
         }
@@ -1006,7 +1024,7 @@ final class JuegoCristal {
 
     /**
      * Ancho en px de un numero suelto escrito con las cifras Aurebesh de {@code alto} px de alto visible. Admite
-     * cifras y los signos + − ± × / (y espacio); lo demas se ignora.
+     * cifras, los signos + − ± × /, el de los creditos ({@link #CREDITOS}) y espacio; lo demas se ignora.
      */
     float anchoNumero(CharSequence s, float alto) {
         float u = alto / CIFRA_ALTO, x = 0f, fin = 0f;
@@ -1166,6 +1184,18 @@ final class JuegoCristal {
                 trazo.setStrokeWidth(g);
                 cv.drawLine(x + a * 0.12f, cy + alto / 2f, x + a * 0.88f, cy - alto / 2f, trazo);
                 break;
+            case CREDITOS: {
+                // El signo de los creditos: una C de trazo recto, como las cifras, cruzada de arriba abajo por dos
+                // barras finas que sobresalen (como las de tantas monedas)
+                float alt = alto * 0.74f, arriba = cy - alt / 2f, abajo = cy + alt / 2f;
+                cv.drawRect(x, arriba, x + a, arriba + g, lleno);
+                cv.drawRect(x, abajo - g, x + a, abajo, lleno);
+                cv.drawRect(x, arriba, x + g, abajo, lleno);
+                float fina = Math.max(1f, g * 0.62f), b1 = x + a * 0.46f, b2 = x + a * 0.76f;
+                cv.drawRect(b1 - fina / 2f, cy - alto / 2f, b1 + fina / 2f, cy + alto / 2f, lleno);
+                cv.drawRect(b2 - fina / 2f, cy - alto / 2f, b2 + fina / 2f, cy + alto / 2f, lleno);
+                break;
+            }
             default:
                 break;
         }

@@ -403,6 +403,7 @@ final class JuegoPantalla extends FrameLayout {
         boolean repuestos = rescateSinDecir;
         int creditos = JuegoBanco.creditos(c);
         saldo = ui.cifra(28, k.tinta);
+        saldo.creditos(true);
         saldo.poner(creditos);
         LinearLayout izq = ui.dato(c.getString(R.string.juego_creditos), saldo, Gravity.LEFT);
         izq.setContentDescription(c.getResources().getQuantityString(R.plurals.juego_a11y_creditos, creditos, creditos));

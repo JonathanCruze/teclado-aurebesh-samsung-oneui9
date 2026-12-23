@@ -40,6 +40,8 @@ final class JuegoTablero extends View {
     static final int SIN_MARCA = 0, PLANTADO = 1, VEINTE = 2, PASADO = 3;
     /** Mas de 20 con la ronda aun abierta (puede salvarse con una carta que reste) y ganador de la ronda. */
     static final int SOBRE = 4, GANA = 5;
+    /** Y los demas estados que dice la misma pastilla: tiene el turno, pierde la ronda, la ronda queda en empate. */
+    static final int TURNO = 6, PIERDE = 7, EMPATE = 8;
     /** Lado de la rejilla de cartas: 3 x 3, nueve huecos. */
     static final int LADO = 3;
     /** Cada cuanto avanza el liquido de la mesa, en ms: se mueve despacio y veinte pasos por segundo sobran. */
@@ -50,6 +52,8 @@ final class JuegoTablero extends View {
      * del panel: en un telefono estrecho encoge con el), y ancho maximo de una carta de la rejilla, en dp.
      */
     private static final float INFO_MIN = 174f, INFO_PARTE = 0.45f, CARTA_MAX = 76f;
+    /** Lo mismo cuando el panel no lleva su fila de marcas ({@link #sinFila}): a la informacion le basta con menos. */
+    private static final float INFO_PARTE_SIN_FILA = 0.40f;
 
     private final JuegoUi ui;
     private final JuegoCristal k;
@@ -91,6 +95,10 @@ final class JuegoTablero extends View {
     private ValueAnimator anim;
     // ... y la marca de la ronda recien ganada
     private int ganadasVistas;
+    private boolean sinFila;                             // la mesa ensena fuera el tanteo y la mano del rival: el panel no lleva esa fila
+    private boolean turnoEnMarca;                        // la pastilla de estado dice ahora de quien es el turno
+    private final android.graphics.Path icono = new android.graphics.Path();
+    private final Paint rasgo = new Paint(Paint.ANTI_ALIAS_FLAG);
     private boolean conRondas = true;                    // ensena sus tres marcas de rondas (no, si la mesa ya ensena el tanteo)
     private int marcaNueva = -1;
     private float tGesto = 1f;
@@ -142,18 +150,19 @@ final class JuegoTablero extends View {
     void estado(boolean activo, boolean ganador, String marca, int marcaTipo, String turno, int ventaja) {
         this.activo = activo;
         this.ganador = ganador;
-        int antes = this.marcaTipo;
+        int antes = estadoTipo();
         this.marca = marca == null ? "" : marca;
         this.marcaTipo = this.marca.length() == 0 ? SIN_MARCA : marcaTipo;
-        if (this.marcaTipo != antes && this.marcaTipo != SIN_MARCA) botarMarca();
         this.turno = turno == null ? "" : turno;
+        // La pastilla de estado entra con un bote cada vez que dice otra cosa (tambien al pasar el turno)
+        if (estadoTipo() != antes && estadoTipo() != SIN_MARCA) botarMarca();
         this.delante = ventaja > 0;
         this.detras = ventaja < 0;
         vidrio.capa(activo || ganador ? k.panelVivo : k.panel);
-        // El anillo del panel dice como esta su jugador: gana la ronda (acento, grueso), se paso (el color de aviso)
-        // o tiene el turno (acento, fino)
-        boolean pasado = this.marcaTipo == PASADO;
-        vidrio.anillo(ganador ? k.acentoTrazo : pasado ? k.mal : activo ? k.acentoTrazo : 0, (ganador ? 3.5f : pasado ? 2.5f : 2f) * ui.dp);
+        // El anillo del panel dice como esta su jugador: gana la ronda (el color de ganar, grueso), la pierde o se
+        // paso (el color de aviso) o tiene el turno (el acento)
+        boolean pierde = this.marcaTipo == PASADO || this.marcaTipo == PIERDE;
+        vidrio.anillo(ganador ? k.bien : pierde ? k.mal : activo ? k.acentoTrazo : 0, (ganador ? 3.5f : 2.5f) * ui.dp);
         if (anim == null && p != null) ultimo = p.total(jugador);
         if (p != null) {
             int ganadas = p.rondasGanadas(jugador);
@@ -278,8 +287,24 @@ final class JuegoTablero extends View {
     boolean activo() { return activo; }
     boolean ganador() { return ganador; }
 
-    /** La senal de turno escrita junto al nombre; "" si este jugador no tiene el turno. */
+    /** La senal de turno ("" si este jugador no tiene el turno): la dice su pastilla de estado si no hay otra marca. */
     String turno() { return turno; }
+
+    /**
+     * Lo que dice ahora su pastilla de estado: la marca escrita si la hay ({@link #PLANTADO}, {@link #VEINTE},
+     * {@link #SOBRE}, {@link #PASADO}, {@link #GANA}, {@link #PIERDE}, {@link #EMPATE}); si no, {@link #TURNO} si
+     * tiene el turno, y {@link #SIN_MARCA} si no hay nada que decir.
+     */
+    int estadoTipo() { return marcaTipo != SIN_MARCA ? marcaTipo : turno.length() > 0 ? TURNO : SIN_MARCA; }
+
+    /** El texto de esa pastilla. */
+    String estadoTexto() { return marcaTipo != SIN_MARCA ? marca : turno; }
+
+    /** Donde esta su pastilla de estado (la marca o la senal de turno), o null si ahora no lleva ninguna. */
+    RectF rectEstado() {
+        colocar();
+        return hayMarca || turnoEnMarca ? new RectF(rMarca) : hayTurno ? new RectF(rTurno) : null;
+    }
 
     /** True si lleva el destello de quien va por delante en la ronda. */
     boolean delante() { return delante; }
@@ -291,6 +316,20 @@ final class JuegoTablero extends View {
      * La mesa decide si el panel ensena sus tres marcas de rondas: con el tanteo a la vista no, que las rondas se
      * digan una sola vez. Sin marcas, la mano boca abajo del rival ocupa su sitio.
      */
+    /**
+     * Con true, el panel no lleva su fila de marcas: la mesa ensena fuera el tanteo y la mano boca abajo del rival
+     * (a su lado), y la informacion se queda en nombre, contador y pastilla de estado.
+     */
+    void sinFila(boolean si) {
+        if (sinFila == si) return;
+        sinFila = si;
+        if (si && gesto != null) gesto.cancel();
+        if (getWidth() > 0) calcular(getWidth(), getHeight());
+        invalidate();
+    }
+
+    boolean sinFila() { return sinFila; }
+
     void conRondas(boolean si) {
         if (conRondas == si) return;
         conRondas = si;
@@ -410,7 +449,7 @@ final class JuegoTablero extends View {
     /** La pastilla de la senal de turno, o null si no la lleva (o no cabe en un panel muy pequeno). */
     RectF rectTurno() {
         colocar();
-        return hayTurno ? new RectF(rTurno) : null;
+        return hayTurno ? new RectF(rTurno) : turnoEnMarca ? new RectF(rMarca) : null;
     }
 
     /** La marca de la ronda i (0 a 2). */
@@ -453,7 +492,7 @@ final class JuegoTablero extends View {
 
     /** El ancho minimo de la mitad de informacion en un panel de ese ancho, en px. */
     private float infoMinima(float w) {
-        return Math.min(INFO_MIN * ui.dp, w * INFO_PARTE);
+        return Math.min(INFO_MIN * ui.dp, w * (sinFila ? INFO_PARTE_SIN_FILA : INFO_PARTE));
     }
 
     /** El ancho de carta que saldria con la informacion a la izquierda en un panel de ese tamano util. */
@@ -571,10 +610,10 @@ final class JuegoTablero extends View {
             hNombre = Math.max(18 * d, Math.min(24 * d, alt * 0.10f));
             dm = Math.max(12 * d, Math.min(17 * d, alt * 0.072f));
             mw = Math.max(14 * d, Math.min(22 * d, alt * 0.082f));
-            hFilaB = Math.max(dm, mw / JuegoUi.PROPORCION);
+            hFilaB = sinFila ? 0f : Math.max(dm, mw / JuegoUi.PROPORCION);
             hMarca = Math.max(26 * d, Math.min(34 * d, alt * 0.135f));   // la marca escrita, grande: se ve de un vistazo
             // El contador, tan grande como quepa: con su cifra de ayuda debajo y sitio a su derecha para el destello
-            float libre = alt - hNombre - hFilaB - hMarca - 3 * gi;
+            float libre = alt - hNombre - hFilaB - hMarca - (sinFila ? 2 : 3) * gi;
             altoCifra = Math.min(Math.min(libre / 1.36f, 76 * d), anc * 0.5f);
         }
         mh = mw / JuegoUi.PROPORCION;
@@ -613,8 +652,15 @@ final class JuegoTablero extends View {
 
     private float tamPastilla(float alto) { return Math.min(alto >= 26 * ui.dp ? 15f * sp : 13f * sp, alto * 0.56f); }
 
-    private float anchoPastilla(String s, float alto) {
-        return anchoTexto(s, tamPastilla(alto)) + alto * 0.9f;
+    /** Lo que mide el dibujo que acompana al texto de la pastilla, y su separacion del texto, para ese alto. */
+    private static float ladoIcono(float alto) { return alto * 0.40f; }
+    private static float huecoIcono(float alto) { return alto * 0.20f; }
+
+    /** El ancho que pide la pastilla de ese estado: su dibujo, su texto (en negrita) y su relleno. */
+    private float anchoPastilla(String s, float alto, int tipo) {
+        texto.setTypeface(k.negrita);
+        texto.setTextSize(tamPastilla(alto));
+        return texto.measureText(s) + ladoIcono(alto) + huecoIcono(alto) + alto * 0.84f;
     }
 
     /**
@@ -629,6 +675,13 @@ final class JuegoTablero extends View {
         boolean rival = jugador == JuegoPartida.RIVAL;
         hayMarca = marcaTipo != SIN_MARCA;
         hayTurno = turno.length() > 0;
+        // Un solo sitio para el estado: la marca escrita o, si no la hay, la senal de turno (un panel estrecho, que
+        // lleva la pastilla junto al nombre, sigue con su senal de turno alli)
+        turnoEnMarca = !hayMarca && hayTurno && !marcaArriba;
+        boolean hayPastilla = hayMarca || turnoEnMarca;
+        String pTexto = hayMarca ? marca : turno;
+        int pTipo = hayMarca ? marcaTipo : TURNO;
+        if (turnoEnMarca) hayTurno = false;
         hayDestello = delante;
 
         // --- El contador: a su tamano o, si el total no cabe (tres cifras, un negativo), encogido
@@ -664,23 +717,23 @@ final class JuegoTablero extends View {
             yAyuda = rContador.bottom;
             float xd = rContador.right + 5 * d;         // arriba, sobre la cifra de ayuda
             rDestello.set(xd, rContador.top, xd + 2 * radio, rContador.top + 2 * radio);
-            if (hayMarca && !marcaArriba) {
-                float alto = hMarca, ancho = anchoPastilla(marca, alto);
+            if (hayPastilla && !marcaArriba) {
+                float alto = hMarca, ancho = Math.min(anchoPastilla(pTexto, alto, pTipo), anc * 0.62f);
                 rMarca.set(x1 - ancho, cyC - alto / 2f, x1, cyC + alto / 2f);
             }
         } else {
             // En columna: nombre y turno; marcas y mano boca abajo; el contador, enorme, con su ayuda debajo; la marca escrita
             tamAyuda = ayuda ? Math.max(11f * d, Math.min(20f * d, a * 0.27f)) : 0f;
             float bloque = a + (ayuda ? 5 * d + tamAyuda * 0.78f : 0f);
-            float arriba = rInfo.top + hNombre + hFilaB + 2 * gi, abajo = rInfo.bottom - hMarca - gi;
+            float arriba = rInfo.top + hNombre + hFilaB + (sinFila ? 1 : 2) * gi, abajo = rInfo.bottom - hMarca - gi;
             float y = (arriba + abajo - bloque) / 2f;
             rContador.set(x0, y, x0 + anchoCifra, y + a);
             xAyuda = x0 + 1 * d;
             yAyuda = y + bloque;
             float xd = Math.min(rContador.right + 6 * d, x1 - 2 * radio);
             rDestello.set(xd, y, xd + 2 * radio, y + 2 * radio);
-            if (hayMarca) {
-                float alto = hMarca, ancho = anchoPastilla(marca, alto);
+            if (hayPastilla) {
+                float alto = hMarca, ancho = Math.min(anchoPastilla(pTexto, alto, pTipo), anc);
                 rMarca.set(x0, rInfo.bottom - alto, x0 + ancho, rInfo.bottom);
             }
         }
@@ -692,12 +745,12 @@ final class JuegoTablero extends View {
         if (marcaArriba) {
             if (hayMarca) {
                 float altoM = Math.min(hMarca, hNombre);
-                float ancho = Math.min(anchoPastilla(marca, altoM), anc * 0.72f);
+                float ancho = Math.min(anchoPastilla(marca, altoM, marcaTipo), anc * 0.72f);
                 rMarca.set(x1 - ancho, cyA - altoM / 2f, x1, cyA + altoM / 2f);
                 finNombre = rMarca.left - 6 * d;
                 hayTurno = false;
             } else if (hayTurno) {
-                float ancho = anchoPastilla(turno, altoP);
+                float ancho = anchoPastilla(turno, altoP, TURNO);
                 if (ancho > anc * 0.6f) {
                     hayTurno = false;                    // no cabe junto al nombre: queda el anillo del panel
                 } else {
@@ -708,7 +761,7 @@ final class JuegoTablero extends View {
         }
         float anchoNombre = k.anchoLetras(nombreLetras, altoN);
         if (!marcaArriba && hayTurno) {
-            float ancho = anchoPastilla(turno, altoP);
+            float ancho = anchoPastilla(turno, altoP, TURNO);
             float xt = Math.min(x0 + anchoNombre + 8 * d, x1 - ancho);
             // El nombre no se recorta: si con la senal al lado no cabe ni encogido a tres cuartos, la senal se quita
             // (queda el anillo del panel)
@@ -732,12 +785,12 @@ final class JuegoTablero extends View {
         float hm = dm * 0.36f;
         for (int i = 0; i < rRonda.length; i++) {
             float x = x0 + i * (dm + hm);
-            if (conRondas) rRonda[i].set(x, cyB - dm / 2f, x + dm, cyB + dm / 2f);
+            if (conRondas && !sinFila) rRonda[i].set(x, cyB - dm / 2f, x + dm, cyB + dm / 2f);
             else rRonda[i].set(x0, cyB, x0, cyB);         // sin marcas: no ocupan sitio
         }
-        float finMarcas = conRondas ? rRonda[rRonda.length - 1].right : x0 - 8 * d;
+        float finMarcas = conRondas && !sinFila ? rRonda[rRonda.length - 1].right : x0 - 8 * d;
         hayDorsos = false;
-        if (rival) {
+        if (rival && !sinFila) {
             float mg = Math.max(3 * d, mw * 0.18f);
             float tope = mini ? rDestello.left - 6 * d : x1;
             float manoW = JuegoPartida.MANO * mw + (JuegoPartida.MANO - 1) * mg;
@@ -807,11 +860,11 @@ final class JuegoTablero extends View {
 
         // --- Nombre y senal de turno
         k.letras(cv, nombreLetras, rNombre.left, rNombre.centerY(), altoNombre, activo || ganador ? tTinta : tTenue);
-        if (hayTurno) pastilla(cv, rTurno, turno, VEINTE);
+        if (hayTurno) pastilla(cv, rTurno, turno, TURNO);
 
         // --- Las tres marcas de rondas: rellenas las ganadas; la recien ganada, con su gesto
         int ganadas = p.rondasGanadas(jugador);
-        for (int i = 0; conRondas && i < rRonda.length; i++) {
+        for (int i = 0; conRondas && !sinFila && i < rRonda.length; i++) {
             float cx = rRonda[i].centerX(), cy = rRonda[i].centerY(), radio = dm / 2f;
             if (i < ganadas) {
                 float bote = 1f;
@@ -841,8 +894,8 @@ final class JuegoTablero extends View {
             }
         }
 
-        // --- La marca escrita: plantado, 20 o pasado
-        if (hayMarca) {
+        // --- La pastilla de estado: plantado, 20, pasado, gana o pierde; si no hay marca, de quien es el turno
+        if (hayMarca || turnoEnMarca) {
             int marcado = cv.save();
             if (tMarca < 1f) {
                 // Entra desde pequena, se pasa un poco y asienta
@@ -850,7 +903,7 @@ final class JuegoTablero extends View {
                 float bote = 0.6f + 0.4f * e + 0.16f * (float) Math.sin(Math.PI * Math.min(1f, tMarca * 1.2f));
                 cv.scale(bote, bote, rMarca.centerX(), rMarca.centerY());
             }
-            pastilla(cv, rMarca, marca, marcaTipo);
+            pastilla(cv, rMarca, hayMarca ? marca : turno, hayMarca ? marcaTipo : TURNO);
             cv.restoreToCount(marcado);
         }
 
@@ -923,33 +976,123 @@ final class JuegoTablero extends View {
      * Una pastilla con su texto: cristal neutro si es la de plantado, rellena de acento la de 20 y la del turno, y
      * solo un aro de aviso si se paso.
      */
+    /**
+     * La pastilla de estado. Cada estado se distingue por tres cosas a la vez (color, dibujo y texto), para que se
+     * reconozca de un vistazo y tambien sin ver los colores: tiene el turno (rellena del acento, con una flecha),
+     * plantado o empate (neutra, con un cuadrado o un igual), 20 justos o gana (rellena del color de ganar, con una
+     * estrella o una palomita), se paso o pierde (rellena del color de aviso, con un aspa) y mas de 20 pero aun con
+     * arreglo (solo un aro del color de aviso, con un triangulo).
+     */
     private void pastilla(Canvas cv, RectF donde, String s, int tipo) {
-        float alto = donde.height();
+        float alto = donde.height(), radio = alto / 2f;
         int encima;
-        if (tipo == VEINTE || tipo == PLANTADO || tipo == GANA) {
-            // Plantado, 20 justos y quien gana la ronda: la pastilla rellena del acento
-            k.lamina(cv, donde, alto / 2f, k.relleno, false);
-            encima = k.sobreRelleno;
-        } else if (tipo == PASADO) {
-            // Se paso: rellena del color de aviso
-            lleno.setColor(k.malLleno);
-            cv.drawRoundRect(donde, alto / 2f, alto / 2f, lleno);
-            encima = k.sobreMal;
-        } else if (tipo == SOBRE) {
-            // Mas de 20 pero aun puede salvarse: sin relleno, el aviso escrito dentro de un aro de su color
-            int aviso = k.mal;
-            k.anillo(cv, donde, alto / 2f, aviso, Math.max(1.5f, 2f * ui.dp));
-            encima = aviso;
-        } else {
-            k.lamina(cv, donde, alto / 2f, k.cartaNeutra, false);
-            encima = k.tintaCarta(JuegoCristal.NEUTRA);
+        switch (tipo) {
+            case TURNO:
+                k.lamina(cv, donde, radio, k.relleno, false);
+                encima = k.sobreRelleno;
+                break;
+            case VEINTE: case GANA:
+                lleno.setColor(k.bienLleno);
+                cv.drawRoundRect(donde, radio, radio, lleno);
+                encima = k.sobreBien;
+                break;
+            case PASADO: case PIERDE:
+                lleno.setColor(k.malLleno);
+                cv.drawRoundRect(donde, radio, radio, lleno);
+                encima = k.sobreMal;
+                break;
+            case SOBRE:
+                // Mas de 20 pero aun puede salvarse: sin relleno, el aviso escrito dentro de un aro de su color
+                encima = k.mal;
+                k.anillo(cv, donde, radio, encima, Math.max(1.5f, 2f * ui.dp));
+                break;
+            default:
+                // Plantado o empate: neutra, como una carta de la mesa, con su canto
+                k.lamina(cv, donde, radio, k.cartaNeutra, false);
+                encima = k.tintaCarta(JuegoCristal.NEUTRA);
+                k.anillo(cv, donde, radio, AppPalette.alpha(encima, 0x66), Math.max(1f, 1.25f * ui.dp));
+                break;
         }
-        texto.setTypeface(donde == rMarca ? k.negrita : ui.medio);
-        texto.setTextSize(tamPastilla(alto));
-        texto.setTextAlign(Paint.Align.CENTER);
-        texto.setColor(encima);
-        cv.drawText(s, donde.centerX(), lineaBase(donde.centerY()), texto);
+        // Dibujo y texto, juntos y centrados; si la pastilla es mas corta de lo que piden, el texto encoge
+        float lado = ladoIcono(alto), hueco = huecoIcono(alto);
+        texto.setTypeface(k.negrita);
+        float tam = tamPastilla(alto);
+        texto.setTextSize(tam);
+        float ancho = texto.measureText(s), sitio = donde.width() - alto * 0.6f - lado - hueco;
+        if (ancho > sitio && ancho > 0f && sitio > 0f) {
+            tam *= sitio / ancho;
+            texto.setTextSize(tam);
+            ancho = sitio;
+        }
+        float x = donde.centerX() - (lado + hueco + ancho) / 2f, cy = donde.centerY();
+        icono(cv, tipo, x, cy, lado, encima);
         texto.setTextAlign(Paint.Align.LEFT);
+        texto.setColor(encima);
+        cv.drawText(s, x + lado + hueco, lineaBase(cy), texto);
+    }
+
+    /** El dibujo de cada estado, en un cuadrado de lado {@code l} con su borde izquierdo en {@code x} y centrado en {@code cy}. */
+    private void icono(Canvas cv, int tipo, float x, float cy, float l, int color) {
+        float m = l / 2f, cx = x + m;
+        lleno.setColor(color);
+        rasgo.setColor(color);
+        rasgo.setStyle(Paint.Style.STROKE);
+        rasgo.setStrokeCap(Paint.Cap.ROUND);
+        rasgo.setStrokeJoin(Paint.Join.ROUND);
+        rasgo.setStrokeWidth(Math.max(1.5f, l * 0.22f));
+        icono.rewind();
+        switch (tipo) {
+            case TURNO:                                   // una flecha: le toca
+                icono.moveTo(x + l * 0.08f, cy - m);
+                icono.lineTo(x + l * 0.96f, cy);
+                icono.lineTo(x + l * 0.08f, cy + m);
+                icono.close();
+                cv.drawPath(icono, lleno);
+                break;
+            case VEINTE: {                                // una estrella de cinco puntas
+                for (int i = 0; i < 10; i++) {
+                    double ang = -Math.PI / 2 + i * Math.PI / 5;
+                    float rr = (i % 2 == 0 ? 1.12f : 0.48f) * m;
+                    float px = cx + rr * (float) Math.cos(ang), py = cy + m * 0.06f + rr * (float) Math.sin(ang);
+                    if (i == 0) icono.moveTo(px, py);
+                    else icono.lineTo(px, py);
+                }
+                icono.close();
+                cv.drawPath(icono, lleno);
+                break;
+            }
+            case GANA:                                    // una palomita
+                icono.moveTo(x + l * 0.04f, cy + l * 0.04f);
+                icono.lineTo(x + l * 0.38f, cy + l * 0.36f);
+                icono.lineTo(x + l * 0.98f, cy - l * 0.36f);
+                cv.drawPath(icono, rasgo);
+                break;
+            case PASADO: case PIERDE: {                   // un aspa
+                float q = m * 0.78f;
+                cv.drawLine(cx - q, cy - q, cx + q, cy + q, rasgo);
+                cv.drawLine(cx - q, cy + q, cx + q, cy - q, rasgo);
+                break;
+            }
+            case SOBRE:                                   // un triangulo hacia arriba: por encima del tope
+                icono.moveTo(cx, cy - m * 0.92f);
+                icono.lineTo(x + l, cy + m * 0.82f);
+                icono.lineTo(x, cy + m * 0.82f);
+                icono.close();
+                cv.drawPath(icono, lleno);
+                break;
+            case EMPATE: {                                // un igual
+                float g = Math.max(1.5f, l * 0.2f);
+                cv.drawRect(x, cy - l * 0.30f, x + l, cy - l * 0.30f + g, lleno);
+                cv.drawRect(x, cy + l * 0.30f - g, x + l, cy + l * 0.30f, lleno);
+                break;
+            }
+            default: {                                    // plantado: un cuadrado, se ha parado
+                float q = m * 0.80f, rr = l * 0.12f;
+                r.set(cx - q, cy - q, cx + q, cy + q);
+                cv.drawRoundRect(r, rr, rr, lleno);
+                break;
+            }
+        }
     }
 
     /** Linea base para que el texto del pincel quede centrado en vertical en cy. */
