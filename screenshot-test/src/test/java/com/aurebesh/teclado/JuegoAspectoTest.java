@@ -297,7 +297,12 @@ public class JuegoAspectoTest {
 
     private static Espia espiar(View v) {
         Espia e = new Espia(Bitmap.createBitmap(Math.max(1, v.getWidth()), Math.max(1, v.getHeight()), Bitmap.Config.ARGB_8888));
+        // Un panel con el liquido en marcha pinta su contenido desde una copia guardada (un mapa de bits): para ver
+        // con que se pinta de verdad, se mira con el liquido parado, que es cuando pinta directamente
+        boolean iba = v instanceof JuegoTablero && ((JuegoTablero) v).moviendo();
+        if (iba) ((JuegoTablero) v).mover(false);
         v.draw(e);
+        if (iba) ((JuegoTablero) v).mover(true);
         return e;
     }
 

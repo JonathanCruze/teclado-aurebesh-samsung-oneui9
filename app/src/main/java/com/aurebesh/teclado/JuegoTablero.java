@@ -1,5 +1,6 @@
 package com.aurebesh.teclado;
 
+import android.graphics.Bitmap;
 import android.os.SystemClock;
 import android.os.PowerManager;
 import android.content.Context;
@@ -63,7 +64,16 @@ final class JuegoTablero extends View {
     private boolean fuerte;          // pulso marcado: 20 justos o pasado
     private ValueAnimator anim;
     private final JuegoCristal.Liquido liquido;
-    private boolean moviendo;
+    private boolean moviendo, pedido;
+    private int pasos;
+    /**
+     * El contenido del panel ya pintado (contador, nombre, marcas, fila de cartas y velo), para no repetir ese
+     * trabajo en cada paso del liquido: mientras el liquido se mueve, el panel se repinta veinte veces por segundo
+     * y lo unico que cambia es el liquido, que va en el fondo. Se rehace cuando cambia algo del panel.
+     */
+    private Bitmap fijo;
+    private Canvas lienzoFijo;
+    private boolean fijoAlDia;
     /** Cada cuanto avanza el liquido, en ms: se mueve despacio y veinte pasos por segundo sobran. */
     static final long PASO_MS = 50;
 
@@ -174,16 +184,45 @@ final class JuegoTablero extends View {
      * solo si el sistema deja animar y el telefono no esta en ahorro de bateria. Parado se queda como estaba.
      */
     void mover(boolean si) {
+        pedido = si;                                     // si aun no esta en la ventana, arranca al unirse a ella
         boolean ahora = si && liquido != null && isAttachedToWindow() && JuegoUi.animaciones() && !enAhorro();
         if (ahora == moviendo) return;
         moviendo = ahora;
         removeCallbacks(gotear);
         if (ahora) {
+            pasos = 0;
             liquido.avanzar(SystemClock.uptimeMillis(), 0f);
             postDelayed(gotear, PASO_MS);
-        } else if (liquido != null) {
-            liquido.parar();
+        } else {
+            if (liquido != null) liquido.parar();
+            fijo = null;                                 // el contenido guardado solo hace falta mientras el liquido se mueve
+            lienzoFijo = null;
+            invalidate();
         }
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (pedido) mover(true);                         // la mesa se enseno antes de que la ventana uniera sus vistas
+    }
+
+    /**
+     * Cualquier cambio de lo que pinta el panel pasa por aqui y deja caducado el contenido guardado. El paso del
+     * liquido no: ese repinta sin tocarlo (ver {@link #gotear}).
+     */
+    @Override
+    public void invalidate() {
+        fijoAlDia = false;
+        super.invalidate();
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int ow, int oh) {
+        super.onSizeChanged(w, h, ow, oh);
+        fijo = null;
+        lienzoFijo = null;
+        fijoAlDia = false;
     }
 
     /** True mientras el liquido se esta moviendo. */
@@ -201,8 +240,15 @@ final class JuegoTablero extends View {
     private final Runnable gotear = new Runnable() {
         @Override public void run() {
             if (!moviendo) return;
+            // Cada dos segundos se vuelve a mirar si el telefono ha entrado en ahorro de bateria o se han quitado las animaciones
+            if (++pasos % 40 == 0 && (enAhorro() || !JuegoUi.animaciones())) {
+                boolean queria = pedido;
+                mover(false);
+                pedido = queria;
+                return;
+            }
             liquido.avanzar(SystemClock.uptimeMillis(), activo ? 1.7f : cerrado() ? 0.35f : 0.8f);
-            invalidate();
+            JuegoTablero.super.invalidate();             // solo se mueve el liquido: el contenido guardado sigue valiendo
             postDelayed(this, PASO_MS);
         }
     };
@@ -337,6 +383,31 @@ final class JuegoTablero extends View {
     @Override
     protected void onDraw(Canvas cv) {
         if (p == null || sw <= 0) return;
+        // Con el liquido parado, o mientras una carta esta llegando, se pinta directamente
+        if (!moviendo || anim != null || getWidth() <= 0 || getHeight() <= 0) {
+            contenido(cv);
+            return;
+        }
+        if (fijo == null || fijo.getWidth() != getWidth() || fijo.getHeight() != getHeight()) {
+            fijo = Bitmap.createBitmap(getWidth(), getHeight(), Bitmap.Config.ARGB_8888);
+            lienzoFijo = new Canvas(fijo);
+            fijoAlDia = false;
+        }
+        if (!fijoAlDia) {
+            fijo.eraseColor(0);
+            contenido(lienzoFijo);
+            fijoAlDia = true;
+        }
+        cv.drawBitmap(fijo, 0f, 0f, null);
+    }
+
+    /** Cuantas veces se ha pintado el contenido del panel (para las pruebas: los pasos del liquido no lo repintan). */
+    int pintadas() { return pintadas; }
+    private int pintadas;
+
+    /** Todo lo que el panel pinta encima de su cristal. */
+    private void contenido(Canvas cv) {
+        pintadas++;
         float d = ui.dp;
         float w = getWidth();
         float izq = Math.max(pad, xHuecos) + 2 * d, der = w - Math.max(pad, xHuecos) - 2 * d;

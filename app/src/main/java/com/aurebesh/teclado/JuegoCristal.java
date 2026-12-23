@@ -1023,9 +1023,13 @@ final class JuegoCristal {
         private final Paint salida = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final ColorMatrixColorFilter[] filtros = new ColorMatrixColorFilter[2];
         private final RadialGradient bola;
-        private final Matrix sitio = new Matrix();
-        private Bitmap campo, forma;                     // la suma de las manchas y, contrastada, la forma del liquido
-        private Canvas lienzo, lienzoForma;
+        // La suma de las manchas y, contrastada, la forma de cada tono. Una forma por tono: lo que se dibuja en el
+        // lienzo de una vista no se copia en el acto (el lienzo solo apunta al mapa de bits), asi que reutilizar
+        // uno para los dos tonos pintaria dos veces el ultimo
+        private Bitmap campo;
+        private Canvas lienzo;
+        private final Bitmap[] formas = new Bitmap[2];
+        private final Canvas[] lienzosForma = new Canvas[2];
         private double fase;                             // ms recorridos dentro del bucle
         private long ultimo;                             // cuando se avanzo por ultima vez (0 = parado)
 
@@ -1086,8 +1090,10 @@ final class JuegoCristal {
             if (campo == null || campo.getHeight() != alto) {
                 campo = Bitmap.createBitmap(ANCHO, alto, Bitmap.Config.ARGB_8888);
                 lienzo = new Canvas(campo);
-                forma = Bitmap.createBitmap(ANCHO, alto, Bitmap.Config.ARGB_8888);
-                lienzoForma = new Canvas(forma);
+                for (int c = 0; c < 2; c++) {
+                    formas[c] = Bitmap.createBitmap(ANCHO, alto, Bitmap.Config.ARGB_8888);
+                    lienzosForma[c] = new Canvas(formas[c]);
+                }
             }
             double giro = fase / BUCLE_MS * 2 * Math.PI;
             int guardado = cv.save();
@@ -1101,18 +1107,20 @@ final class JuegoCristal {
                     float x = (gotas[o] + gotas[o + 1] * (float) Math.sin(gotas[o + 2] * giro + gotas[o + 3])) * ANCHO;
                     float y = (gotas[o + 4] + gotas[o + 5] * (float) Math.sin(gotas[o + 6] * giro + gotas[o + 7])) * alto;
                     float radio = gotas[o + 8] * alto * (1f + 0.14f * (float) Math.sin(gotas[o + 9] * giro + gotas[o + 10]));
-                    sitio.setScale(radio, radio);
-                    sitio.postTranslate(x, y);
-                    bola.setLocalMatrix(sitio);
-                    lienzo.drawCircle(x, y, radio, gota);
+                    // Se mueve el lienzo, no el degradado: cambiarle la matriz a un degradado lo rehace por dentro cada vez
+                    int marca = lienzo.save();
+                    lienzo.translate(x, y);
+                    lienzo.scale(radio, radio);
+                    lienzo.drawCircle(0f, 0f, 1f, gota);
+                    lienzo.restoreToCount(marca);
                 }
                 // En pequeno, la suma contrastada da la forma (con su tono); ampliada con su opacidad, el borde blando.
                 // En dos pasos: la opacidad del pincel se aplica ANTES que el filtro y se comeria el contraste
-                forma.eraseColor(0);
+                formas[c].eraseColor(0);
                 umbral.setColorFilter(filtros[c]);
-                lienzoForma.drawBitmap(campo, 0f, 0f, umbral);
+                lienzosForma[c].drawBitmap(campo, 0f, 0f, umbral);
                 salida.setAlpha(alfa);
-                cv.drawBitmap(forma, null, r, salida);
+                cv.drawBitmap(formas[c], null, r, salida);
             }
             cv.restoreToCount(guardado);
         }

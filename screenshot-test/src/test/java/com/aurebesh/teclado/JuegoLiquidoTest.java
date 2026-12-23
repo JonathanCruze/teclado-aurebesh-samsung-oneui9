@@ -65,12 +65,14 @@ public class JuegoLiquidoTest {
     }
 
     private MainActivity actividad;
+    private org.robolectric.android.controller.ActivityController<MainActivity> control;
 
     /** La mesa con la mano +3, −2, ±4, +5; le toca al jugador, con 7. */
     private JuegoMesa mesa(String tema) {
         Prefs.get(app).edit().putString(Prefs.THEME, tema).apply();
         JuegoVistaArnes.prepararPartida(app, 25, "p3,n2,d4,p5", "p1,p2,n2,p4", new int[]{7, 4, 6, 9, 2}, new int[]{9, 8, 5, 10});
-        actividad = Robolectric.buildActivity(MainActivity.class).setup().get();
+        control = Robolectric.buildActivity(MainActivity.class).setup();
+        actividad = control.get();
         JuegoVistaArnes.disponer(actividad);
         JuegoPantalla juego = JuegoVistaArnes.alJuego(actividad);
         juego.continuar.performClick();
@@ -136,6 +138,89 @@ public class JuegoLiquidoTest {
         JuegoVistaArnes.pasar(1000);
         double d = avance(parado, mesa.panel[H].liquido().fase());
         assertTrue("desde donde estaba, sin el salto del tiempo que paso fuera: " + d, d > 500 && d < 3000);
+    }
+
+    @Test
+    public void conLaAppEnSegundoPlanoElLiquidoSeParaYAlVolverSigue() {
+        JuegoMesa mesa = mesa(Themes.NOCHE.id);
+        assertTrue(mesa.panel[H].moviendo());
+        control.pause();
+        JuegoVistaArnes.idle();
+        assertFalse("con la app en segundo plano no queda ningun reloj del liquido", mesa.panel[H].moviendo() || mesa.panel[RIVAL].moviendo());
+        double parado = mesa.panel[H].liquido().fase();
+        JuegoVistaArnes.pasar(4000);
+        assertEquals(parado, mesa.panel[H].liquido().fase(), 0.0);
+        control.resume();
+        JuegoVistaArnes.idle();
+        assertTrue("al volver, sigue", mesa.panel[H].moviendo() && mesa.panel[RIVAL].moviendo());
+    }
+
+    @Test
+    public void trasGirarLaPantallaElLiquidoDeLaMesaNuevaSeMueveYElDeLaViejaNo() {
+        JuegoMesa vieja = mesa(Themes.NOCHE.id);
+        control.recreate();
+        MainActivity nuevaActividad = control.get();
+        JuegoVistaArnes.disponer(nuevaActividad);
+        JuegoVistaArnes.idle();
+        JuegoMesa nueva = JuegoVistaArnes.paginador(nuevaActividad).juego().mesa;
+        assertTrue(nueva != null && nueva != vieja);
+        assertFalse("la mesa vieja no deja relojes", vieja.panel[H].moviendo() || vieja.panel[RIVAL].moviendo());
+        assertTrue("la mesa nueva se enseña antes de estar en la ventana: su liquido arranca al unirse a ella",
+                nueva.panel[H].moviendo() && nueva.panel[RIVAL].moviendo());
+        double fase = nueva.panel[H].liquido().fase();
+        JuegoVistaArnes.pasar(2000);
+        assertTrue(avance(fase, nueva.panel[H].liquido().fase()) > 500);
+    }
+
+    @Test
+    public void losPasosDelLiquidoNoRepintanElContenidoDelPanel() {
+        JuegoMesa mesa = mesa(Themes.NOCHE.id);
+        JuegoTablero panel = mesa.panel[H];
+        foto(panel);
+        int antes = panel.pintadas();
+        for (int i = 0; i < 20; i++) {
+            JuegoVistaArnes.pasar(JuegoTablero.PASO_MS);
+            foto(panel);
+        }
+        assertEquals("veinte pasos del liquido, veinte repintados: el contenido (contador, cartas) se pinta una sola vez", antes, panel.pintadas());
+        // En cuanto cambia algo del panel, se rehace
+        mesa.cartas[0].performClick();                   // +3: llega una carta
+        JuegoVistaArnes.pasar(1000);
+        foto(panel);
+        assertTrue("al llegar una carta el contenido se vuelve a pintar", panel.pintadas() > antes);
+        assertEquals(10, panel.total());
+        Bitmap conCarta = foto(panel);
+        JuegoVistaArnes.pasar(JuegoTablero.PASO_MS * 3);
+        int despues = panel.pintadas();
+        foto(panel);
+        assertEquals(despues, panel.pintadas());
+        assertTrue("y lo guardado es lo de ahora: cuatro cartas en la fila", distintos(conCarta, foto(panel)) < conCarta.getWidth() * conCarta.getHeight() / 4);
+    }
+
+    @Test
+    public void cadaTonoDelLiquidoSePintaConSuPropioMapaDeBits() {
+        // El lienzo de una vista no copia el mapa de bits al dibujarlo: si los dos tonos compartieran uno, en el
+        // telefono se verian los dos con la forma del ultimo
+        JuegoCristal k = new JuegoCristal(new AppPalette(Themes.NOCHE), 2.625f);
+        JuegoCristal.Liquido l = k.liquido(0);
+        final java.util.List<Bitmap> vistos = new java.util.ArrayList<>();
+        Bitmap b = Bitmap.createBitmap(400, 220, Bitmap.Config.ARGB_8888);
+        Canvas espia = new Canvas(b) {
+            @Override public void drawBitmap(Bitmap bm, android.graphics.Rect src, RectF dst, android.graphics.Paint p) {
+                vistos.add(bm);
+                super.drawBitmap(bm, src, dst, p);
+            }
+        };
+        RectF r = new RectF(0, 0, 400, 220);
+        Path forma = new Path();
+        forma.addRoundRect(r, 40, 40, Path.Direction.CW);
+        l.pintar(espia, r, forma);
+        assertEquals("dos tonos, dos dibujos", 2, vistos.size());
+        assertTrue("cada uno con su mapa de bits", vistos.get(0) != vistos.get(1));
+        l.avanzar(1000, 1f);
+        l.avanzar(1200, 1f);
+        l.pintar(espia, r, forma);
+        assertTrue("y los mismos en cada paso: no se crea nada al pintar", vistos.get(2) == vistos.get(0) && vistos.get(3) == vistos.get(1));
     }
 
     @Test
