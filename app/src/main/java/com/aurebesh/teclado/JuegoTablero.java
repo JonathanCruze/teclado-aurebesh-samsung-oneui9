@@ -505,6 +505,13 @@ final class JuegoTablero extends View {
         return Math.min(altoMaximoApilado(w), Math.round(280 * ui.dp));
     }
 
+    /**
+     * True si este panel va en espejo: con la informacion al lado de la rejilla (un panel ancho), el del jugador lleva
+     * la rejilla a la izquierda y la informacion a la derecha, y el del oponente al reves. Asi cada tablero queda
+     * hacia su lado de la mesa y los dos contadores, hacia el centro.
+     */
+    boolean espejo() { return jugador == JuegoPartida.HUMANO; }
+
     private void calcular(float w, float alto) {
         float d = ui.dp;
         float h = alto - ui.sombraPx;
@@ -517,9 +524,16 @@ final class JuegoTablero extends View {
             sw = Math.max(ancha, 8 * d);
             sh = Math.max(sw, Math.min((h - 2 * pad - 2 * sep) / LADO, sw * 1.45f));
             mini = false;
-            xHuecos = w - pad - (LADO * sw + (LADO - 1) * sep);
+            float rejilla = LADO * sw + (LADO - 1) * sep;
             yHuecos = (h - (LADO * sh + (LADO - 1) * sep)) / 2f;
-            rInfo.set(pad + 2 * d, pad, xHuecos - pad, h - pad);
+            if (espejo()) {
+                // El panel del jugador va en espejo del del oponente: su rejilla pegada a la izquierda y la informacion a la derecha
+                xHuecos = pad;
+                rInfo.set(xHuecos + rejilla + pad + 2 * d, pad, w - pad, h - pad);
+            } else {
+                xHuecos = w - pad - rejilla;
+                rInfo.set(pad + 2 * d, pad, xHuecos - pad, h - pad);
+            }
         } else {
             mini = h < 250 * d;
             pad = (mini ? 8 : 10) * d;
