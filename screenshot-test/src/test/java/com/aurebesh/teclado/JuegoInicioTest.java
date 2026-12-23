@@ -358,6 +358,149 @@ public class JuegoInicioTest {
         assertTrue("la prueba prueba algo: el segundo toque cae sobre un acceso en " + sobreAcceso + " casos", sobreAcceso >= 2);
     }
 
+    private static final String[] TODAS = {"w411dp-h914dp-port-420dpi", "w411dp-h960dp-port-420dpi", "w360dp-h640dp-port-420dpi", "w360dp-h400dp-port-420dpi",
+            "w750dp-h832dp-port-420dpi", "w832dp-h750dp-land-420dpi", "w914dp-h411dp-land-420dpi"};
+
+    /** Trae esa vista a la pantalla y devuelve lo que se ve de ella. */
+    private Rect aLaVista(View v) {
+        traer(desplazable(juego), v);
+        Rect r = JuegoMedidasArnes.enPantalla(v);
+        assertTrue(r.intersect(0, 0, act.getResources().getDisplayMetrics().widthPixels, alto()));
+        return r;
+    }
+
+    /**
+     * El modo chill y dejar una partida sin apuesta rehacen el vestibulo sin salir de el: el segundo toque de un toque
+     * doble caia en lo que hubiera aparecido debajo (abria las reglas, cambiaba la apuesta o apostaba en «Jugar»).
+     */
+    @Test
+    public void unToqueDobleQueRehaceElVestibuloNoTocaLoQueApareceDebajo() {
+        int casos = 0, sobreAlgo = 0;
+        for (String pantalla : TODAS) for (boolean conChill : new boolean[]{false, true}) for (boolean partida : new boolean[]{false, true}) for (float fy : new float[]{0.25f, 0.5f, 0.75f}) {
+            RuntimeEnvironment.setQualifiers("es-rMX-" + pantalla);
+            limpiar();
+            if (partida) {
+                JuegoBanco.ponerChill(app, true);
+                assertNotNull(JuegoBanco.empezarLibre(app, new Random(3)));
+            }
+            JuegoBanco.ponerChill(app, conChill);
+            abrir(null);
+            boolean sonido = JuegoBanco.sonido(app);
+            Rect r = aLaVista(partida ? juego.abandonar : juego.filaChill);
+            String caso = pantalla + (conChill ? ", modo chill" : "") + ", toque doble en " + (partida ? "«Abandonar»" : "«Modo chill»") + " al " + Math.round(fy * 100) + " % de su alto";
+            float x = r.exactCenterX(), y = r.top + r.height() * fy;
+            // Con los fotogramas en marcha, como en el telefono: parados, tras una captura el segundo toque no llegaba a dar el clic y la prueba pasaba siempre
+            long sube = JuegoVistaArnes.tocar(act, x, y) + JuegoVistaArnes.TOQUE_MS;
+            JuegoVistaArnes.disponer(act);
+            JuegoVistaArnes.pasar(60);
+            if (bajoElPunto(x, y) != 0) sobreAlgo++;
+            long baja = JuegoVistaArnes.tocar(act, x, y);
+            assertTrue(caso + ": es un toque doble: " + (baja - sube) + " ms", baja - sube < JuegoMesa.GUARDA_MS);
+            JuegoVistaArnes.disponer(act);
+            casos++;
+            assertEquals(caso + ": sigue el vestibulo", JuegoPantalla.VESTIBULO, juego.pantalla());
+            assertEquals(caso + ": el modo cambia una vez, o ninguna", partida ? conChill : !conChill, JuegoBanco.chill(app));
+            assertFalse(caso + ": no hay partida empezada", JuegoBanco.enJuego(app));
+            assertEquals(caso, 100, JuegoBanco.creditos(app));
+            assertEquals(caso + ": la apuesta elegida no cambia", 10, Prefs.ui(app).getInt(JuegoPantalla.UI_APUESTA, 10));
+            JuegoBanco.ponerChill(app, conChill);        // cada modo tiene su sonido: se compara el del mismo
+            assertEquals(caso + ": el sonido no cambia", sonido, JuegoBanco.sonido(app));
+            JuegoBanco.ponerChill(app, !conChill);
+            assertEquals(caso + ": ni el del otro modo", conChill, JuegoBanco.sonido(app));
+        }
+        System.out.println("INICIO vestibulo rehecho: " + casos + " toques dobles, " + sobreAlgo + " con algo que tocar bajo el segundo");
+        assertTrue("la prueba prueba algo: " + sobreAlgo + " de " + casos, casos == 84 && sobreAlgo >= 30);
+    }
+
+    private void contestar(int boton) {
+        android.app.AlertDialog d = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertTrue(d.isShowing());
+        d.getButton(boton).performClick();
+        JuegoVistaArnes.idle();
+        assertFalse(d.isShowing());
+        JuegoVistaArnes.disponer(act);
+    }
+
+    /** Un dialogo es otra ventana: al quitarse, lo que queda debajo tampoco atiende el toque que ya venia. Pasada la guarda, si. */
+    @Test
+    public void alQuitarseUnDialogoLoDeDebajoNoAtiendeElToqueQueYaVenia() {
+        for (boolean desdeMesa : new boolean[]{false, true}) {
+            limpiar();
+            assertNotNull(JuegoBanco.empezar(app, 25, new Random(3)));
+            abrir(null);
+            if (desdeMesa) juego.mostrar(JuegoPantalla.MESA);
+            JuegoVistaArnes.disponer(act);
+            (desdeMesa ? juego.mesa.abandonar : juego.abandonar).performClick();
+            contestar(android.app.AlertDialog.BUTTON_POSITIVE);
+            assertEquals(75, JuegoBanco.creditos(app));
+            JuegoVistaArnes.tocar(act, juego.jugar, 0.5f, 0.5f);
+            assertEquals("abandonar, desde la mesa " + desdeMesa + ": el toque que venia no apuesta otra vez", JuegoPantalla.VESTIBULO, juego.pantalla());
+            assertEquals(75, JuegoBanco.creditos(app));
+            JuegoVistaArnes.pasar(JuegoMesa.GUARDA_MS);
+            JuegoVistaArnes.tocar(act, juego.jugar, 0.5f, 0.5f);
+            assertEquals("pasada la guarda, «Jugar» atiende", JuegoPantalla.MESA, juego.pantalla());
+        }
+        // Salir del mazo incompleto
+        limpiar();
+        abrir(null);
+        juego.mostrar(JuegoPantalla.MAZO);
+        JuegoVistaArnes.disponer(act);
+        juego.mazo.vistasDentro.get(0).performClick();
+        assertFalse(juego.mazo.puedeSalir());
+        contestar(android.app.AlertDialog.BUTTON_POSITIVE);
+        assertEquals(JuegoPantalla.VESTIBULO, juego.pantalla());
+        JuegoVistaArnes.tocar(act, juego.jugar, 0.5f, 0.5f);
+        assertEquals("mazo: el toque que venia no apuesta", JuegoPantalla.VESTIBULO, juego.pantalla());
+        assertEquals(100, JuegoBanco.creditos(app));
+        // «Seguir jugando»: vuelve la misma mesa, y el toque que venia no hace nada en ella
+        limpiar();
+        assertNotNull(JuegoBanco.empezar(app, 25, new Random(3)));
+        abrir(null);
+        juego.mostrar(JuegoPantalla.MESA);
+        JuegoVistaArnes.disponer(act);
+        juego.mesa.abandonar.performClick();
+        ShadowChoreographer.setPaused(true);             // la mesa se anima: en marcha, sus fotogramas gastarian la guarda antes del toque
+        long quitado = android.os.SystemClock.uptimeMillis();
+        contestar(android.app.AlertDialog.BUTTON_NEGATIVE);
+        long baja = JuegoVistaArnes.tocar(act, juego.mesa.acceso[JuegoAcceso.REGLAS], 0.5f, 0.5f);
+        assertTrue("el toque llega " + (baja - quitado) + " ms despues", baja - quitado < JuegoMesa.GUARDA_MS);
+        assertEquals("seguir jugando: el toque que venia no abre las reglas", JuegoPantalla.MESA, juego.pantalla());
+    }
+
+    /** Un saldo largo (o la letra grande en la tapa) encoge antes de tocar el rotulo «Ganadas». */
+    @Test
+    public void elSaldoNoTocaElRotuloDeGanadas() {
+        try {
+            for (String idioma : new String[]{"es-rMX", "en-rUS", "de-rDE"}) for (String pantalla : new String[]{"w360dp-h400dp-port-420dpi", "w411dp-h914dp-port-420dpi"})
+                for (float letra : new float[]{1f, 1.3f}) for (int saldo : new int[]{100, 1250, 10000}) {
+                    RuntimeEnvironment.setQualifiers(idioma + "-" + pantalla);
+                    RuntimeEnvironment.setFontScale(letra);
+                    limpiar();
+                    creditos(saldo);
+                    app.getSharedPreferences(JuegoBanco.ARCHIVO, 0).edit().putInt("ganadas", 24).putInt("perdidas", 18).apply();
+                    abrir(null);
+                    float dp = act.getResources().getDisplayMetrics().density;
+                    float hueco = (JuegoMedidasArnes.enPantalla((View) juego.cifraGanadas.getParent()).left - JuegoMedidasArnes.enPantalla(juego.saldo).right) / dp;
+                    assertTrue(idioma + ", " + pantalla + ", letra " + letra + ", " + saldo + " creditos: quedan " + hueco + " dp", hueco >= 11.5f);
+                }
+        } finally {
+            RuntimeEnvironment.setFontScale(1f);
+        }
+    }
+
+    /** Con mas de 20 no se puede uno plantar y el boton de terminar cambia de rotulo: las reglas lo nombran como la mesa. */
+    @Test
+    public void lasReglasCuentanLoQuePasaConMasDe20ComoLaMesa() {
+        String[][] ya = {{"es", "te plantas con m\u00e1s de 20", "si se ven"}, {"en", "stand with more than 20", "if shown"}, {"de", "h\u00e4ltst du mit mehr als 20", "falls zu sehen"}};
+        for (String[] e : ya) {
+            Context c = en(app, e[0]);
+            String tres = c.getString(R.string.juego_reglas_3);
+            assertFalse(tres, tres.contains(e[1]));
+            assertTrue(tres, tres.contains(c.getString(R.string.juego_terminar)) && tres.contains(c.getString(R.string.juego_rendir)));
+            assertTrue(c.getString(R.string.juego_reglas_8), c.getString(R.string.juego_reglas_8).contains(e[2]));   // en la tapa la mesa no las ensena
+        }
+    }
+
     /** La guarda es para el dedo: quien cambia de pantalla con un lector de pantalla o con Atras no espera nada. */
     @Test
     public void laGuardaDeLasPantallasNoRetrasaAQuienNoTocaConElDedo() {

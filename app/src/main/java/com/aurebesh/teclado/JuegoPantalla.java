@@ -126,7 +126,9 @@ final class JuegoPantalla extends FrameLayout {
             cual = estado.getInt(ESTADO_PANTALLA, VESTIBULO);
             mazoPendiente = estado.getString(ESTADO_MAZO);
         }
-        mostrar(cual);
+        // En modo chill, girar o plegar recien acabada la partida no corta la cadena: empieza la siguiente
+        if (cual == MESA && chill && !JuegoBanco.enJuego(c)) empezarLibre();
+        else mostrar(cual);
         // Las reglas abiertas desde la mesa lo siguen siendo tras girar o plegar: Atras vuelve a la partida
         if (estado != null && pantalla == REGLAS) reglasDesdeMesa = estado.getBoolean(ESTADO_REGLAS_MESA);
     }
@@ -158,6 +160,7 @@ final class JuegoPantalla extends FrameLayout {
         JuegoSonido.callar();                            // cada modo tiene su sonido: lo que sonaba del otro, calla
         JuegoSonido.aLaVista(actividad, visible);
         mostrar(pantalla < 0 ? VESTIBULO : pantalla);
+        cambiaBajoElDedo();                              // la misma pantalla, pero con otras filas bajo el dedo
     }
 
     /** Empieza una partida sin apuesta (la del modo chill) y abre la mesa. Devuelve false si hay una apuesta en juego. */
@@ -268,6 +271,13 @@ final class JuegoPantalla extends FrameLayout {
     /** Lo que hay bajo el dedo acaba de cambiar: lo que empiece a tocarse antes de {@link JuegoMesa#GUARDA_MS} no se atiende. */
     void cambiaBajoElDedo() { bajoElDedo = android.os.SystemClock.uptimeMillis(); }
 
+    /** Para los dialogos: son otra ventana y su toque no pasa por aqui, pero al quitarse queda debajo el juego igual. */
+    DialogInterface.OnDismissListener guardaAlQuitarse() {
+        return new DialogInterface.OnDismissListener() {
+            @Override public void onDismiss(DialogInterface d) { cambiaBajoElDedo(); }
+        };
+    }
+
     @Override
     public boolean dispatchTouchEvent(android.view.MotionEvent e) {
         int accion = e.getActionMasked();
@@ -323,8 +333,9 @@ final class JuegoPantalla extends FrameLayout {
         }
         mazoPendiente = null;
         boolean cambia = pantalla != cual;
-        // La pantalla cambia porque se acaba de tocar algo: la nueva aun no atiende al dedo (ver bajoElDedo)
-        if (cambia && dedoArriba != 0 && android.os.SystemClock.uptimeMillis() - dedoArriba < JuegoMesa.GUARDA_MS) cambiaBajoElDedo();
+        // La pantalla se pone porque se acaba de tocar algo: aun no atiende al dedo (ver bajoElDedo). Tambien si es la
+        // misma: el modo chill y dejar una partida sin apuesta rehacen el vestibulo, con otras cosas bajo el dedo
+        if (dedoArriba != 0 && android.os.SystemClock.uptimeMillis() - dedoArriba < JuegoMesa.GUARDA_MS) cambiaBajoElDedo();
         pantalla = cual;
         addView(vista, new LayoutParams(JuegoUi.MATCH, JuegoUi.MATCH));
         if (Build.VERSION.SDK_INT >= 28) setAccessibilityPaneTitle(titulo);
@@ -357,6 +368,7 @@ final class JuegoPantalla extends FrameLayout {
             if (mesa != null) mesa.parar();
             JuegoBanco.cerrarLibre(c);
             mostrar(VESTIBULO);
+            cambiaBajoElDedo();                          // sin dialogo de por medio, "Jugar" sale donde estaba el dedo
             return;
         }
         final int enJuego = JuegoBanco.apuestaEnCurso(c);
@@ -383,6 +395,7 @@ final class JuegoPantalla extends FrameLayout {
                         mostrar(VESTIBULO);
                     }
                 })
+                .setOnDismissListener(guardaAlQuitarse())
                 .show();
     }
 
@@ -522,7 +535,9 @@ final class JuegoPantalla extends FrameLayout {
         saldo.poner(creditos);
         LinearLayout izq = ui.dato(c.getString(R.string.juego_creditos), saldo, Gravity.LEFT);
         izq.setContentDescription(c.getResources().getQuantityString(R.plurals.juego_a11y_creditos, creditos, creditos));
-        banco.addView(izq, new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f));
+        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f);
+        ip.rightMargin = ui.px(12);                      // un saldo largo encoge antes de tocar "Ganadas"
+        banco.addView(izq, ip);
         cifraGanadas = ui.cifra(14, k.tinta);
         cifraGanadas.poner(JuegoBanco.ganadas(c));
         LinearLayout ganadas = ui.dato(c.getString(R.string.juego_ganadas_t), cifraGanadas, Gravity.RIGHT);
@@ -719,11 +734,6 @@ final class JuegoPantalla extends FrameLayout {
     }
 
     /**
-     * La fila del sonido del juego: titulo, resumen y un interruptor con los colores del tema. Se toca la fila
-     * entera; el interruptor solo ensena el estado. Para un lector de pantalla la fila es un interruptor con nombre
-     * ("Sonido. Efectos al jugar, sin musica") y estado, y al cambiarlo se anuncia como queda.
-     */
-    /**
      * La fila del modo chill: titulo, resumen y su interruptor. Se toca la fila entera; al cambiarlo, el juego
      * entero cambia de paleta en el acto.
      */
@@ -771,6 +781,11 @@ final class JuegoPantalla extends FrameLayout {
         return fila;
     }
 
+    /**
+     * La fila del sonido del juego: titulo, resumen y un interruptor con los colores del tema. Se toca la fila
+     * entera; el interruptor solo ensena el estado. Para un lector de pantalla la fila es un interruptor con nombre
+     * ("Sonido. Efectos al jugar, sin musica") y estado, y al cambiarlo se anuncia como queda.
+     */
     private View interruptorSonido(LinearLayout parent) {
         final String titulo = c.getString(R.string.juego_sonido);
         String resumen = c.getString(R.string.juego_sonido_resumen);

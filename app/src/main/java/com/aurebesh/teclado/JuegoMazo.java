@@ -111,6 +111,7 @@ final class JuegoMazo {
                 .setPositiveButton(R.string.juego_mazo_salir_si, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) { casa.mostrar(JuegoPantalla.VESTIBULO); }
                 })
+                .setOnDismissListener(casa.guardaAlQuitarse())
                 .show();
         return false;
     }

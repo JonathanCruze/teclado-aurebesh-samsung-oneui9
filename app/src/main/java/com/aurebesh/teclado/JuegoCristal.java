@@ -1031,7 +1031,8 @@ final class JuegoCristal {
             Paint.FontMetrics fm = letra.getFontMetrics();
             cv.drawText(cifras, r.centerX(), r.top + h * 0.775f - (fm.ascent + fm.descent) / 2f, letra);
         }
-        if (apagada) velar(cv, r, radio, velo);
+        // En la paleta chill la cifra es ambar, no blanca: con el velo de los demas temas se quedaba en 1,8:1
+        if (apagada) velar(cv, r, radio, calma ? 0x58000000 : velo);
     }
 
     /**

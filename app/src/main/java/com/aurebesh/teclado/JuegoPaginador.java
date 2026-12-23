@@ -238,6 +238,7 @@ final class JuegoPaginador extends ViewGroup {
     private void velarMarcador() {
         float f = pagina == JUEGO && juego != null ? juego.sueno() : 0f;
         if (marcador.getAlpha() != 1f - f) marcador.setAlpha(1f - f);
+        marcador.setClickable(f < JuegoMesa.CHILL_SORDA);      // a oscuras no se ve: tocar ahi despierta la mesa, no cambia de pagina
     }
 
     /** Traslada las dos paginas segun la posicion y pone al dia el marcador. */

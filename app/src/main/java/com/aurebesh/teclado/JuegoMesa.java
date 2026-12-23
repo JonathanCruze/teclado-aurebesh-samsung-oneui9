@@ -288,10 +288,10 @@ final class JuegoMesa extends ViewGroup {
         dp2.rightMargin = ui.px(10);
         signo.addView(dos, dp2);
         signoMas.setOnClickListener(new OnClickListener() {
-            @Override public void onClick(View v) { if (signoDe >= 0) jugar(signoDe, true); }
+            @Override public void onClick(View v) { if (signoDe >= 0 && !soloDespierta()) jugar(signoDe, true); }
         });
         signoMenos.setOnClickListener(new OnClickListener() {
-            @Override public void onClick(View v) { if (signoDe >= 0) jugar(signoDe, false); }
+            @Override public void onClick(View v) { if (signoDe >= 0 && !soloDespierta()) jugar(signoDe, false); }
         });
         signo.setVisibility(GONE);
         addView(signo);
@@ -438,6 +438,18 @@ final class JuegoMesa extends ViewGroup {
         }
     }
 
+    /**
+     * Modo chill: una jugada que no llega con el dedo (teclado, interruptor, voz) tambien mantiene despierta la mesa. Como
+     * con el dedo, devuelve true si estaba medio a oscuras: entonces solo la despierta (el dedo ya la desperto al tocar).
+     */
+    private boolean soloDespierta() {
+        if (!chill) return false;
+        boolean oscuras = sueno >= CHILL_SORDA;
+        ultimoToque = SystemClock.uptimeMillis();
+        despertar();
+        return oscuras;
+    }
+
     /** Si quien juega usa un lector de pantalla que explora con el dedo: sus toques no pasan por la mesa, asi que no se apaga. */
     private boolean explorando() {
         android.view.accessibility.AccessibilityManager am = (android.view.accessibility.AccessibilityManager) c.getSystemService(Context.ACCESSIBILITY_SERVICE);
@@ -580,7 +592,7 @@ final class JuegoMesa extends ViewGroup {
     /** El telefono entra o sale del ahorro de bateria con la mesa puesta: el liquido se para o vuelve a moverse. */
     private final BroadcastReceiver ahorro = new BroadcastReceiver() {
         @Override public void onReceive(Context ctx, Intent i) {
-            liquido(activa);
+            liquido(activa && !dormida);                 // dormida, sigue quieta
         }
     };
     private boolean escuchando;
@@ -670,13 +682,13 @@ final class JuegoMesa extends ViewGroup {
     }
 
     private void accion(JuegoPartida.Jugada j) {
-        if (cartelVisible()) return;
+        if (cartelVisible() || soloDespierta()) return;
         cerrarSigno();
         hecho(p.ejecutar(j));
     }
 
     private void tocarCarta(int i) {
-        if (cartelVisible() || p.usada(YO, i)) return;
+        if (soloDespierta() || cartelVisible() || p.usada(YO, i)) return;
         if (!p.esperaHumano()) {
             // Es su turno y su carta esta llegando: ni temblor ni "espera a tu turno" (la pastilla ya dice "Tu turno")
             if (p.turno() == YO && p.fase() == JuegoPartida.FASE_ROBAR) return;
@@ -886,6 +898,8 @@ final class JuegoMesa extends ViewGroup {
         for (int i = 0; i < cartas.length; i++) cartas[i].setVisibility(controles);
         // Una partida sin apuesta no tiene nada que abandonar: se sale con la flecha y se sigue cuando se quiera
         abandonar.setVisibility(fin || libre ? INVISIBLE : VISIBLE);
+        // El acceso a las reglas lo quita onLayout al acabar la partida; en modo chill no sale un cartel que la pida
+        if (fin && acceso[JuegoAcceso.REGLAS].getVisibility() == VISIBLE) requestLayout();
     }
 
     /**
@@ -899,10 +913,6 @@ final class JuegoMesa extends ViewGroup {
         return valgo ? YO : vale ? EL : JuegoPartida.NADIE;
     }
 
-    /**
-     * La marca escrita de ese jugador. Con la ronda cerrada, quien la gano lleva "gana"; si no: pasado de 20 (o "mas
-     * de 20" mientras aun puede salvarse con una carta que reste), 20 justos, plantado o ninguna.
-     */
     /**
      * Lo que dice la pastilla de estado de ese jugador. Con la ronda decidida ({@code cerrada}): gana, pierde (o se
      * paso, que lo explica mejor) o empate; si no, lo que lleva: mas de 20 pero aun con arreglo, 20 justos o plantado.
@@ -951,7 +961,7 @@ final class JuegoMesa extends ViewGroup {
             String saldo = c.getString(R.string.juego_saldo, JuegoBanco.creditos(c));
             String delta = cambio == 0 ? "" : c.getString(gana ? R.string.juego_cambio_mas : R.string.juego_cambio_menos, Math.abs(cambio));
             cartelCreditos.setText(delta.isEmpty() ? saldo : delta + " \u00b7 " + saldo);
-            cartelCreditos.setTextColor(gana ? k.acento : k.mal);
+            cartelCreditos.setTextColor(gana ? k.acento : cambio == 0 ? k.tenue : k.mal);     // sin apuesta no se pierde nada
             cartelCreditos.setVisibility(VISIBLE);
         } else {
             cartelCreditos.setVisibility(GONE);
@@ -1016,12 +1026,12 @@ final class JuegoMesa extends ViewGroup {
     private static final float ABANDONAR_SP = 13f, ABANDONAR_MIN_SP = 10f;
     /** El aire a cada lado del rotulo de "Abandonar" dentro de su pastilla, en dp: el mismo en todas las pantallas. */
     static final int ABANDONAR_RELLENO_DP = 12;
+    /** Lo que queda como poco entre la ficha de la apuesta y la pastilla de "Abandonar", en dp. */
+    static final int ABANDONAR_APARTE_DP = 8;
     /**
      * Respiros de la barra, de holgados a apretados, en dp: antes de la ronda, antes de la apuesta y a cada lado
      * del rotulo de abandonar.
      */
-    /** Lo que queda como poco entre la ficha de la apuesta y la pastilla de "Abandonar", en dp. */
-    static final int ABANDONAR_APARTE_DP = 8;
     private static final int[][] BARRA_RESPIROS = {{6, 18, 12}, {4, 12, 8}, {2, 8, 4}};
 
     /**
@@ -1260,11 +1270,6 @@ final class JuegoMesa extends ViewGroup {
     }
 
     /**
-     * Vertical: el panel del rival, el tanteo, el panel del jugador, la mano y los botones, uno debajo de otro, con
-     * el mismo aire entre todos. Si falta alto, primero se aprietan los respiros, luego encoge la mano y al final
-     * los paneles; si ni asi caben dos paneles uno encima del otro, se ponen uno junto al otro.
-     */
-    /**
      * En vertical los dos paneles son mas estrechos que la pantalla y cada uno va hacia su lado: el del jugador a la
      * izquierda y el del oponente a la derecha. {@link #DESPLAZA_DP}: lo que cada panel deja libre al otro lado (lo
      * que se ve de desfase entre uno y otro), en dp, y como mucho esa parte del ancho; {@link #DESPLAZA_BORDE_DP}:
@@ -1294,6 +1299,11 @@ final class JuegoMesa extends ViewGroup {
      */
     static final float CASI_CUADRADA = 1.35f;
 
+    /**
+     * Vertical: el panel del rival, el tanteo, el panel del jugador, la mano y los botones, uno debajo de otro, con
+     * el mismo aire entre todos. Si falta alto, primero se aprietan los respiros, luego encoge la mano y al final
+     * los paneles; si ni asi caben dos paneles uno encima del otro, se ponen uno junto al otro.
+     */
     private void medirVertical(int w, int h, int lado, int barraH, int abajo) {
         boolean bajo = h < ui.px(480);
         int ancho = Math.min(w - 2 * lado, ui.px(640));
@@ -1311,7 +1321,7 @@ final class JuegoMesa extends ViewGroup {
         int zona = Math.min(w - 2 * borde, ancho);
         int corre = Math.min(ui.px(DESPLAZA_DP), Math.round(zona * DESPLAZA_PARTE));
         int pw = zona - corre, px0 = (w - zona) / 2;
-        // Con sitio en la columna libre, la mano del oponente y el mazo del jugador van alli: los paneles no llevan su fila de marcas
+        // Con sitio en la columna libre, la mano del oponente y los accesos del jugador van alli: los paneles no llevan su fila de marcas
         boolean lados = corre - ui.px(LADO_HUECO_DP) >= ui.px(LADO_MIN_DP);
         for (int j = 0; j < 2; j++) panel[j].sinFila(lados);
         int tope = panel[YO].altoMaximoApilado(pw), minimo = panel[YO].altoMinimo(pw);
