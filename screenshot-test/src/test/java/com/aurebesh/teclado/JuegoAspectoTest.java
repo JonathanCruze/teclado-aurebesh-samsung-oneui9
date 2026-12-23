@@ -557,7 +557,9 @@ public class JuegoAspectoTest {
         assertFalse(mesa.lateral());
         assertFalse(mesa.pareados());
         assertTrue("el rival arriba y el jugador abajo", mesa.panel[EL].getBottom() <= mesa.panel[H].getTop());
-        assertEquals("uno encima del otro", mesa.panel[EL].getLeft(), mesa.panel[H].getLeft());
+        assertTrue("cada panel hacia su lado: el del jugador a la izquierda y el del oponente a la derecha",
+                mesa.panel[H].getLeft() < mesa.panel[EL].getLeft() && mesa.panel[H].getRight() < mesa.panel[EL].getRight());
+        assertEquals("y del mismo ancho", mesa.panel[EL].getWidth(), mesa.panel[H].getWidth());
         assertTrue("el tanteo, entre los dos", mesa.panel[EL].getBottom() <= mesa.tanteo.getTop() && mesa.tanteo.getBottom() <= mesa.panel[H].getTop());
         assertTrue("la mano, debajo", mesa.panel[H].getBottom() <= mesa.cartas[0].getTop());
         assertTrue("y los botones, debajo de la mano", mesa.cartas[0].getBottom() <= mesa.terminar.getTop());
@@ -590,7 +592,7 @@ public class JuegoAspectoTest {
         JuegoMesa mesa = mesa(a);
         comprobarMesa(a, mesa, true);
         assertTrue(mesa.lateral());
-        assertTrue("los dos paneles, uno junto al otro: el del rival a la izquierda", mesa.pareados() && mesa.panel[EL].getRight() <= mesa.panel[H].getLeft());
+        assertTrue("los dos paneles, uno junto al otro: el del jugador a la izquierda", mesa.pareados() && mesa.panel[H].getRight() <= mesa.panel[EL].getLeft());
         assertEquals(mesa.panel[EL].getTop(), mesa.panel[H].getTop());
         assertTrue("el tanteo, en la barra", mesa.tanteo.getVisibility() == View.VISIBLE && mesa.tanteo.getBottom() <= mesa.barra.getBottom()
                 && mesa.tanteo.getRight() <= mesa.abandonar.getLeft());
@@ -605,7 +607,7 @@ public class JuegoAspectoTest {
         JuegoMesa mesa = mesa(a);
         comprobarMesa(a, mesa, true);
         float dp = a.getResources().getDisplayMetrics().density;
-        assertTrue("los paneles, uno junto al otro", mesa.pareados() && mesa.panel[EL].getRight() <= mesa.panel[H].getLeft());
+        assertTrue("los paneles, uno junto al otro: el del jugador a la izquierda", mesa.pareados() && mesa.panel[H].getRight() <= mesa.panel[EL].getLeft());
         assertFalse("y la mano con los botones, debajo", mesa.lateral());
         assertTrue(mesa.panel[H].getBottom() <= mesa.cartas[0].getTop());
         assertTrue("los botones, a la derecha de la mano, uno sobre otro", mesa.terminar.getLeft() >= mesa.cartas[3].getRight() && mesa.terminar.getBottom() <= mesa.plantar.getTop());
@@ -631,7 +633,7 @@ public class JuegoAspectoTest {
         JuegoMesa mesa = mesa(a);
         comprobarMesa(a, mesa, false);
         assertTrue("sin alto para dos paneles uno encima del otro, van uno junto al otro", mesa.pareados() && !mesa.lateral());
-        assertTrue(mesa.panel[EL].getRight() <= mesa.panel[H].getLeft());
+        assertTrue("el del jugador a la izquierda y el del oponente a la derecha", mesa.panel[H].getRight() <= mesa.panel[EL].getLeft());
         assertTrue("y en cada uno la informacion va arriba, con el contador en la linea de las marcas", mesa.panel[H].compacto());
         assertTrue(mesa.panel[H].rectInfo().bottom <= mesa.panel[H].rectHueco(0).top);
         assertEquals("el tanteo no cabe: las rondas siguen en las marcas de cada panel", View.INVISIBLE, mesa.tanteo.getVisibility());

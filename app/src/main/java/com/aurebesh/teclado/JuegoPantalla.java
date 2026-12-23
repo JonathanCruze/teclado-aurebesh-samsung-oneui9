@@ -76,6 +76,8 @@ final class JuegoPantalla extends FrameLayout {
     TextView abandonar;
     /** El aviso de que los creditos se acaban de reponer solos (null si en este vestibulo no ha pasado). */
     TextView rescatado;
+    /** Los creditos se repusieron y aun no se ha salido del vestibulo que lo dice: si se vuelve a pintar, lo sigue diciendo. */
+    private boolean rescateSinDecir;
     View filaMazo, filaTienda, filaReglas;
     /** El interruptor del sonido: la fila entera es lo que se toca (y lo que lee un lector de pantalla). */
     View filaSonido;
@@ -175,6 +177,7 @@ final class JuegoPantalla extends FrameLayout {
 
     /** Pone esa pantalla, recien construida. La mesa sin partida en curso se queda en el vestibulo. */
     void mostrar(int cual) {
+        if (cual != VESTIBULO) rescateSinDecir = false;      // al salir del vestibulo, el aviso del rescate ya esta dicho
         if (mesa != null) mesa.parar();
         JuegoSonido.callar();                            // al cambiar de pantalla no queda ningun sonido esperando turno
         removeAllViews();
@@ -396,7 +399,8 @@ final class JuegoPantalla extends FrameLayout {
         banco.setGravity(Gravity.CENTER_VERTICAL);
         ui.dentro(banco, 20, 16, 20, 18);
         // Sin creditos para la apuesta minima (y sin partida en juego), se reponen solos antes de ensenar el saldo
-        boolean repuestos = JuegoBanco.rescate(c);
+        if (JuegoBanco.rescate(c)) rescateSinDecir = true;
+        boolean repuestos = rescateSinDecir;
         int creditos = JuegoBanco.creditos(c);
         saldo = ui.cifra(28, k.tinta);
         saldo.poner(creditos);

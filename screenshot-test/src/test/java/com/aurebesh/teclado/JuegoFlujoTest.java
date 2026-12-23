@@ -349,8 +349,9 @@ public class JuegoFlujoTest {
         assertEquals(View.GONE, mesa.cartelCreditos.getVisibility());
         assertEquals(app.getString(R.string.juego_siguiente_ronda), mesa.cartelBoton.getText().toString());
         assertEquals("los controles ceden su sitio al cartel", View.INVISIBLE, mesa.cartas[1].getVisibility());
-        assertEquals("clavar 20 se nota con su rotulo, no solo con color", app.getString(R.string.juego_marca_veinte), mesa.panel[H].marca());
-        assertEquals(JuegoTablero.VEINTE, mesa.panel[H].marcaTipo());
+        assertEquals("quien gana la ronda lo lleva escrito, no solo con color", app.getString(R.string.juego_marca_gana_tu), mesa.panel[H].marca());
+        assertEquals(JuegoTablero.GANA, mesa.panel[H].marcaTipo());
+        assertEquals("el otro sigue con lo suyo", JuegoTablero.PLANTADO, mesa.panel[RIVAL].marcaTipo());
         assertTrue("y el panel del ganador queda marcado", mesa.panel[H].ganador() && !mesa.panel[RIVAL].ganador());
         assertEquals("las mesas siguen como acabaron", 4, p.enMesa(H));
         JuegoVistaArnes.pasar(5000);
@@ -538,6 +539,6 @@ public class JuegoFlujoTest {
         juego.mostrar(JuegoPantalla.VESTIBULO);
         assertEquals(75, JuegoBanco.creditos(app));
         assertNotNull(juego.rescatado);
-        assertTrue(ficha(juego, 5).isSelected());
+        assertNotNull("y se puede volver a apostar", juego.jugar);
     }
 }

@@ -209,19 +209,20 @@ public class JuegoPantallasTest {
 
     @Test
     public void laTiendaVeElSaldoQueCambioFueraDeElla() {
-        creditos(3);
+        creditos(30);
         MainActivity a = abrir();
         JuegoPaginador pg = JuegoVistaArnes.paginador(a);
         JuegoPantalla juego = JuegoVistaArnes.alJuego(a);
         juego.filaTienda.performClick();
         JuegoVistaArnes.disponer(a);
         JuegoTienda t = juego.tienda;
-        assertEquals("3", t.saldo.getText().toString());
-        assertEquals(app.getString(R.string.juego_tienda_faltan, 117), t.nota.getText().toString());
-        // A los ajustes, el boton escondido devuelve el contador a 100, y de vuelta al juego: la tienda sigue abierta
+        assertEquals("30", t.saldo.getText().toString());
+        assertEquals(app.getString(R.string.juego_tienda_faltan, 90), t.nota.getText().toString());
+        // A los ajustes, el saldo cambia mientras el juego no se ve (al restaurar un respaldo, por ejemplo), y de
+        // vuelta al juego: la tienda sigue abierta
         pg.irA(JuegoPaginador.PRINCIPAL, false);
         JuegoVistaArnes.idle();
-        assertTrue(JuegoBanco.rescate(app));
+        creditos(100);
         pg.irA(JuegoPaginador.JUEGO, false);
         JuegoVistaArnes.pasar(900);
         assertEquals(JuegoPantalla.TIENDA, juego.pantalla());

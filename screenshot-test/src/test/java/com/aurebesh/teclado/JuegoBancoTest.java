@@ -399,7 +399,8 @@ public class JuegoBancoTest {
             assertEquals(0, JuegoBanco.apuestasPermitidas(app).length);
             assertTrue("saldo " + s, JuegoBanco.puedeRescatar(app));
             assertTrue("saldo " + s, JuegoBanco.rescate(app));
-            assertEquals(100, JuegoBanco.creditos(app));
+            assertEquals("se reponen a 75, no a los 100 del principio", 75, JuegoBanco.creditos(app));
+            assertEquals(75, JuegoBanco.CREDITOS_RESCATE);
             assertFalse("ya no hace falta", JuegoBanco.rescate(app));
         }
     }
@@ -418,7 +419,7 @@ public class JuegoBancoTest {
         JuegoBanco.liquidar(app, p);
         assertEquals(0, JuegoBanco.creditos(app));
         assertTrue(JuegoBanco.rescate(app));
-        assertEquals(100, JuegoBanco.creditos(app));
+        assertEquals(JuegoBanco.CREDITOS_RESCATE, JuegoBanco.creditos(app));
         assertEquals(1, JuegoBanco.perdidas(app));
         assertEquals(1, JuegoBanco.copias(app, JuegoCarta.doble(3)));
     }

@@ -166,7 +166,14 @@ public class JuegoMesaTest {
         float dp = dp();
         assertFalse("en un telefono en vertical, el rival arriba y el jugador abajo", m.pareados() || m.lateral());
         assertTrue(m.panel[EL].getBottom() <= m.panel[H].getTop());
-        assertEquals(m.panel[EL].getLeft(), m.panel[H].getLeft());
+        // Cada panel, hacia su lado: el del jugador pegado a la izquierda y el del oponente a la derecha
+        assertEquals(m.panel[EL].getWidth(), m.panel[H].getWidth());
+        int corre = Math.round(JuegoMesa.DESPLAZA_DP * dp), borde = Math.round(JuegoMesa.DESPLAZA_BORDE_DP * dp);
+        assertTrue("el del jugador, pegado a la izquierda: a " + m.panel[H].getLeft() / dp + " dp del borde", m.panel[H].getLeft() >= borde - 1 && m.panel[H].getLeft() <= borde + corre);
+        assertTrue("el del oponente, pegado a la derecha", m.getWidth() - m.panel[EL].getRight() >= borde - 1 && m.getWidth() - m.panel[EL].getRight() <= borde + corre);
+        assertEquals("los dos se corren lo mismo", m.panel[H].getLeft(), m.getWidth() - m.panel[EL].getRight(), 1);
+        assertTrue("y se nota: entre uno y otro hay " + (m.panel[EL].getLeft() - m.panel[H].getLeft()) / dp + " dp", m.panel[EL].getLeft() - m.panel[H].getLeft() >= Math.round(12 * dp));
+        assertEquals("el tanteo sigue centrado", m.getWidth() / 2f, (m.tanteo.getLeft() + m.tanteo.getRight()) / 2f, 1.5f);
         assertEquals("los dos paneles, iguales", m.panel[EL].getHeight(), m.panel[H].getHeight());
         for (int j = 0; j < 2; j++) {
             JuegoTablero t = m.panel[j];
@@ -707,7 +714,7 @@ public class JuegoMesaTest {
             }
             assertEquals(caso + ": los dos paneles, iguales", m.panel[EL].getWidth(), m.panel[H].getWidth());
             assertEquals(m.panel[EL].getHeight(), m.panel[H].getHeight());
-            if (m.pareados()) assertTrue(caso + ": uno junto al otro, el rival a la izquierda", m.panel[EL].getRight() <= m.panel[H].getLeft());
+            if (m.pareados()) assertTrue(caso + ": uno junto al otro, el jugador a la izquierda y el oponente a la derecha", m.panel[H].getRight() <= m.panel[EL].getLeft());
             else assertTrue(caso + ": el rival arriba y el jugador abajo", m.panel[EL].getBottom() <= m.panel[H].getTop());
             for (int j = 0; j < 2; j++) {
                 JuegoTablero t = m.panel[j];

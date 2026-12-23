@@ -480,13 +480,20 @@ public class JuegoLiquidoCartasTest {
                 assertTrue(t + "es rojo: " + Integer.toHexString(tono), Color.red(tono) > Color.blue(tono) + 20 && Color.red(tono) > Color.green(tono) + 20);
                 assertTrue(t + "claramente mas hondo que la carta", lum(tono) <= rojo * 0.75);
             }
-            // Cada carta, los suyos: azul hondo la que suma, rojo hondo la que resta y uno de cada en la doble
+            // La doble pasa del azul al rojo en un fundido: su liquido es uno solo, de la mezcla honda de los dos, y
+            // no es mas claro que ninguno de sus dos colores
+            for (int tono : new int[]{k.dobleHondo1, k.dobleHondo2}) {
+                assertTrue(t + "el liquido de la doble no es mas claro que su azul ni que su rojo: " + lum(tono), lum(tono) <= Math.min(azul, rojo));
+                assertTrue((tono >>> 24) >= 0x60 && (tono >>> 24) < 0xE0);
+                assertTrue(t + "claramente mas hondo que la carta", lum(tono) <= Math.min(azul, rojo) * 0.92);
+            }
+            // Cada carta, los suyos: azul hondo la que suma, rojo hondo la que resta y la mezcla en la doble
             assertEquals(k.azulHondo1, k.liquidoCarta(JuegoCarta.POSITIVA, 0).tono(0));
             assertEquals(k.azulHondo2, k.liquidoCarta(JuegoCarta.POSITIVA, 0).tono(1));
             assertEquals(k.rojoHondo1, k.liquidoCarta(JuegoCarta.NEGATIVA, 0).tono(0));
             assertEquals(k.rojoHondo2, k.liquidoCarta(JuegoCarta.NEGATIVA, 0).tono(1));
-            assertEquals(k.azulHondo1, k.liquidoCarta(JuegoCarta.DOBLE, 0).tono(0));
-            assertEquals(k.rojoHondo1, k.liquidoCarta(JuegoCarta.DOBLE, 0).tono(1));
+            assertEquals(k.dobleHondo1, k.liquidoCarta(JuegoCarta.DOBLE, 0).tono(0));
+            assertEquals(k.dobleHondo2, k.liquidoCarta(JuegoCarta.DOBLE, 0).tono(1));
         }
     }
 
@@ -546,40 +553,61 @@ public class JuegoLiquidoCartasTest {
         System.out.print(informe);
     }
 
-    /** En la carta doble cada tono se queda en su mitad: la azul sigue siendo azul y la roja, roja, con el liquido en cualquier fase. */
+    /**
+     * La carta doble pasa del azul al rojo en un fundido suave que sigue su diagonal, sin linea que la parta: azul en
+     * su esquina de arriba a la izquierda, roja en la de abajo a la derecha, y entre una y otra el color cambia poco
+     * a poco. Su liquido es uno solo y pasa por toda la carta.
+     */
     @Test
-    public void enLaCartaDobleCadaTonoSeQuedaEnSuMitad() throws Exception {
+    public void laCartaDoblePasaDelAzulAlRojoEnUnFundidoSinLineaYConUnSoloLiquido() throws Exception {
         float dp = 2.625f;
         for (Themes.Theme tema : new Themes.Theme[]{Themes.NOCHE, Themes.DEFAULT, Themes.SITH, Themes.ARENA}) {
             JuegoCristal k = new JuegoCristal(new AppPalette(tema), dp);
             RectF r = new RectF(8, 8, 8 + 88 * dp, 8 + 123 * dp);
             JuegoCristal.Liquido l = k.liquidoCarta(JuegoCarta.DOBLE, 2);
-            int cambiadosAzul = 0, cambiadosRojo = 0;
             Bitmap bSin = fondo(k, k.fondo, r, JuegoCarta.DOBLE, null, false, "", "", false);
             int w = bSin.getWidth();
             int[] sin = pixeles(bSin);
+            // De la esquina azul a la roja, cruzando la diagonal por el centro: empieza azul, acaba roja y no da saltos
+            int pasos = 200, anterior = 0, mayorSalto = 0;
+            for (int n = 0; n <= pasos; n++) {
+                float f = 0.12f + 0.76f * n / pasos;
+                int c = sin[Math.round(r.top + r.height() * f) * w + Math.round(r.left + r.width() * f)];
+                if (n == 0) assertTrue(tema.id + ": arriba a la izquierda es azul (" + Integer.toHexString(c) + ")", Color.blue(c) > Color.red(c) + 20);
+                if (n == pasos) assertTrue(tema.id + ": abajo a la derecha es roja (" + Integer.toHexString(c) + ")", Color.red(c) > Color.blue(c) + 20);
+                if (n > 0) mayorSalto = Math.max(mayorSalto, (int) Math.round(distancia(c, anterior)));
+                anterior = c;
+            }
+            assertTrue(tema.id + ": el color salta " + mayorSalto + " niveles de un punto al siguiente: hay una linea", mayorSalto <= 10);
+            // Y a lo largo de la propia diagonal el color es el mismo de punta a punta: el fundido la sigue
+            int unExtremo = sin[Math.round(r.top + r.height() * 0.30f) * w + Math.round(r.left + r.width() * 0.70f)];
+            int otroExtremo = sin[Math.round(r.top + r.height() * 0.70f) * w + Math.round(r.left + r.width() * 0.30f)];
+            assertTrue(tema.id + ": a lo largo de la diagonal el color no cambia", distancia(unExtremo, otroExtremo) <= 6);
+
+            // El liquido: uno solo, que pasa por los dos lados
+            assertEquals(k.dobleHondo1, l.tono(0));
+            assertEquals(k.dobleHondo2, l.tono(1));
+            int cambiadosAzul = 0, cambiadosRojo = 0;
             for (int i = 0; i < FASES; i++) {
                 fase(l, i * (double) JuegoCristal.Liquido.BUCLE_MS / FASES);
                 int[] con = pixeles(fondo(k, k.fondo, r, JuegoCarta.DOBLE, l, false, "", "", false));
-                // Por dentro de las esquinas redondeadas (fuera de ellas se ve el halo de la carta, que es de los dos colores)
                 int borde = Math.round(k.radioCarta(r) * 0.4f) + 2;
                 for (int y = Math.round(r.top) + borde; y < r.bottom - borde; y += 2) for (int x = Math.round(r.left) + borde; x < r.right - borde; x += 2) {
-                    // A que lado de la diagonal cae (lejos de ella, para no contar el borde suavizado)
                     float lado = (x - r.left) / r.width() + (y - r.top) / r.height() - 1f;
-                    if (Math.abs(lado) < 0.06f) continue;
-                    int c = con[y * w + x];
-                    boolean cambia = distancia(c, sin[y * w + x]) > 12;
-                    if (lado < 0) {
-                        assertTrue(tema.id + ": la mitad azul sigue siendo azul con el liquido (" + Integer.toHexString(c) + ")", Color.blue(c) > Color.red(c));
-                        if (cambia) cambiadosAzul++;
-                    } else {
-                        assertTrue(tema.id + ": la mitad roja sigue siendo roja con el liquido (" + Integer.toHexString(c) + ")", Color.red(c) > Color.blue(c));
-                        if (cambia) cambiadosRojo++;
-                    }
+                    if (distancia(con[y * w + x], sin[y * w + x]) <= 12) continue;
+                    if (lado < 0) cambiadosAzul++;
+                    else cambiadosRojo++;
                 }
             }
-            assertTrue(tema.id + ": el liquido pasa por las dos mitades (" + cambiadosAzul + " y " + cambiadosRojo + ")", cambiadosAzul > 200 && cambiadosRojo > 200);
+            assertTrue(tema.id + ": el liquido pasa por los dos lados (" + cambiadosAzul + " y " + cambiadosRojo + ")", cambiadosAzul > 200 && cambiadosRojo > 200);
         }
+        // En alto contraste sigue partida en dos, con su diagonal marcada: ahi no hay fundido
+        JuegoCristal k = new JuegoCristal(new AppPalette(Themes.CONTRASTE), dp);
+        RectF r = new RectF(8, 8, 8 + 88 * dp, 8 + 123 * dp);
+        Bitmap b = fondo(k, k.fondo, r, JuegoCarta.DOBLE, null, false, "", "", false);
+        int unLado = b.getPixel(Math.round(r.left + r.width() * 0.44f), Math.round(r.top + r.height() * 0.44f));
+        int otroLado = b.getPixel(Math.round(r.left + r.width() * 0.56f), Math.round(r.top + r.height() * 0.56f));
+        assertTrue("alto contraste: a un lado y a otro de la diagonal, dos colores", distancia(unLado, otroLado) > 40);
     }
 
     private static double distancia(int a, int b) {
