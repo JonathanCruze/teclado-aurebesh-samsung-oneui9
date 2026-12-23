@@ -141,6 +141,9 @@ final class JuegoPantalla extends FrameLayout {
     /** Cuanto de apagada esta la mesa del modo chill, de 0 a 1 (0 si no hay mesa puesta). */
     float sueno() { return mesa == null ? 0f : mesa.sueno(); }
 
+    /** El marcador de pagina se activa con la mesa medio a oscuras: true si eso solo la ha despertado. */
+    boolean soloDespierta() { return mesa != null && mesa.soloDespierta(); }
+
     /** La mesa avisa de que se apaga un poco mas, o de que vuelve. */
     void suenoCambia() {
         if (alDormirse != null) alDormirse.run();

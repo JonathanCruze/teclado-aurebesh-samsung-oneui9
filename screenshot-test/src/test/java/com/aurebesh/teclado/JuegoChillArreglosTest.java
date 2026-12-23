@@ -28,7 +28,8 @@ import static org.junit.Assert.assertTrue;
 /**
  * Los arreglos del repaso del modo chill: a oscuras, tocar donde estaba el marcador solo despierta; el segundo toque
  * de uno doble no cae en lo que aparece al cambiar de modo o dejar la partida; quien juega sin el dedo tambien
- * mantiene despierta la mesa; y la cadena de partidas no se corta al acabar una.
+ * mantiene despierta la mesa (y a oscuras su primera activacion, sea de lo que sea, solo la despierta); y la cadena de
+ * partidas no se corta al acabar una.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 35, qualifiers = "es-rMX-w411dp-h914dp-420dpi")
@@ -312,6 +313,61 @@ public class JuegoChillArreglosTest {
             assertTrue("carta apagada " + i + ": " + c + ":1", c >= 3.0);
             assertTrue("y se nota que esta apagada: " + c + " frente a " + viva[i], c < viva[i] * 0.75);
         }
+    }
+
+    @Test
+    public void aOscurasElMarcadorActivadoSinElDedoTambienSoloDespierta() {
+        JuegoMesa m = mesaLibre(Themes.ESTELAR.id);
+        JuegoPaginador pg = JuegoVistaArnes.paginador(abierta.get());
+        dormir(m);
+        // Una tecla, un interruptor o la voz activan la vista que tiene el foco: no caen a lo que haya debajo
+        assertTrue("el marcador atiende tambien a oscuras",
+                pg.marcador().performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null));
+        JuegoVistaArnes.pasar(800);
+        assertEquals("sigue en el juego", JuegoPaginador.JUEGO, pg.pagina());
+        assertFalse(m.dormida());
+        assertEquals(0f, m.sueno(), 0f);
+        assertEquals(1f, pg.marcador().getAlpha(), 0f);
+        // Despierta, la activacion siguiente ya cambia de pagina
+        assertTrue(pg.marcador().performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null));
+        JuegoVistaArnes.pasar(800);
+        assertEquals(JuegoPaginador.PRINCIPAL, pg.pagina());
+    }
+
+    @Test
+    public void aOscurasLosDemasControlesDeLaMesaTampocoActuanACiegas() {
+        JuegoMesa m = mesaPreparadaEnChill();
+        // El sonido
+        boolean sonido = JuegoBanco.sonido(app);
+        dormir(m);
+        m.acceso[JuegoAcceso.SONIDO].performClick();
+        assertFalse(m.dormida());
+        assertEquals(0f, m.sueno(), 0f);
+        assertEquals("el sonido no ha cambiado", sonido, JuegoBanco.sonido(app));
+        m.acceso[JuegoAcceso.SONIDO].performClick();
+        assertEquals("despierta, lo cambia", !sonido, JuegoBanco.sonido(app));
+        // Las reglas
+        dormir(m);
+        m.acceso[JuegoAcceso.REGLAS].performClick();
+        assertFalse(m.dormida());
+        assertEquals("sigue en la mesa", JuegoPantalla.MESA, juego().pantalla());
+        // Abandonar (una partida con apuesta seguida en modo chill lo ensena)
+        dormir(m);
+        m.abandonar.performClick();
+        assertFalse(m.dormida());
+        assertTrue("no ha salido el aviso", org.robolectric.shadows.ShadowDialog.getLatestDialog() == null
+                || !org.robolectric.shadows.ShadowDialog.getLatestDialog().isShowing());
+        // "Cancelar" en la hoja de signo de la carta doble
+        m.cartas[2].performClick();
+        assertTrue(m.eligiendoSigno());
+        dormir(m);
+        m.signoCancelar.performClick();
+        assertFalse(m.dormida());
+        assertTrue("la hoja sigue abierta", m.eligiendoSigno());
+        m.signoCancelar.performClick();
+        assertFalse("despierta, la cierra", m.eligiendoSigno());
+        assertTrue("y no se ha jugado nada", m.partida().esperaHumano());
+        assertFalse(m.partida().usada(H, 2));
     }
 
     private JuegoMesa mesaPreparadaEnChill() {

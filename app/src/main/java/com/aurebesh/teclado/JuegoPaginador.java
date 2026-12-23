@@ -143,7 +143,11 @@ final class JuegoPaginador extends ViewGroup {
         setMotionEventSplittingEnabled(false);
         marcador = new JuegoMarcador(ui);
         marcador.setOnClickListener(new OnClickListener() {
-            @Override public void onClick(View v) { irA(destino == JUEGO ? PRINCIPAL : JUEGO, true); }
+            @Override public void onClick(View v) {
+                // A oscuras no se ve: activarlo (con el dedo, una tecla o un interruptor) despierta la mesa, no cambia de pagina
+                if (pagina == JUEGO && juego != null && juego.soloDespierta()) return;
+                irA(destino == JUEGO ? PRINCIPAL : JUEGO, true);
+            }
         });
         // Abrir o cerrar una pagina de ajustes cambia la disposicion: el marcador se esconde o vuelve
         principal.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
@@ -238,7 +242,6 @@ final class JuegoPaginador extends ViewGroup {
     private void velarMarcador() {
         float f = pagina == JUEGO && juego != null ? juego.sueno() : 0f;
         if (marcador.getAlpha() != 1f - f) marcador.setAlpha(1f - f);
-        marcador.setClickable(f < JuegoMesa.CHILL_SORDA);      // a oscuras no se ve: tocar ahi despierta la mesa, no cambia de pagina
     }
 
     /** Traslada las dos paginas segun la posicion y pone al dia el marcador. */

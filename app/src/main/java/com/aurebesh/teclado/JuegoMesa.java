@@ -187,7 +187,7 @@ final class JuegoMesa extends ViewGroup {
         abandonar.setMaxLines(1);
         abandonar.setContentDescription(c.getString(R.string.juego_abandonar_titulo));
         abandonar.setOnClickListener(new OnClickListener() {
-            @Override public void onClick(View v) { JuegoMesa.this.casa.confirmarAbandono(p); }
+            @Override public void onClick(View v) { if (!soloDespierta()) JuegoMesa.this.casa.confirmarAbandono(p); }
         });
         // Abajo en la barra y con su pastilla un poco mas baja: a la altura de la pastilla del marcador de pagina
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(JuegoUi.WRAP, ui.px(48));
@@ -211,11 +211,12 @@ final class JuegoMesa extends ViewGroup {
         acceso[JuegoAcceso.REGLAS] = new JuegoAcceso(ui, JuegoAcceso.REGLAS);
         acceso[JuegoAcceso.REGLAS].setContentDescription(c.getString(R.string.juego_reglas));
         acceso[JuegoAcceso.REGLAS].setOnClickListener(new OnClickListener() {
-            @Override public void onClick(View v) { JuegoMesa.this.casa.reglasDesdeLaMesa(); }
+            @Override public void onClick(View v) { if (!soloDespierta()) JuegoMesa.this.casa.reglasDesdeLaMesa(); }
         });
         acceso[JuegoAcceso.SONIDO] = new JuegoAcceso(ui, JuegoAcceso.SONIDO);
         acceso[JuegoAcceso.SONIDO].setOnClickListener(new OnClickListener() {
             @Override public void onClick(View v) {
+                if (soloDespierta()) return;
                 boolean si = !JuegoBanco.sonido(c);
                 JuegoSonido.encender(JuegoMesa.this.casa.actividad, si);     // al encender suena un toque: se oye que funciona
                 sonidoPuesto(si);
@@ -268,7 +269,7 @@ final class JuegoMesa extends ViewGroup {
         cabeza.addView(signoTitulo, new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f));
         signoCancelar = ui.enlace(c.getString(R.string.juego_cancelar));
         signoCancelar.setOnClickListener(new OnClickListener() {
-            @Override public void onClick(View v) { cerrarSigno(); }
+            @Override public void onClick(View v) { if (!soloDespierta()) cerrarSigno(); }
         });
         cabeza.addView(signoCancelar, new LinearLayout.LayoutParams(JuegoUi.WRAP, JuegoUi.WRAP));
         signo.addView(cabeza, ui.bloque(0));
@@ -439,10 +440,11 @@ final class JuegoMesa extends ViewGroup {
     }
 
     /**
-     * Modo chill: una jugada que no llega con el dedo (teclado, interruptor, voz) tambien mantiene despierta la mesa. Como
+     * Modo chill: lo que se activa sin el dedo (teclado, interruptor, voz) tambien mantiene despierta la mesa. Como
      * con el dedo, devuelve true si estaba medio a oscuras: entonces solo la despierta (el dedo ya la desperto al tocar).
+     * Lo usan todos los controles de la mesa y, desde fuera, el marcador de pagina.
      */
-    private boolean soloDespierta() {
+    boolean soloDespierta() {
         if (!chill) return false;
         boolean oscuras = sueno >= CHILL_SORDA;
         ultimoToque = SystemClock.uptimeMillis();
