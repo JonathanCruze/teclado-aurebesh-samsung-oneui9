@@ -215,7 +215,10 @@ final class JuegoMesa extends ViewGroup {
         cartel.addView(cartelRondas, ui.bloque(6));
         cartelBoton = ui.boton("", true);
         cartelBoton.setOnClickListener(new OnClickListener() {
-            @Override public void onClick(View v) { continuar(); }
+            @Override public void onClick(View v) {
+                JuegoSonido.tocar(c, JuegoSonido.TOQUE);
+                continuar();
+            }
         });
         cartel.addView(cartelBoton, ui.bloque(12));
         cartel.setVisibility(GONE);
@@ -344,6 +347,7 @@ final class JuegoMesa extends ViewGroup {
         JuegoBanco.guardarPartida(c, p);
         if (p.terminada()) liquidar();
         presentar(ev);
+        JuegoSonido.eventos(c, ev);
         seguir();
     }
 
@@ -363,11 +367,13 @@ final class JuegoMesa extends ViewGroup {
         if (cartelVisible() || p.usada(YO, i)) return;
         if (!p.esperaHumano()) {
             cartas[i].temblar();
+            JuegoSonido.tocar(c, JuegoSonido.NO);
             anunciar(c.getString(R.string.juego_espera_turno));
             return;
         }
         if (p.cartaJugada()) {
             cartas[i].temblar();
+            JuegoSonido.tocar(c, JuegoSonido.NO);
             anunciar(c.getString(R.string.juego_una_por_turno));
             return;
         }
