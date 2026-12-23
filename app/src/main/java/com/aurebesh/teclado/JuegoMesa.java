@@ -129,8 +129,13 @@ final class JuegoMesa extends ViewGroup {
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(JuegoUi.WRAP, JuegoUi.WRAP);
         rp.leftMargin = ui.px(BARRA_RESPIROS[0][0]);
         barra.addView(datoRonda, rp);
-        cifraApuesta = ui.cifra(CIFRA_BARRA_DP, k.tinta);
+        // La apuesta, con peso: su cifra va en una ficha rellena del acento, como la que se eligio en el vestibulo
+        cifraApuesta = ui.cifra(CIFRA_APUESTA_DP, k.sobreRelleno);
+        cifraApuesta.setBackground(k.vidrio(ui.px(9), k.relleno, false));
+        cifraApuesta.setPadding(ui.px(10), ui.px(3), ui.px(10), ui.px(3));
+        cifraApuesta.setMinimumWidth(ui.px(40));
         datoApuesta = ui.dato(c.getString(R.string.juego_apuesta), cifraApuesta, Gravity.LEFT);
+        cifraApuesta.alinear(Gravity.CENTER_HORIZONTAL);
         LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(JuegoUi.WRAP, JuegoUi.WRAP);
         ap.leftMargin = ui.px(BARRA_RESPIROS[0][1]);
         barra.addView(datoApuesta, ap);
@@ -646,9 +651,9 @@ final class JuegoMesa extends ViewGroup {
         int ganador = cerrada && !p.abandonada() ? p.ganadorRonda() : JuegoPartida.NADIE;
         int delante = cerrada ? ganador : ventaja();
         for (int j = 0; j < 2; j++) {
-            int tipo = tipoMarca(j);
+            int tipo = tipoMarca(j, cerrada, ganador);
             String turno = activo != j ? "" : c.getString(j == YO ? R.string.juego_turno_tu : R.string.juego_turno_rival);
-            panel[j].estado(activo == j, ganador == j, textoMarca(j, tipo, cerrada), tipo, turno,
+            panel[j].estado(activo == j, ganador == j, textoMarca(j, tipo), tipo, turno,
                     delante == JuegoPartida.NADIE ? 0 : delante == j ? 1 : -1);
             panel[j].setContentDescription(describir(j, delante == j));
         }
@@ -676,20 +681,26 @@ final class JuegoMesa extends ViewGroup {
         return valgo ? YO : vale ? EL : JuegoPartida.NADIE;
     }
 
-    /** La marca junto al contador de ese jugador: pasado de 20, 20 justos, plantado o ninguna. */
-    private int tipoMarca(int j) {
+    /**
+     * La marca escrita de ese jugador. Con la ronda cerrada, quien la gano lleva "gana"; si no: pasado de 20 (o "mas
+     * de 20" mientras aun puede salvarse con una carta que reste), 20 justos, plantado o ninguna.
+     */
+    private int tipoMarca(int j, boolean cerrada, int ganador) {
+        if (cerrada && ganador == j) return JuegoTablero.GANA;
         int total = p.total(j);
-        if (total > JuegoPartida.OBJETIVO) return JuegoTablero.PASADO;
+        if (total > JuegoPartida.OBJETIVO) return !cerrada && !p.plantado(j) ? JuegoTablero.SOBRE : JuegoTablero.PASADO;
         if (total == JuegoPartida.OBJETIVO) return JuegoTablero.VEINTE;
         if (p.plantado(j)) return JuegoTablero.PLANTADO;
         return JuegoTablero.SIN_MARCA;
     }
 
-    private String textoMarca(int j, int tipo, boolean cerrada) {
+    private String textoMarca(int j, int tipo) {
         switch (tipo) {
+            case JuegoTablero.GANA:
+                return c.getString(j == YO ? R.string.juego_marca_gana_tu : R.string.juego_marca_gana);
+            case JuegoTablero.SOBRE:
+                return c.getString(R.string.juego_marca_sobre);
             case JuegoTablero.PASADO:
-                // Con la ronda abierta aun puede salvarse con una carta que reste: "mas de 20"; cerrada, se paso
-                if (!cerrada && !p.plantado(j)) return c.getString(R.string.juego_marca_sobre);
                 return c.getString(j == YO ? R.string.juego_marca_pasado_tu : R.string.juego_marca_pasado);
             case JuegoTablero.VEINTE:
                 return c.getString(R.string.juego_marca_veinte);
@@ -766,6 +777,8 @@ final class JuegoMesa extends ViewGroup {
 
     /** Alto, en dp, de las cifras de la ronda y de la apuesta en la barra: son datos de la partida, no letra pequena. */
     static final float CIFRA_BARRA_DP = 20f;
+    /** Alto, en dp, de la cifra de la apuesta dentro de su ficha del acento. */
+    static final float CIFRA_APUESTA_DP = 16f;
     /** Cuanto baja, en dp, la pastilla de "Abandonar" dentro de su vista (ver {@link JuegoUi#botonPastilla}). */
     static final int ABANDONAR_BAJA_DP = 6;
     /** Tamano de letra de "Abandonar", en sp, y el mas pequeno al que encoge si la barra no da para mas. */
@@ -818,7 +831,7 @@ final class JuegoMesa extends ViewGroup {
     /** True si la ultima medida puso la mano y los botones en una columna a la derecha. */
     boolean lateral() { return lateral; }
 
-    /** True si la ultima medida puso los dos paneles uno junto al otro (el del rival a la izquierda). */
+    /** True si la ultima medida puso los dos paneles uno junto al otro (el del jugador a la izquierda y el del oponente a la derecha). */
     boolean pareados() { return pareados; }
 
     /** Lo que la vista de una carta de mano deja libre alrededor de su dibujo (el halo y el anillo de elegida), en px. */
@@ -923,6 +936,12 @@ final class JuegoMesa extends ViewGroup {
      * el mismo aire entre todos. Si falta alto, primero se aprietan los respiros, luego encoge la mano y al final
      * los paneles; si ni asi caben dos paneles uno encima del otro, se ponen uno junto al otro.
      */
+    /**
+     * En vertical, cuanto se corre cada panel hacia su lado, en dp (el del jugador a la izquierda y el del oponente
+     * a la derecha), y lo que queda como poco entre el panel y el borde de la pantalla.
+     */
+    static final int DESPLAZA_DP = 10, DESPLAZA_BORDE_DP = 4;
+
     private void medirVertical(int w, int h, int lado, int barraH, int abajo) {
         boolean bajo = h < ui.px(480);
         int ancho = Math.min(w - 2 * lado, ui.px(640));
@@ -968,11 +987,14 @@ final class JuegoMesa extends ViewGroup {
         }
         g = Math.max(ui.px(4), sobra / 5);               // lo que sobra, a partes iguales entre las zonas
         int y = barraH + g;
-        rPanel[EL].set(x, y, x + ancho, y + panelH);
+        // Cada panel, hacia su lado: el del oponente pegado a la derecha y el del jugador a la izquierda (como dos
+        // tableros, cada uno en su sitio de la mesa). El tanteo, la mano y los botones siguen centrados
+        int corre = Math.max(0, Math.min(x - ui.px(DESPLAZA_BORDE_DP), ui.px(DESPLAZA_DP)));
+        rPanel[EL].set(x + corre, y, x + corre + ancho, y + panelH);
         y += panelH - sombra + g;
         rTanteo.set(x, y, x + ancho, y + tanteoH);
         y += tanteoH + g;
-        rPanel[YO].set(x, y, x + ancho, y + panelH);
+        rPanel[YO].set(x - corre, y, x - corre + ancho, y + panelH);
         y += panelH - sombra + g - halo;
         manoEnFila(x, y, ancho, mano);
         int botonY = h - abajo - botonH;
@@ -983,7 +1005,7 @@ final class JuegoMesa extends ViewGroup {
 
     /**
      * Sin alto para dos paneles uno encima del otro (la tapa de un plegable de concha): van uno junto al otro, el
-     * del rival a la izquierda, con la mano y los botones debajo. El tanteo no se pone: las rondas siguen en las
+     * del jugador a la izquierda y el del oponente a la derecha, con la mano y los botones debajo. El tanteo no se pone: las rondas siguen en las
      * marcas de cada panel.
      */
     private void medirJuntos(int w, int h, int lado, int barraH, int abajo, int botonH) {
@@ -999,8 +1021,8 @@ final class JuegoMesa extends ViewGroup {
         int panelH = Math.min(libre - mano, panel[YO].altoMaximo(pw));
         int sobra = libre - mano - panelH;
         int y = barraH + g + sobra / 3;
-        rPanel[EL].set(x, y, x + pw, y + panelH);
-        rPanel[YO].set(x + ancho - pw, y, x + ancho, y + panelH);
+        rPanel[YO].set(x, y, x + pw, y + panelH);
+        rPanel[EL].set(x + ancho - pw, y, x + ancho, y + panelH);
         y += panelH + g + sobra / 3;
         manoEnFila(x, y, ancho, mano);
         botonesEnFila(x, h - abajo - botonH, ancho, botonH, w);
@@ -1022,8 +1044,8 @@ final class JuegoMesa extends ViewGroup {
         int pw = (izqW - g) / 2;
         int panelH = Math.min(util, panel[YO].altoMaximo(pw));
         int y0 = barraH + (util - panelH) / 2;
-        rPanel[EL].set(lado, y0, lado + pw, y0 + panelH);
-        rPanel[YO].set(lado + izqW - pw, y0, lado + izqW, y0 + panelH);
+        rPanel[YO].set(lado, y0, lado + pw, y0 + panelH);
+        rPanel[EL].set(lado + izqW - pw, y0, lado + izqW, y0 + panelH);
 
         int cx = w - lado - colW;
         int botonH = ui.px(util < ui.px(320) ? 56 : 64) + ui.sombraPx;
@@ -1071,8 +1093,8 @@ final class JuegoMesa extends ViewGroup {
         int panelH = Math.min(libre - 2 * g, panel[YO].altoMaximo(pw));
         int aire = (libre - panelH) / 2;
         int y = barraH + aire;
-        rPanel[EL].set(x, y, x + pw, y + panelH);
-        rPanel[YO].set(x + ancho - pw, y, x + ancho, y + panelH);
+        rPanel[YO].set(x, y, x + pw, y + panelH);
+        rPanel[EL].set(x + ancho - pw, y, x + ancho, y + panelH);
         y += panelH + aire;
         manoEnFila(x, y + (fila - mano) / 2, manoW, mano);
         int by = y + (fila - terminarH - entre - plantarH) / 2;

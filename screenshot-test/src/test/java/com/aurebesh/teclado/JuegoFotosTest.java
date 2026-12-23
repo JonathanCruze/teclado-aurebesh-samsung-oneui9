@@ -240,8 +240,8 @@ public class JuegoFotosTest {
         JuegoPantalla juego = JuegoVistaArnes.paginador(a).juego();
         juego.mostrar(JuegoPantalla.VESTIBULO);
         JuegoVistaArnes.idle();
-        assertNotNull(juego.pista);
-        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "12_sin_creditos_claro.png");
+        assertNotNull("sin creditos, se reponen solos y el vestibulo lo dice", juego.rescatado);
+        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "12_creditos_repuestos_claro.png");
     }
 
     @Test
@@ -318,7 +318,7 @@ public class JuegoFotosTest {
             JuegoVistaArnes.guardar(JuegoVistaArnes.foto(abierta.get()), "20_ventaja_rival_" + tema + ".png");
             // El jugador se ha pasado (23) y aun puede salvarse con una carta que reste
             mesa = avanzada(tema, JuegoVistaArnes.H, "9,7,7", "8,4,5", false, 0, 0);
-            assertEquals(JuegoTablero.PASADO, mesa.panel[JuegoVistaArnes.H].marcaTipo());
+            assertEquals("mas de 20, pero aun decidiendo: el aviso, sin relleno", JuegoTablero.SOBRE, mesa.panel[JuegoVistaArnes.H].marcaTipo());
             JuegoVistaArnes.guardar(JuegoVistaArnes.foto(abierta.get()), "20_mas_de_veinte_" + tema + ".png");
         }
         // El turno del rival: la mano y los botones del jugador, oscurecidos

@@ -38,9 +38,7 @@
     <string name="juego_abandonar_si">Aufgeben</string>
     <string name="juego_abandonar_no">Weiterspielen</string>
     <string name="juego_abandonada">Partie aufgegeben: −%1$d Credits</string>
-    <string name="juego_sin_creditos_titulo">Du hast keine Credits mehr</string>
-    <string name="juego_sin_creditos">Für einen Einsatz brauchst du mindestens %1$d.</string>
-    <string name="juego_sin_creditos_pista">Man munkelt, in den Tastatureinstellungen, bei der Hilfe, gebe es einen versteckten Knopf, der den Beutel wieder füllt …</string>
+    <string name="juego_rescate_auto">Dir sind die Credits ausgegangen. Hier sind %1$d zum Weiterspielen.</string>
     <string name="juego_mazo">Seitendeck</string>
     <plurals name="juego_mazo_resumen">
         <item quantity="one">Deine 10 Handkarten · %d gekauft</item>
@@ -136,14 +134,6 @@
     <string name="juego_mazo_salir_si">Verlassen</string>
     <string name="juego_mazo_salir_no">Weiter auswählen</string>
 
-    <!-- Versteckter Knopf in den Einstellungen -->
-    <string name="juego_rescate_hecho">Credits auf %1$d zurückgesetzt</string>
-    <string name="juego_rescate_partida">Beende zuerst die laufende Partie</string>
-    <plurals name="juego_rescate_sobran">
-        <item quantity="one">Du hast noch %d Credit</item>
-        <item quantity="other">Du hast noch %d Credits</item>
-    </plurals>
-
     <!-- So wird gespielt -->
     <string name="juego_reglas_1_t">Das Ziel</string>
     <string name="juego_reglas_1">Komm näher an 20 als dein Gegner, ohne darüber zu kommen. Eine Partie geht über Runden: Wer 3 gewinnt, bekommt die Partie und den Einsatz. Eine unentschiedene Runde zählt für niemanden.</string>
@@ -167,6 +157,8 @@
     <string name="juego_marca_veinte">20!</string>
     <string name="juego_marca_pasado_tu">Überkauft</string>
     <string name="juego_marca_pasado">Überkauft</string>
+    <string name="juego_marca_gana_tu">Du gewinnst</string>
+    <string name="juego_marca_gana">Gewinnt</string>
     <string name="juego_marca_sobre">Über 20</string>
     <string name="juego_a11y_suma">Addiert %1$d</string>
     <string name="juego_a11y_resta">Zieht %1$d ab</string>

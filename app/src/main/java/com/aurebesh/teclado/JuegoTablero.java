@@ -38,6 +38,8 @@ final class JuegoTablero extends View {
 
     /** Marcas junto al contador. */
     static final int SIN_MARCA = 0, PLANTADO = 1, VEINTE = 2, PASADO = 3;
+    /** Mas de 20 con la ronda aun abierta (puede salvarse con una carta que reste) y ganador de la ronda. */
+    static final int SOBRE = 4, GANA = 5;
     /** Lado de la rejilla de cartas: 3 x 3, nueve huecos. */
     static final int LADO = 3;
     /** Cada cuanto avanza el liquido de la mesa, en ms: se mueve despacio y veinte pasos por segundo sobran. */
@@ -76,8 +78,8 @@ final class JuegoTablero extends View {
     private final RectF[] rRonda = {new RectF(), new RectF(), new RectF()};
     private final RectF[] rDorso = {new RectF(), new RectF(), new RectF(), new RectF()};
     private boolean hayDorsos, hayTurno, hayMarca, hayDestello;
-    private float altoAhora, tamAyuda, xAyuda, yAyuda, tamNombre;
-    private CharSequence nombreCorto = "";
+    private float altoAhora, tamAyuda, xAyuda, yAyuda, altoNombre;
+    private java.util.List<Glyphs.Token> nombreLetras = JuegoCristal.letras("");   // el nombre, letra a letra, para escribirlo en Aurebesh
 
     // Lo que se esta animando: la carta que llega y el contador
     private int llega = -1;
@@ -93,6 +95,9 @@ final class JuegoTablero extends View {
     private int marcaNueva = -1;
     private float tGesto = 1f;
     private ValueAnimator gesto;
+    // ... y la marca escrita (plantado, 20, se paso, gana) cuando aparece o cambia: entra con un bote
+    private float tMarca = 1f;
+    private ValueAnimator animMarca;
 
     private final JuegoCristal.Liquido liquido;
     private boolean moviendo;
@@ -123,6 +128,7 @@ final class JuegoTablero extends View {
     void partida(JuegoPartida partida, String nombre) {
         p = partida;
         this.nombre = nombre;
+        nombreLetras = JuegoCristal.letras(nombre);
         ultimo = p.total(jugador);
         ganadasVistas = p.rondasGanadas(jugador);
         invalidate();
@@ -136,13 +142,18 @@ final class JuegoTablero extends View {
     void estado(boolean activo, boolean ganador, String marca, int marcaTipo, String turno, int ventaja) {
         this.activo = activo;
         this.ganador = ganador;
+        int antes = this.marcaTipo;
         this.marca = marca == null ? "" : marca;
         this.marcaTipo = this.marca.length() == 0 ? SIN_MARCA : marcaTipo;
+        if (this.marcaTipo != antes && this.marcaTipo != SIN_MARCA) botarMarca();
         this.turno = turno == null ? "" : turno;
         this.delante = ventaja > 0;
         this.detras = ventaja < 0;
         vidrio.capa(activo || ganador ? k.panelVivo : k.panel);
-        vidrio.anillo(activo || ganador ? k.acentoTrazo : 0, (ganador ? 3f : 2f) * ui.dp);
+        // El anillo del panel dice como esta su jugador: gana la ronda (acento, grueso), se paso (el color de aviso)
+        // o tiene el turno (acento, fino)
+        boolean pasado = this.marcaTipo == PASADO;
+        vidrio.anillo(ganador ? k.acentoTrazo : pasado ? k.mal : activo ? k.acentoTrazo : 0, (ganador ? 3.5f : pasado ? 2.5f : 2f) * ui.dp);
         if (anim == null && p != null) ultimo = p.total(jugador);
         if (p != null) {
             int ganadas = p.rondasGanadas(jugador);
@@ -151,6 +162,40 @@ final class JuegoTablero extends View {
         }
         invalidate();
     }
+
+    /** Cuanto dura, en ms, el bote con el que entra la marca escrita. */
+    static final long BOTE_MARCA_MS = 380;
+
+    /** La marca escrita acaba de aparecer o de cambiar: entra con un bote breve. Sin animaciones en el sistema, aparece y ya. */
+    private void botarMarca() {
+        if (animMarca != null) animMarca.cancel();
+        tMarca = 1f;
+        if (!JuegoUi.animaciones() || !isAttachedToWindow()) return;
+        tMarca = 0f;
+        final ValueAnimator a = ValueAnimator.ofFloat(0f, 1f);
+        a.setDuration(BOTE_MARCA_MS);
+        a.setInterpolator(new LinearInterpolator());
+        a.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override public void onAnimationUpdate(ValueAnimator v) {
+                tMarca = (Float) v.getAnimatedValue();
+                invalidate();
+            }
+        });
+        a.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator v) {
+                if (animMarca == a) {
+                    animMarca = null;
+                    tMarca = 1f;
+                    invalidate();
+                }
+            }
+        });
+        animMarca = a;
+        a.start();
+    }
+
+    /** True mientras la marca escrita esta dando su bote de entrada. */
+    boolean marcaBotando() { return animMarca != null; }
 
     /** La ultima carta de este jugador acaba de llegar a la mesa: cae en su hueco y el contador cuenta hasta el total. */
     void llegada(boolean deLaMano) {
@@ -393,6 +438,7 @@ final class JuegoTablero extends View {
     protected void onDetachedFromWindow() {
         if (anim != null) anim.cancel();
         if (gesto != null) gesto.cancel();
+        if (animMarca != null) animMarca.cancel();
         mover(false);
         super.onDetachedFromWindow();
     }
@@ -504,7 +550,7 @@ final class JuegoTablero extends View {
             dm = 16 * d;
             mw = 18 * d;
             hFilaB = mw / JuegoUi.PROPORCION;
-            hMarca = 26 * d;
+            hMarca = 28 * d;
             altoCifra = Math.min((alt - hNombre - hFilaB - 2 * gi) * 0.9f, 56 * d);
         } else {
             gi = Math.max(4 * d, Math.min(10 * d, alt * 0.035f));
@@ -512,7 +558,7 @@ final class JuegoTablero extends View {
             dm = Math.max(12 * d, Math.min(17 * d, alt * 0.072f));
             mw = Math.max(14 * d, Math.min(22 * d, alt * 0.082f));
             hFilaB = Math.max(dm, mw / JuegoUi.PROPORCION);
-            hMarca = Math.max(22 * d, Math.min(28 * d, alt * 0.11f));
+            hMarca = Math.max(26 * d, Math.min(34 * d, alt * 0.135f));   // la marca escrita, grande: se ve de un vistazo
             // El contador, tan grande como quepa: con su cifra de ayuda debajo y sitio a su derecha para el destello
             float libre = alt - hNombre - hFilaB - hMarca - 3 * gi;
             altoCifra = Math.min(Math.min(libre / 1.36f, 76 * d), anc * 0.5f);
@@ -551,7 +597,7 @@ final class JuegoTablero extends View {
         return texto.measureText(s);
     }
 
-    private float tamPastilla(float alto) { return Math.min(13f * sp, alto * 0.56f); }
+    private float tamPastilla(float alto) { return Math.min(alto >= 26 * ui.dp ? 15f * sp : 13f * sp, alto * 0.56f); }
 
     private float anchoPastilla(String s, float alto) {
         return anchoTexto(s, tamPastilla(alto)) + alto * 0.9f;
@@ -626,7 +672,7 @@ final class JuegoTablero extends View {
         }
 
         // --- Fila del nombre: a su derecha, la senal de turno (en un panel estrecho, la marca escrita, que tiene preferencia)
-        tamNombre = Math.min(15f * sp, hNombre * 0.72f);
+        float altoN = Math.min(13f * d, hNombre * 0.60f);                  // alto de letra del nombre, que va en Aurebesh
         float altoP = Math.min(hNombre, 22 * d);
         float finNombre = x1;
         if (marcaArriba) {
@@ -646,22 +692,27 @@ final class JuegoTablero extends View {
                 }
             }
         }
-        float anchoNombre = anchoTexto(nombre, tamNombre);
+        float anchoNombre = k.anchoLetras(nombreLetras, altoN);
         if (!marcaArriba && hayTurno) {
             float ancho = anchoPastilla(turno, altoP);
             float xt = Math.min(x0 + anchoNombre + 8 * d, x1 - ancho);
-            if (x1 - ancho < x0 + anc * 0.3f) {
+            // El nombre no se recorta: si con la senal al lado no cabe ni encogido a tres cuartos, la senal se quita
+            // (queda el anillo del panel)
+            if (x1 - ancho < x0 + anc * 0.3f || xt - 6 * d - x0 < anchoNombre * 0.75f) {
                 hayTurno = false;
             } else {
                 rTurno.set(xt, cyA - altoP / 2f, xt + ancho, cyA + altoP / 2f);
                 finNombre = xt - 6 * d;
             }
         }
-        texto.setTypeface(ui.medio);
-        texto.setTextSize(tamNombre);
-        nombreCorto = TextUtils.ellipsize(nombre, texto, Math.max(0f, finNombre - x0), TextUtils.TruncateAt.END);
-        float visto = Math.min(anchoNombre, Math.max(0f, finNombre - x0));
-        rNombre.set(x0, cyA - tamNombre * 0.62f, x0 + visto, cyA + tamNombre * 0.62f);
+        // Si aun asi no cabe a su tamano, encoge la letra: en Aurebesh no hay puntos suspensivos
+        float sitioN = Math.max(0f, finNombre - x0);
+        if (anchoNombre > sitioN && anchoNombre > 0f) {
+            altoN *= sitioN / anchoNombre;
+            anchoNombre = sitioN;
+        }
+        altoNombre = altoN;
+        rNombre.set(x0, cyA - altoN * 0.62f, x0 + anchoNombre, cyA + altoN * 0.62f);
 
         // --- Fila de marcas: las tres rondas a la izquierda y, en el panel del rival, su mano boca abajo a la derecha
         float hm = dm * 0.36f;
@@ -700,7 +751,7 @@ final class JuegoTablero extends View {
     protected void onDraw(Canvas cv) {
         if (p == null || sw <= 0) return;
         // Con el liquido parado, o mientras algo se anima (una carta que llega, una marca que se gana), se pinta directamente
-        if (!moviendo || anim != null || gesto != null || getWidth() <= 0 || getHeight() <= 0) {
+        if (!moviendo || anim != null || gesto != null || animMarca != null || getWidth() <= 0 || getHeight() <= 0) {
             contenido(cv);
             return;
         }
@@ -741,11 +792,7 @@ final class JuegoTablero extends View {
         int tTenue = k.tenue, tTrazo = k.acentoTrazo;
 
         // --- Nombre y senal de turno
-        texto.setTypeface(ui.medio);
-        texto.setTextAlign(Paint.Align.LEFT);
-        texto.setTextSize(tamNombre);
-        texto.setColor(activo || ganador ? tTinta : tTenue);
-        cv.drawText(nombreCorto, 0, nombreCorto.length(), rNombre.left, lineaBase(rNombre.centerY()), texto);
+        k.letras(cv, nombreLetras, rNombre.left, rNombre.centerY(), altoNombre, activo || ganador ? tTinta : tTenue);
         if (hayTurno) pastilla(cv, rTurno, turno, VEINTE);
 
         // --- Las tres marcas de rondas: rellenas las ganadas; la recien ganada, con su gesto
@@ -781,7 +828,17 @@ final class JuegoTablero extends View {
         }
 
         // --- La marca escrita: plantado, 20 o pasado
-        if (hayMarca) pastilla(cv, rMarca, marca, marcaTipo);
+        if (hayMarca) {
+            int marcado = cv.save();
+            if (tMarca < 1f) {
+                // Entra desde pequena, se pasa un poco y asienta
+                float e = suave(Math.min(1f, tMarca * 1.5f));
+                float bote = 0.6f + 0.4f * e + 0.16f * (float) Math.sin(Math.PI * Math.min(1f, tMarca * 1.2f));
+                cv.scale(bote, bote, rMarca.centerX(), rMarca.centerY());
+            }
+            pastilla(cv, rMarca, marca, marcaTipo);
+            cv.restoreToCount(marcado);
+        }
 
         // --- El contador: cuenta desde el total anterior y da un pulso
         float e = llegando ? suave(Math.min(1f, t * 1.5f)) : 1f;
@@ -855,19 +912,25 @@ final class JuegoTablero extends View {
     private void pastilla(Canvas cv, RectF donde, String s, int tipo) {
         float alto = donde.height();
         int encima;
-        if (tipo == VEINTE) {
+        if (tipo == VEINTE || tipo == PLANTADO || tipo == GANA) {
+            // Plantado, 20 justos y quien gana la ronda: la pastilla rellena del acento
             k.lamina(cv, donde, alto / 2f, k.relleno, false);
             encima = k.sobreRelleno;
         } else if (tipo == PASADO) {
-            // Sin relleno: el aviso va escrito directamente sobre el panel, dentro de un aro de su color
+            // Se paso: rellena del color de aviso
+            lleno.setColor(k.malLleno);
+            cv.drawRoundRect(donde, alto / 2f, alto / 2f, lleno);
+            encima = k.sobreMal;
+        } else if (tipo == SOBRE) {
+            // Mas de 20 pero aun puede salvarse: sin relleno, el aviso escrito dentro de un aro de su color
             int aviso = k.mal;
-            k.anillo(cv, donde, alto / 2f, aviso, Math.max(1.5f, 1.5f * ui.dp));
+            k.anillo(cv, donde, alto / 2f, aviso, Math.max(1.5f, 2f * ui.dp));
             encima = aviso;
         } else {
             k.lamina(cv, donde, alto / 2f, k.cartaNeutra, false);
             encima = k.tintaCarta(JuegoCristal.NEUTRA);
         }
-        texto.setTypeface(ui.medio);
+        texto.setTypeface(donde == rMarca ? k.negrita : ui.medio);
         texto.setTextSize(tamPastilla(alto));
         texto.setTextAlign(Paint.Align.CENTER);
         texto.setColor(encima);

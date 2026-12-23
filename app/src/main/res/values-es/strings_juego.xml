@@ -38,9 +38,7 @@
     <string name="juego_abandonar_si">Abandonar</string>
     <string name="juego_abandonar_no">Seguir jugando</string>
     <string name="juego_abandonada">Partida abandonada: −%1$d créditos</string>
-    <string name="juego_sin_creditos_titulo">Te quedaste sin créditos</string>
-    <string name="juego_sin_creditos">Hacen falta al menos %1$d para apostar.</string>
-    <string name="juego_sin_creditos_pista">Dicen que en los ajustes del teclado, por la Ayuda, hay un botón escondido que vuelve a llenar la bolsa…</string>
+    <string name="juego_rescate_auto">Te quedaste sin créditos. Aquí tienes %1$d para seguir jugando.</string>
     <string name="juego_mazo">Mazo lateral</string>
     <plurals name="juego_mazo_resumen">
         <item quantity="one">Tus 10 cartas de mano · %d comprada</item>
@@ -136,14 +134,6 @@
     <string name="juego_mazo_salir_si">Salir</string>
     <string name="juego_mazo_salir_no">Seguir eligiendo</string>
 
-    <!-- Boton escondido de los ajustes -->
-    <string name="juego_rescate_hecho">Créditos restablecidos a %1$d</string>
-    <string name="juego_rescate_partida">Termina primero la partida en curso</string>
-    <plurals name="juego_rescate_sobran">
-        <item quantity="one">Aún te queda %d crédito</item>
-        <item quantity="other">Aún te quedan %d créditos</item>
-    </plurals>
-
     <!-- Como se juega -->
     <string name="juego_reglas_1_t">El objetivo</string>
     <string name="juego_reglas_1">Acércate a 20 más que tu rival, sin pasarte. La partida va por rondas: quien gana 3 se lleva la partida y la apuesta. Una ronda empatada no cuenta para nadie.</string>
@@ -167,6 +157,8 @@
     <string name="juego_marca_veinte">¡20!</string>
     <string name="juego_marca_pasado_tu">Te pasaste</string>
     <string name="juego_marca_pasado">Se pasó</string>
+    <string name="juego_marca_gana_tu">Ganas</string>
+    <string name="juego_marca_gana">Gana</string>
     <string name="juego_marca_sobre">Más de 20</string>
     <string name="juego_a11y_suma">Suma %1$d</string>
     <string name="juego_a11y_resta">Resta %1$d</string>

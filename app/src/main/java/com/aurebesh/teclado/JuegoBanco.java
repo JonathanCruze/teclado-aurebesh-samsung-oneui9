@@ -25,8 +25,8 @@ import java.util.Random;
  * copias de las que se tienen.
  *
  * <p><b>Rescate.</b> Con menos de {@link #APUESTA_MINIMA} creditos y sin apuesta en juego no se puede jugar:
- * {@link #rescate} (el boton escondido de los ajustes) devuelve el contador a {@link #CREDITOS_INICIALES}. En
- * cualquier otro caso no hace nada.
+ * {@link #rescate} deja entonces el contador en {@link #CREDITOS_RESCATE}, solo y sin que nadie lo pida (lo llama
+ * el vestibulo cada vez que se pinta). En cualquier otro caso no hace nada.
  *
  * <p><b>Datos estropeados.</b> Nada de lo guardado es de fiar: un valor de otro tipo, fuera de rango o incoherente
  * se lee como el de fabrica (100 creditos, ninguna carta comprada, el mazo de fabrica, cero partidas) y una partida
@@ -39,6 +39,8 @@ final class JuegoBanco {
     static final String ARCHIVO = "juego";
 
     static final int CREDITOS_INICIALES = 100;
+    /** Los creditos con los que se sigue jugando tras quedarse sin ninguno: se reponen solos. */
+    static final int CREDITOS_RESCATE = 75;
     /** Lo que cuesta en la tienda una carta que resta y lo que cuesta una doble (que vale por dos: suma o resta). */
     static final int PRECIO_RESTA = 120, PRECIO_DOBLE = 175;
     static final int APUESTA_MINIMA = 5;
@@ -207,12 +209,12 @@ final class JuegoBanco {
     }
 
     /**
-     * El boton escondido: devuelve el contador a {@link #CREDITOS_INICIALES} solo si el jugador no puede jugar
-     * (menos de {@link #APUESTA_MINIMA} creditos y sin apuesta en juego). Devuelve si actuo.
+     * El rescate automatico: deja el contador en {@link #CREDITOS_RESCATE} solo si el jugador no puede jugar (menos
+     * de {@link #APUESTA_MINIMA} creditos y sin apuesta en juego). Devuelve si actuo.
      */
     static synchronized boolean rescate(Context c) {
         if (!puedeRescatar(c)) return false;
-        prefs(c).edit().putInt(K_CREDITOS, CREDITOS_INICIALES).apply();
+        prefs(c).edit().putInt(K_CREDITOS, CREDITOS_RESCATE).apply();
         return true;
     }
 

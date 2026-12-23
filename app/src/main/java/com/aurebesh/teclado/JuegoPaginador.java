@@ -20,7 +20,6 @@ import android.view.animation.DecelerateInterpolator;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.AbsSeekBar;
 import android.widget.HorizontalScrollView;
-import android.widget.Toast;
 
 /**
  * Paginador horizontal de dos paginas de la app: la 1 es la pantalla de siempre (el contenido entero de la ventana,
@@ -206,30 +205,6 @@ final class JuegoPaginador extends ViewGroup {
         arrastrando = false;
         candidato = false;
         asentar(cual, animar);
-    }
-
-    /**
-     * El boton escondido de los ajustes: mantener pulsada esa vista (la linea de la version, en Ayuda > Acerca de)
-     * devuelve los creditos del juego a 100 si quedan menos de 5 y no hay una partida en juego, y dice en un aviso
-     * breve lo que ha pasado. No deja ninguna pista visible.
-     */
-    static void botonEscondido(View lineaVersion) {
-        lineaVersion.setOnLongClickListener(new OnLongClickListener() {
-            @Override public boolean onLongClick(View v) {
-                Context c = v.getContext();
-                String aviso;
-                if (JuegoBanco.rescate(c)) {
-                    aviso = c.getString(R.string.juego_rescate_hecho, JuegoBanco.CREDITOS_INICIALES);
-                } else if (JuegoBanco.apuestaEnCurso(c) != 0 && JuegoBanco.creditos(c) < JuegoBanco.APUESTA_MINIMA) {
-                    aviso = c.getString(R.string.juego_rescate_partida);
-                } else {
-                    int n = JuegoBanco.creditos(c);
-                    aviso = c.getResources().getQuantityString(R.plurals.juego_rescate_sobran, n, n);
-                }
-                Toast.makeText(c, aviso, Toast.LENGTH_SHORT).show();
-                return true;
-            }
-        });
     }
 
     // ------------------------------------------------------------------ paginas

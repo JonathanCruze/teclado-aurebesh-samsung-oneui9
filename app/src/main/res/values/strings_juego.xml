@@ -38,9 +38,7 @@
     <string name="juego_abandonar_si">Forfeit</string>
     <string name="juego_abandonar_no">Keep playing</string>
     <string name="juego_abandonada">Match forfeited: −%1$d credits</string>
-    <string name="juego_sin_creditos_titulo">You are out of credits</string>
-    <string name="juego_sin_creditos">You need at least %1$d to place a bet.</string>
-    <string name="juego_sin_creditos_pista">Word is that somewhere in the keyboard settings, around Help, a hidden button refills your purse…</string>
+    <string name="juego_rescate_auto">You ran out of credits. Here are %1$d to keep playing.</string>
     <string name="juego_mazo">Side deck</string>
     <plurals name="juego_mazo_resumen">
         <item quantity="one">Your 10 hand cards · %d bought</item>
@@ -136,14 +134,6 @@
     <string name="juego_mazo_salir_si">Leave</string>
     <string name="juego_mazo_salir_no">Keep choosing</string>
 
-    <!-- Hidden button in the settings -->
-    <string name="juego_rescate_hecho">Credits reset to %1$d</string>
-    <string name="juego_rescate_partida">Finish the match in progress first</string>
-    <plurals name="juego_rescate_sobran">
-        <item quantity="one">You still have %d credit</item>
-        <item quantity="other">You still have %d credits</item>
-    </plurals>
-
     <!-- How to play -->
     <string name="juego_reglas_1_t">The goal</string>
     <string name="juego_reglas_1">Get closer to 20 than your opponent without going over. A match is played in rounds: win 3 and you take the match and the bet. A tied round counts for no one.</string>
@@ -167,6 +157,8 @@
     <string name="juego_marca_veinte">20!</string>
     <string name="juego_marca_pasado_tu">Bust</string>
     <string name="juego_marca_pasado">Bust</string>
+    <string name="juego_marca_gana_tu">You win</string>
+    <string name="juego_marca_gana">Wins</string>
     <string name="juego_marca_sobre">Over 20</string>
     <string name="juego_a11y_suma">Adds %1$d</string>
     <string name="juego_a11y_resta">Subtracts %1$d</string>

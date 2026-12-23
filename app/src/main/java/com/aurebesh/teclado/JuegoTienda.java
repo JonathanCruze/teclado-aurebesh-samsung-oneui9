@@ -330,8 +330,8 @@ final class JuegoTienda {
     }
 
     /**
-     * La pagina del juego vuelve a verse con la tienda abierta: si el saldo ha cambiado fuera (el boton escondido
-     * de los ajustes), la tienda se pone al dia; la hoja de compra, que llevaba las cuentas del saldo viejo, se cierra.
+     * La pagina del juego vuelve a verse con la tienda abierta: si el saldo ha cambiado mientras no se veia, la tienda
+     * se pone al dia; la hoja de compra, que llevaba las cuentas del saldo viejo, se cierra.
      */
     void alVolver() {
         if (JuegoBanco.creditos(c) == saldoPintado) return;

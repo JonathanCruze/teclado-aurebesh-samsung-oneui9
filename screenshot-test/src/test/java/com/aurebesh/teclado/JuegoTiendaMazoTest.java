@@ -431,80 +431,51 @@ public class JuegoTiendaMazoTest {
     }
 
     @Test
-    public void elBotonEscondidoSoloActuaConMenosDeCincoCreditos() {
+    public void elRescateEsAutomaticoYYaNoHayBotonEscondido() {
+        // La cuenta: solo con menos de la apuesta minima y sin apuesta en juego, y deja 75
+        assertEquals(75, JuegoBanco.CREDITOS_RESCATE);
+        assertFalse("con 100 no hace nada", JuegoBanco.rescate(app));
+        assertEquals(100, JuegoBanco.creditos(app));
+        creditos(5);
+        assertFalse("con 5 aun se puede apostar: no actua", JuegoBanco.rescate(app));
+        assertEquals(5, JuegoBanco.creditos(app));
+        creditos(4);
+        assertTrue(JuegoBanco.puedeRescatar(app));
+        assertTrue(JuegoBanco.rescate(app));
+        assertEquals(75, JuegoBanco.creditos(app));
+        assertFalse("y otra vez seguida ya no hace nada", JuegoBanco.rescate(app));
+        creditos(0);
+        assertTrue(JuegoBanco.rescate(app));
+        assertEquals(75, JuegoBanco.creditos(app));
+
+        // En los ajustes ya no hay nada escondido: la linea de la version no responde a nada
         MainActivity a = abrir();
         View linea = lineaVersion(a);
-        assertTrue(linea.isLongClickable());
-        assertFalse("no es un boton a la vista: un toque normal no hace nada", linea.isClickable());
-
-        // Con creditos de sobra: no toca nada y lo dice
-        assertTrue(linea.performLongClick());
-        assertEquals(100, JuegoBanco.creditos(app));
-        assertEquals(app.getResources().getQuantityString(R.plurals.juego_rescate_sobran, 100, 100), ShadowToast.getTextOfLatestToast());
-        creditos(5);
+        assertFalse("mantener pulsada la version ya no hace nada", linea.isLongClickable());
+        assertFalse(linea.isClickable());
+        creditos(2);
         linea.performLongClick();
-        assertEquals("con 5 aun se puede apostar: no actua", 5, JuegoBanco.creditos(app));
-        assertEquals(app.getResources().getQuantityString(R.plurals.juego_rescate_sobran, 5, 5), ShadowToast.getTextOfLatestToast());
-
-        // Con 4: vuelve a 100
-        creditos(4);
-        linea.performLongClick();
-        assertEquals(100, JuegoBanco.creditos(app));
-        assertEquals(app.getString(R.string.juego_rescate_hecho, 100), ShadowToast.getTextOfLatestToast());
-        // Y otra vez seguida ya no hace nada
-        linea.performLongClick();
-        assertEquals(100, JuegoBanco.creditos(app));
-
-        // Con 0 tambien, y el vestibulo lo ve al volver al juego
-        creditos(0);
-        linea.performLongClick();
-        assertEquals(100, JuegoBanco.creditos(app));
+        assertEquals("ni toca los creditos", 2, JuegoBanco.creditos(app));
+        // Al volver al juego, el vestibulo los repone solo
         a.closePage(false);
         JuegoPantalla juego = JuegoVistaArnes.alJuego(a);
-        assertEquals("100", juego.saldo.getText().toString());
+        assertEquals(75, JuegoBanco.creditos(app));
+        assertEquals("75", juego.saldo.getText().toString());
         assertNotNull(juego.jugar);
+        assertNotNull(juego.rescatado);
     }
 
     @Test
-    public void elBotonEscondidoNoActuaConUnaApuestaEnJuegoNiDejaPista() {
+    public void conUnaApuestaEnJuegoNoSeReponeNada() {
         // Todo apostado: saldo 0 pero con una partida en juego
         assertNotNull(JuegoBanco.empezar(app, 100, new Random(1)));
         assertEquals(0, JuegoBanco.creditos(app));
-        MainActivity a = abrir();
-        View linea = lineaVersion(a);
-        linea.performLongClick();
-        assertEquals("con la apuesta en juego no rellena (si no, se cobraria dos veces)", 0, JuegoBanco.creditos(app));
-        assertEquals(app.getString(R.string.juego_rescate_partida), ShadowToast.getTextOfLatestToast());
-
-        // Sin pista visible en la pagina de Ayuda: nada habla del juego ni de creditos
-        String nombre = a.getString(R.string.juego_nombre).toLowerCase();
-        for (View v : JuegoVistaArnes.todas(a.findViewById(android.R.id.content))) {
-            if (!(v instanceof android.widget.TextView) || !JuegoVistaArnes.visible(v)) continue;
-            String s = ((android.widget.TextView) v).getText().toString().toLowerCase();
-            assertFalse(s, s.contains("crédito") || s.contains(nombre));
-        }
-        assertNull("ni la linea lleva descripcion propia", linea.getContentDescription());
-    }
-
-    @Test
-    public void trasQuedarseSinCreditosElVestibuloVuelveAOfrecerJugarAlRescatar() {
-        creditos(2);
+        assertFalse(JuegoBanco.puedeRescatar(app));
+        assertFalse("con la apuesta en juego no se repone (si no, se cobraria dos veces)", JuegoBanco.rescate(app));
         MainActivity a = abrir();
         JuegoPantalla juego = JuegoVistaArnes.alJuego(a);
-        assertNull(juego.jugar);
-        assertNotNull(juego.pista);
-        // A los ajustes, a la Ayuda, toque largo en la version, y de vuelta al juego
-        JuegoPaginador pg = JuegoVistaArnes.paginador(a);
-        a.onBackPressed();
-        JuegoVistaArnes.idle();
-        assertEquals(JuegoPaginador.PRINCIPAL, pg.pagina());
-        lineaVersion(a).performLongClick();
-        a.closePage(false);
-        pg.marcador().performClick();
-        JuegoVistaArnes.idle();
-        assertEquals(JuegoPaginador.JUEGO, pg.pagina());
-        assertEquals("100", juego.saldo.getText().toString());
-        assertNotNull(juego.jugar);
-        assertNull(juego.pista);
+        assertEquals("el vestibulo tampoco: ofrece seguir la partida", 0, JuegoBanco.creditos(app));
+        assertNull(juego.rescatado);
+        assertNotNull(juego.continuar);
     }
 }

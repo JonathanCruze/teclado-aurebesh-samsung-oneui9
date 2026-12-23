@@ -114,6 +114,11 @@ final class JuegoCristal {
      */
     final int azulHondo1, azulHondo2, rojoHondo1, rojoHondo2;
     /**
+     * El liquido de la carta doble: dos tonos de la mezcla honda de su azul y su rojo, para toda la carta (su color
+     * pasa del azul al rojo en un fundido, sin linea que lo parta). Mas oscuros que cualquiera de sus dos colores.
+     */
+    final int dobleHondo1, dobleHondo2;
+    /**
      * El liquido de los dos botones de la mesa: dos tonos para el principal (mas hondos que su acento, como en una
      * carta) y dos para el secundario (los del liquido de los paneles). Con la fuerza que deja leer el rotulo: lo
      * escrito encima sigue a 5:1 o, si ya iba mas justo, el liquido no le quita nada (0 = sin liquido).
@@ -128,6 +133,8 @@ final class JuegoCristal {
     final int mal;               // aviso (pasarse, falta saldo) como texto
     final int sobreTinte;        // texto sobre las cartas azules y rojas
     final int sobreRelleno;      // texto sobre el boton principal
+    final int malLleno;          // el aviso como relleno de una marca (se paso): opaco
+    final int sobreMal;          // lo escrito sobre ese relleno (>= 4,5:1)
 
     final Typeface medio, negrita;
 
@@ -138,6 +145,7 @@ final class JuegoCristal {
     private final Paint glifo = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint letra = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint brilloDeTinte = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint fundido = new Paint(Paint.ANTI_ALIAS_FLAG);   // el color de la carta doble: del azul al rojo
     private final Paint bruma = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final LinearGradient brilloUnidad, brilloTinteUnidad, cantoUnidad;
     private final LinearGradient brumaTinteUnidad, brumaNeutraUnidad;
@@ -382,6 +390,31 @@ final class JuegoCristal {
             rojoHondo1 = AppPalette.alpha(masHondo(rojo, 0.44f, 0f), 0xA6);
             rojoHondo2 = AppPalette.alpha(masHondo(rojo, 0.28f, -14f), 0x99);
         }
+        if (contraste) {
+            dobleHondo1 = dobleHondo2 = 0;
+        } else {
+            // La doble: la mezcla de sus dos tonos hondos, con la luz por debajo de la de sus dos colores
+            double tope = Math.min(luzMinima(azul), luzMinima(rojo)) * 0.9;
+            dobleHondo1 = AppPalette.alpha(hondo(AppPalette.blend(azulHondo1 | 0xFF000000, rojoHondo1 | 0xFF000000, 0.5f), tope), 0xA6);
+            dobleHondo2 = AppPalette.alpha(hondo(AppPalette.blend(azulHondo2 | 0xFF000000, rojoHondo2 | 0xFF000000, 0.5f), tope), 0x99);
+        }
+        // El color de la doble: del azul (arriba a la izquierda) al rojo (abajo a la derecha) en un fundido suave que
+        // sigue su diagonal. Los pasos de en medio se mezclan en luz: ninguno queda mas oscuro ni mas claro que sus
+        // dos colores, asi que el blanco de la cifra se lee igual en todo el fundido
+        int pasos = 9;
+        int[] colores = new int[pasos + 2];
+        float[] donde = new float[pasos + 2];
+        colores[0] = azul;
+        donde[0] = 0f;
+        for (int i = 0; i < pasos; i++) {
+            float f = i / (float) (pasos - 1);
+            colores[i + 1] = enLuz(azul, rojo, f * f * (3f - 2f * f));      // entra y sale despacio
+            donde[i + 1] = FUNDIDO_DESDE + (FUNDIDO_HASTA - FUNDIDO_DESDE) * f;
+        }
+        colores[pasos + 1] = rojo;
+        donde[pasos + 1] = 1f;
+        fundido.setShader(new LinearGradient(0f, 0f, 1f, 1f, colores, donde, Shader.TileMode.CLAMP));
+
 
         // Boton principal y ficha elegida: el acento del tema como cristal casi opaco, con lo de encima a 4,5:1.
         // Si el acento no se recorta 3:1 de lo que lo rodea (Imperial: rojo oscuro sobre grafito), en vez de
@@ -394,6 +427,9 @@ final class JuegoCristal {
         }
         relleno = capa;
         sobreRelleno = encima;
+        malLleno = mal | 0xFF000000;
+        sobreMal = AppPalette.contrast(BLANCO, malLleno) >= 4.5 ? BLANCO
+                : AppPalette.contrast(NEGRO, malLleno) >= AppPalette.contrast(BLANCO, malLleno) ? NEGRO : BLANCO;
         double borde = 21;
         for (int i = 0; i < superficies.length; i++) {
             if (i % 6 == 2 || i % 6 == 3) continue;
@@ -470,6 +506,28 @@ final class JuegoCristal {
             if (AppPalette.luminance(sobre(capa, fondo)) <= PAGINA_OSCURA_MAX) return capa;
         }
         return 0;
+    }
+
+    /** Entre que fracciones de la diagonal de la carta doble pasa su color del azul al rojo. */
+    static final float FUNDIDO_DESDE = 0.30f, FUNDIDO_HASTA = 0.70f;
+
+    private static double aLuz(int v) {
+        double c = v / 255.0;
+        return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    }
+
+    private static int deLuz(double l) {
+        double c = l <= 0.0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - 0.055;
+        return Math.max(0, Math.min(255, (int) Math.round(c * 255.0)));
+    }
+
+    /** La mezcla de dos colores (con la opacidad del primero) hecha en luz, no en los valores del color: f = 0 es a; 1, b. */
+    static int enLuz(int a, int b, float f) {
+        int r = deLuz(aLuz((a >> 16) & 0xFF) * (1 - f) + aLuz((b >> 16) & 0xFF) * f);
+        int g = deLuz(aLuz((a >> 8) & 0xFF) * (1 - f) + aLuz((b >> 8) & 0xFF) * f);
+        int z = deLuz(aLuz(a & 0xFF) * (1 - f) + aLuz(b & 0xFF) * f);
+        int alfa = Math.round((a >>> 24) * (1 - f) + (b >>> 24) * f);
+        return alfa << 24 | r << 16 | g << 8 | z;
     }
 
     /** Ese color opaco con la luz llevada, si hace falta, a quedar entre esas dos luminancias (mismo tinte). */
@@ -790,14 +848,25 @@ final class JuegoCristal {
      */
     void cartaFondo(Canvas cv, RectF r, int tipo, boolean conHalo) {
         float radio = radioCarta(r);
-        if (tipo == JuegoCarta.DOBLE) {
-            // El halo (mezcla de sus dos colores) y sus dos mitades en diagonal: azul arriba a la izquierda, roja abajo a la derecha
-            if (sombra != 0 && conHalo) halo(cv, r, radio, AppPalette.blend(azul, rojo, 0.5f));
+        if (tipo == JuegoCarta.DOBLE && contraste) {
+            // Alto contraste: sus dos mitades en diagonal, sin fundido: azul arriba a la izquierda, roja abajo a la derecha
             mitades(r, radio);
             lleno.setColor(rojo);
             cv.drawPath(mitadRoja, lleno);
             lleno.setColor(azul);
             cv.drawPath(mitad, lleno);
+        } else if (tipo == JuegoCarta.DOBLE) {
+            // El halo (mezcla de sus dos colores) y su color: del azul al rojo en un fundido que sigue la diagonal.
+            // Se escala el lienzo, no el degradado: asi el sombreador es siempre el mismo
+            if (sombra != 0 && conHalo) halo(cv, r, radio, AppPalette.blend(azul, rojo, 0.5f));
+            forma.rewind();
+            forma.addRoundRect(r, radio, radio, Path.Direction.CW);
+            int guardado = cv.save();
+            cv.clipPath(forma);
+            cv.translate(r.left, r.top);
+            cv.scale(r.width(), r.height());
+            cv.drawRect(0f, 0f, 1f, 1f, fundido);
+            cv.restoreToCount(guardado);
         } else {
             int capa = capaCarta(tipo, true);
             bajoLamina(cv, r, radio, capa, conHalo);
@@ -807,8 +876,8 @@ final class JuegoCristal {
     }
 
     /**
-     * El liquido de una carta de mano, entre su color y su esmerilado: recortado a la carta y, en la doble, cada
-     * tono en su mitad (el azul hondo en la azul y el rojo hondo en la roja).
+     * El liquido de una carta de mano, entre su color y su esmerilado: recortado a la carta. En la doble es uno
+     * solo para toda ella, de la mezcla honda de sus dos colores: nada marca una linea entre el azul y el rojo.
      */
     void cartaLiquido(Canvas cv, RectF r, int tipo, Liquido l) {
         if (l == null) return;
@@ -817,14 +886,9 @@ final class JuegoCristal {
         float m = Math.max(1f, 0.6f * dp);
         float radio = Math.max(0f, radioCarta(r) - m);
         dentro.set(r.left + m, r.top + m, r.right - m, r.bottom - m);
-        if (tipo == JuegoCarta.DOBLE) {
-            mitades(dentro, radio);
-            l.pintar(cv, r, mitad, mitadRoja);
-        } else {
-            forma.rewind();
-            forma.addRoundRect(dentro, radio, radio, Path.Direction.CW);
-            l.pintar(cv, r, forma, forma);
-        }
+        forma.rewind();
+        forma.addRoundRect(dentro, radio, radio, Path.Direction.CW);
+        l.pintar(cv, r, forma, forma);
     }
 
     /**
@@ -835,11 +899,14 @@ final class JuegoCristal {
         float w = r.width(), h = r.height();
         float radio = radioCarta(r);
         if (tipo == JuegoCarta.DOBLE) {
-            // La diagonal, marcada con una linea fina clara: se ve la particion aunque no se distingan los colores
-            trazo.setColor(AppPalette.alpha(BLANCO, contraste ? 0xFF : 0x8C));
-            trazo.setStrokeWidth(Math.max(1f, contraste ? 2f * dp : dp));
-            float m = radio * 0.45f;
-            cv.drawLine(r.right - m, r.top + m * (h / w), r.left + m, r.bottom - m * (h / w), trazo);
+            // Sin linea que la parta: su color pasa del azul al rojo en un fundido. Solo en alto contraste, donde va
+            // partida en dos, la diagonal se marca (se ve la particion aunque no se distingan los colores)
+            if (contraste) {
+                trazo.setColor(BLANCO);
+                trazo.setStrokeWidth(Math.max(1f, 2f * dp));
+                float m = radio * 0.45f;
+                cv.drawLine(r.right - m, r.top + m * (h / w), r.left + m, r.bottom - m * (h / w), trazo);
+            }
             acabado(cv, r, radio, true);
         } else {
             int capa = capaCarta(tipo, true);
@@ -994,6 +1061,30 @@ final class JuegoCristal {
         }
     }
 
+    // ------------------------------------------------------------------ palabras en Aurebesh
+
+    /** La palabra letra a letra, lista para escribirla en Aurebesh (sin digrafos: cada letra, su glifo). */
+    static java.util.List<Glyphs.Token> letras(CharSequence s) {
+        return Glyphs.tokenize(s == null ? "" : s, false);
+    }
+
+    /** Ancho en px de esas letras escritas en Aurebesh con ese alto de letra. */
+    float anchoLetras(java.util.List<Glyphs.Token> letras, float alto) {
+        float w = 0f;
+        for (int i = 0; i < letras.size(); i++) w += Glyphs.tokenWidth(letras.get(i), alto, letra);
+        return w;
+    }
+
+    /** Escribe esas letras en Aurebesh con el borde izquierdo en {@code x} y centradas en {@code cy}. */
+    void letras(Canvas cv, java.util.List<Glyphs.Token> letras, float x, float cy, float alto, int color) {
+        glifo.setColor(color);
+        glifo.setStyle(Paint.Style.FILL);
+        letra.setColor(color);
+        letra.setTypeface(medio);
+        letra.setTextAlign(Paint.Align.LEFT);
+        for (int i = 0; i < letras.size(); i++) x += Glyphs.drawToken(cv, letras.get(i), x, cy - alto / 2f, alto, glifo, letra);
+    }
+
     /** Lo que entra el brillo de la pista desde el borde de una carta de ese ancho, en px: nunca llega a la cifra. */
     float anchoBrillo(float anchoCarta) {
         return Math.min(5f * dp, anchoCarta * 0.07f);
@@ -1099,8 +1190,8 @@ final class JuegoCristal {
      */
     Liquido liquidoCarta(int tipo, int semilla) {
         if (contraste || tipo == NEUTRA || (azulHondo1 >>> 24) == 0) return null;
-        int uno = tipo == JuegoCarta.NEGATIVA ? rojoHondo1 : azulHondo1;
-        int otro = tipo == JuegoCarta.POSITIVA ? azulHondo2 : tipo == JuegoCarta.NEGATIVA ? rojoHondo2 : rojoHondo1;
+        int uno = tipo == JuegoCarta.NEGATIVA ? rojoHondo1 : tipo == JuegoCarta.DOBLE ? dobleHondo1 : azulHondo1;
+        int otro = tipo == JuegoCarta.NEGATIVA ? rojoHondo2 : tipo == JuegoCarta.DOBLE ? dobleHondo2 : azulHondo2;
         return new Liquido(uno, otro, 101 + semilla, 0.7f, 26);
     }
 

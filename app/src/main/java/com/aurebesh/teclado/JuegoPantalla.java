@@ -31,8 +31,8 @@ import java.util.Random;
  * <ul>
  * <li>el <b>vestibulo</b> (lo primero que se ve): nombre, creditos, partidas ganadas y perdidas, la apuesta con el
  * rival que le toca, "Jugar" (o "Continuar partida" si hay una a medias), las entradas al mazo, la tienda y las
- * reglas, y el interruptor del sonido del juego ({@link JuegoSonido}). Sin creditos para la apuesta minima lo dice
- * claro y deja caer que en los ajustes hay un boton escondido;</li>
+ * reglas, y el interruptor del sonido del juego ({@link JuegoSonido}). Sin creditos para la apuesta minima se reponen
+ * solos ({@link JuegoBanco#rescate}) y lo dice;</li>
  * <li>la <b>mesa</b> ({@link JuegoMesa});</li>
  * <li>la <b>tienda</b> ({@link JuegoTienda}) y el <b>mazo</b> ({@link JuegoMazo});</li>
  * <li><b>como se juega</b>: las reglas en una pantalla.</li>
@@ -74,7 +74,8 @@ final class JuegoPantalla extends FrameLayout {
     final List<JuegoCifra> fichas = new ArrayList<>();
     Button jugar, continuar;
     TextView abandonar;
-    TextView sinCreditos, pista;
+    /** El aviso de que los creditos se acaban de reponer solos (null si en este vestibulo no ha pasado). */
+    TextView rescatado;
     View filaMazo, filaTienda, filaReglas;
     /** El interruptor del sonido: la fila entera es lo que se toca (y lo que lee un lector de pantalla). */
     View filaSonido;
@@ -118,7 +119,7 @@ final class JuegoPantalla extends FrameLayout {
         boolean antes = visible;
         visible = true;
         if (ui.leerAyuda()) repintar(this);              // las letras de ayuda del teclado han cambiado: las cartas, tambien
-        if (pantalla == VESTIBULO && !antes) mostrar(VESTIBULO);   // el saldo pudo cambiar fuera (el boton escondido)
+        if (pantalla == VESTIBULO && !antes) mostrar(VESTIBULO);   // el saldo pudo cambiar mientras no se veia
         if (tienda != null && !antes) tienda.alVolver();           // y la tienda, si era lo que estaba abierto
         JuegoSonido.aLaVista(actividad, true);
         if (mesa != null) mesa.arrancar();
@@ -372,8 +373,7 @@ final class JuegoPantalla extends FrameLayout {
         jugar = null;
         continuar = null;
         abandonar = null;
-        sinCreditos = null;
-        pista = null;
+        rescatado = null;
         final JuegoCristal k = ui.k;
         LinearLayout col = ui.columna();
         col.setPadding(ui.px(16), ui.px(16), ui.px(16), ui.px(24));
@@ -395,6 +395,8 @@ final class JuegoPantalla extends FrameLayout {
         banco.setOrientation(LinearLayout.HORIZONTAL);
         banco.setGravity(Gravity.CENTER_VERTICAL);
         ui.dentro(banco, 20, 16, 20, 18);
+        // Sin creditos para la apuesta minima (y sin partida en juego), se reponen solos antes de ensenar el saldo
+        boolean repuestos = JuegoBanco.rescate(c);
         int creditos = JuegoBanco.creditos(c);
         saldo = ui.cifra(28, k.tinta);
         saldo.poner(creditos);
@@ -438,15 +440,14 @@ final class JuegoPantalla extends FrameLayout {
                 @Override public void onClick(View v) { confirmarAbandono(enCurso); }
             });
             juego.addView(abandonar, ui.bloque(4));
-        } else if (creditos < JuegoBanco.APUESTA_MINIMA) {
-            sinCreditos = ui.texto(c.getString(R.string.juego_sin_creditos_titulo), 17, k.tinta, true);
-            juego.addView(sinCreditos, ui.bloque(0));
-            juego.addView(ui.texto(c.getString(R.string.juego_sin_creditos, JuegoBanco.APUESTA_MINIMA), 14, k.tenue, false), ui.bloque(4));
-            pista = ui.texto(c.getString(R.string.juego_sin_creditos_pista), 13, k.tenue, false);
-            pista.setTypeface(pista.getTypeface(), android.graphics.Typeface.ITALIC);
-            juego.addView(pista, ui.bloque(12));
         } else {
-            juego.addView(ui.texto(c.getString(R.string.juego_apuesta_titulo), 17, k.tinta, true), ui.bloque(0));
+            if (repuestos) {
+                // Se quedo sin creditos y se acaban de reponer solos: se dice una vez, encima de la apuesta
+                rescatado = ui.texto(c.getString(R.string.juego_rescate_auto, JuegoBanco.CREDITOS_RESCATE), 14, k.acento, true);
+                juego.addView(rescatado, ui.bloque(0));
+                rescatado.announceForAccessibility(rescatado.getText());
+            }
+            juego.addView(ui.texto(c.getString(R.string.juego_apuesta_titulo), 17, k.tinta, true), ui.bloque(repuestos ? 12 : 0));
             int[] todas = JuegoBanco.apuestas();
             apuesta = Prefs.ui(c).getInt(UI_APUESTA, 10);
             if (!JuegoBanco.puedeApostar(c, apuesta)) {   // la ultima ya no alcanza: la mayor que si

@@ -508,29 +508,36 @@ public class JuegoFlujoTest {
     }
 
     @Test
-    public void sinCreditosNoSePuedeApostarYHayUnaPistaDiscreta() {
+    public void sinCreditosSeReponenSolosYElVestibuloLoDiceUnaVez() {
+        assertEquals(75, JuegoBanco.CREDITOS_RESCATE);
         creditos(4);
         MainActivity a = abrir();
         JuegoPantalla juego = JuegoVistaArnes.alJuego(a);
-        assertEquals("4", juego.saldo.getText().toString());
-        assertNull("no hay boton de jugar", juego.jugar);
-        assertTrue("ni fichas de apuesta", juego.fichas.isEmpty());
-        assertNotNull(juego.sinCreditos);
-        assertEquals(app.getString(R.string.juego_sin_creditos_titulo), juego.sinCreditos.getText().toString());
-        assertTrue(JuegoVistaArnes.hayTexto(juego, app.getString(R.string.juego_sin_creditos, 5)));
-        assertNotNull(juego.pista);
-        assertEquals(app.getString(R.string.juego_sin_creditos_pista), juego.pista.getText().toString());
-        assertFalse(juego.empezar(5));
-        assertEquals(JuegoPantalla.VESTIBULO, juego.pantalla());
-        assertEquals(4, JuegoBanco.creditos(app));
-        // El mazo, la tienda y las reglas siguen abiertos
+        assertEquals("sin creditos para la apuesta minima, se reponen solos", JuegoBanco.CREDITOS_RESCATE, JuegoBanco.creditos(app));
+        assertEquals("75", juego.saldo.getText().toString());
+        assertNotNull("y se puede jugar", juego.jugar);
+        assertFalse(juego.fichas.isEmpty());
+        assertNotNull("el vestibulo lo dice", juego.rescatado);
+        assertTrue(JuegoVistaArnes.visible(juego.rescatado));
+        assertEquals(app.getString(R.string.juego_rescate_auto, 75), juego.rescatado.getText().toString());
+        // Una sola vez: al volver al vestibulo ya no lo repite, y el saldo sigue igual
         juego.filaReglas.performClick();
         assertEquals(JuegoPantalla.REGLAS, juego.pantalla());
-        // Con 5 justos ya se puede
+        juego.mostrar(JuegoPantalla.VESTIBULO);
+        assertNull(juego.rescatado);
+        assertEquals(75, JuegoBanco.creditos(app));
+        // Con 5 justos aun se puede apostar: no se repone nada
         creditos(5);
         juego.mostrar(JuegoPantalla.VESTIBULO);
+        assertEquals(5, JuegoBanco.creditos(app));
+        assertNull(juego.rescatado);
         assertNotNull(juego.jugar);
-        assertNull(juego.pista);
+        assertTrue(ficha(juego, 5).isSelected());
+        // Con 0, tambien se reponen
+        creditos(0);
+        juego.mostrar(JuegoPantalla.VESTIBULO);
+        assertEquals(75, JuegoBanco.creditos(app));
+        assertNotNull(juego.rescatado);
         assertTrue(ficha(juego, 5).isSelected());
     }
 }

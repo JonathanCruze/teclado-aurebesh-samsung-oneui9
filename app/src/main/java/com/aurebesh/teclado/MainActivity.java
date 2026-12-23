@@ -2224,7 +2224,6 @@ public final class MainActivity extends Activity {
         g = group(body, R.string.about_group, R.string.nav_ix_about);
         aboutRow(g, getString(R.string.about_version, getString(R.string.version)),
                 getString(DeviceInfo.optimized() ? R.string.footer_compat_ok : R.string.footer_compat_other, DeviceInfo.label()));
-        JuegoPaginador.botonEscondido(g.getChildAt(g.getChildCount() - 1));   // mantener pulsada la version: creditos del juego
         aboutRow(g, getString(R.string.cat_privacy), getString(R.string.about_privacy));
         aboutRow(g, null, getString(R.string.credits));
     }

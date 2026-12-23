@@ -267,12 +267,38 @@ public class JuegoMesaTest {
         assertEquals(2, m.tanteo.rondas(EL));
         assertEquals("va ganando el rival", EL, m.tanteo.delante());
         assertEquals(app.getString(R.string.juego_rondas_marcador, 1, JuegoRival.nombre(app), 2), m.tanteo.getContentDescription().toString());
-        assertTrue("fichas del tanteo de 28 dp o mas", m.tanteo.rectFicha(H).height() >= 28 * dp && m.tanteo.rectFicha(EL).height() >= 28 * dp);
+        // Las rondas van en puntos que se rellenan, tres por jugador: grandes, y rellenos los ganados
+        assertEquals(JuegoPartida.RONDAS_PARA_GANAR, JuegoTanteo.PUNTOS);
         Bitmap bt = foto(m.tanteo);
-        RectF fh = m.tanteo.rectFicha(H), fe = m.tanteo.rectFicha(EL);
-        int esquinaMia = bt.getPixel(Math.round(fh.left + 5 * dp), Math.round(fh.bottom - 5 * dp)), esquinaSuya = bt.getPixel(Math.round(fe.left + 5 * dp), Math.round(fe.bottom - 5 * dp));
-        assertTrue("la ficha de quien va ganando va rellena de acento: no se pinta como la otra", distancia(esquinaMia, esquinaSuya) > 60);
-        assertTrue(distancia(esquinaSuya, JuegoCristal.sobre(k.relleno, k.fondo)) < distancia(esquinaMia, JuegoCristal.sobre(k.relleno, k.fondo)));
+        int[] llevan = {1, 2};
+        for (int j = 0; j < 2; j++) {
+            for (int i = 0; i < JuegoTanteo.PUNTOS; i++) {
+                RectF r = m.tanteo.rectPunto(j, i);
+                assertTrue("punto del tanteo de " + r.width() / dp + " dp: 14 o mas", r.width() >= 14 * dp && r.height() >= 14 * dp);
+                int centro = bt.getPixel(Math.round(r.centerX()), Math.round(r.centerY()));
+                boolean relleno = distancia(centro, k.acentoTrazo) < 40;
+                assertEquals("jugador " + j + ", punto " + i + (i < llevan[j] ? ": relleno" : ": hueco") + " (" + Integer.toHexString(centro) + ")", i < llevan[j], relleno);
+                // El hueco no es invisible: su aro se pinta
+                int borde = bt.getPixel(Math.round(r.left + 1.2f * dp), Math.round(r.centerY()));
+                int fuera = bt.getPixel(Math.round(r.centerX()), Math.round(Math.max(0, r.top - 3 * dp)));
+                assertTrue("el aro del punto se ve", distancia(borde, fuera) > 25);
+                if (i > 0) {
+                    // Se rellenan desde el nombre hacia el centro: el primero del jugador es el de mas a la izquierda; el del oponente, el de mas a la derecha
+                    RectF anterior = m.tanteo.rectPunto(j, i - 1);
+                    if (j == H) assertTrue(r.left >= anterior.right + 3 * dp);
+                    else assertTrue(r.right <= anterior.left - 3 * dp);
+                }
+            }
+        }
+        assertTrue("los puntos del jugador, a la izquierda del centro; los del oponente, a la derecha",
+                m.tanteo.rectPunto(H, JuegoTanteo.PUNTOS - 1).right < m.tanteo.getWidth() / 2f && m.tanteo.rectPunto(EL, JuegoTanteo.PUNTOS - 1).left > m.tanteo.getWidth() / 2f);
+        // Los nombres, hacia fuera de sus puntos y escritos en Aurebesh
+        assertEquals(app.getString(R.string.juego_tu), m.tanteo.nombre(H));
+        assertEquals(JuegoRival.nombre(app), m.tanteo.nombre(EL));
+        RectF nh = m.tanteo.rectNombre(H), ne = m.tanteo.rectNombre(EL);
+        assertTrue("el nombre del jugador acaba antes de sus puntos", nh.right <= m.tanteo.rectPunto(H, 0).left - 6 * dp && nh.left >= 0);
+        assertTrue("el del oponente empieza despues de los suyos", ne.left >= m.tanteo.rectPunto(EL, 0).right + 6 * dp && ne.right <= m.tanteo.getWidth() + 0.5f);
+        assertTrue("letra de " + nh.height() / dp + " dp", nh.height() >= 8 * dp && ne.height() >= 8 * dp);
     }
 
     @Test
@@ -305,9 +331,9 @@ public class JuegoMesaTest {
             org.robolectric.shadows.ShadowLooper.shadowMainLooper().idleFor(java.time.Duration.ofMillis(1200));
             assertFalse("el pulso es breve", m.tanteo.pulsando());
             Bitmap fin = foto(m.tanteo);
-            RectF r = new RectF(m.tanteo.rectFicha(H));
-            r.inset(-r.width() / 2f, -r.height() / 2f);
-            assertTrue("a medio pulso la ficha no se pinta como al acabar", distintos(medio, fin, r) > 20);
+            RectF r = new RectF(m.tanteo.rectPunto(H, 0));
+            r.inset(-r.width(), -r.height());
+            assertTrue("a medio gesto el punto recien ganado no se pinta como al acabar", distintos(medio, fin, r) > 20);
         } finally {
             org.robolectric.shadows.ShadowChoreographer.setPaused(false);
         }
@@ -762,19 +788,22 @@ public class JuegoMesaTest {
             JuegoMesa m = estado(tema.id, H, "9,7", "8,4", false, 1, 2);
             float dp = dp();
             Bitmap b = JuegoVistaArnes.foto(abierta.get());
-            RectF fh = m.tanteo.rectFicha(H), fe = m.tanteo.rectFicha(EL);
-            float my = fh.height() * 0.24f, mx = fh.width() * 0.2f;
-            double mia = JuegoMedidasArnes.medir(b, JuegoMedidasArnes.enPantalla(m.tanteo, new RectF(fh.left + mx, fh.top + my, fh.right - mx, fh.bottom - my))).contraste;
-            double suya = JuegoMedidasArnes.medir(b, JuegoMedidasArnes.enPantalla(m.tanteo, new RectF(fe.left + mx, fe.top + my, fe.right - mx, fe.bottom - my))).contraste;
-            // Los nombres, a cada lado de las fichas
-            float alto = 7 * dp;
-            double tu = JuegoMedidasArnes.medir(b, JuegoMedidasArnes.enPantalla(m.tanteo, new RectF(fh.left - 34 * dp, fh.centerY() - alto, fh.left - 8 * dp, fh.centerY() + alto))).contraste;
-            double rival = JuegoMedidasArnes.medir(b, JuegoMedidasArnes.enPantalla(m.tanteo, new RectF(fe.right + 8 * dp, fe.centerY() - alto, fe.right + 100 * dp, fe.centerY() + alto))).contraste;
-            if (Math.min(Math.min(mia, suya), Math.min(tu, rival)) < 4.5) {
-                fallos.add(tema.id + ": ficha del jugador " + f(mia) + ":1, ficha del rival (rellena) " + f(suya) + ":1, «TÚ» " + f(tu) + ":1, nombre del rival " + f(rival) + ":1");
+            // Los nombres (en Aurebesh), a 4,5:1; los puntos (rellenos y huecos), que son dibujo, a 3:1
+            RectF nh = m.tanteo.rectNombre(H), ne = m.tanteo.rectNombre(EL);
+            nh.inset(-3 * dp, -3 * dp);
+            ne.inset(-3 * dp, -3 * dp);
+            double tu = JuegoMedidasArnes.medir(b, JuegoMedidasArnes.enPantalla(m.tanteo, nh)).contraste;
+            double rival = JuegoMedidasArnes.medir(b, JuegoMedidasArnes.enPantalla(m.tanteo, ne)).contraste;
+            RectF lleno = m.tanteo.rectPunto(EL, 0), hueco = m.tanteo.rectPunto(H, 2);
+            lleno.inset(-3 * dp, -3 * dp);
+            hueco.inset(-3 * dp, -3 * dp);
+            double relleno = JuegoMedidasArnes.medir(b, JuegoMedidasArnes.enPantalla(m.tanteo, lleno)).contraste;
+            double aro = JuegoMedidasArnes.medir(b, JuegoMedidasArnes.enPantalla(m.tanteo, hueco)).contraste;
+            if (Math.min(tu, rival) < 4.5 || Math.min(relleno, aro) < 3.0) {
+                fallos.add(tema.id + ": nombre del jugador " + f(tu) + ":1, nombre del oponente " + f(rival) + ":1, punto relleno " + f(relleno) + ":1, punto hueco " + f(aro) + ":1");
             }
         }
-        assertTrue("el tanteo se lee a 4,5:1 sobre los pixeles (" + fallos.size() + "):\n  " + String.join("\n  ", fallos), fallos.isEmpty());
+        assertTrue("el tanteo se lee sobre los pixeles: nombres a 4,5:1 y puntos a 3:1 (" + fallos.size() + "):\n  " + String.join("\n  ", fallos), fallos.isEmpty());
     }
 
     @Test
