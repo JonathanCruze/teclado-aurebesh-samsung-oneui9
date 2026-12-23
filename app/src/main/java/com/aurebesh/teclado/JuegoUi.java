@@ -210,7 +210,7 @@ final class JuegoUi {
         int encima = principal ? k.sobreRelleno : k.tintaCarta(JuegoCristal.NEUTRA);
         b.setBackground(conOnda(k.vidrio(px(16), principal ? k.relleno : k.cartaNeutra, true), px(16)));
         int[][] estados = {{-android.R.attr.state_enabled}, {}};
-        b.setTextColor(new ColorStateList(estados, new int[]{AppPalette.alpha(principal || k.contraste ? encima : k.tinta, 0x73), encima}));
+        b.setTextColor(new ColorStateList(estados, new int[]{k.tintaApagada(principal ? k.relleno : k.cartaNeutra, encima), encima}));
     }
 
     /** El cristal con la onda de pulsacion del tema encima, recortada a su forma. */

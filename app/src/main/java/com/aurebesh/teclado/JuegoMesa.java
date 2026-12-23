@@ -248,12 +248,14 @@ final class JuegoMesa extends ViewGroup {
     void arrancar() {
         activa = true;
         seguir();
+        for (int j = 0; j < panel.length; j++) panel[j].mover(true);
     }
 
     /** La mesa deja de verse (otra pagina, otra pantalla, la app en segundo plano): los pasos se detienen. */
     void parar() {
         activa = false;
         reloj.removeCallbacks(paso);
+        for (int j = 0; j < panel.length; j++) panel[j].mover(false);
     }
 
     /** Atras dentro de la mesa: cierra la eleccion de signo si esta abierta. Devuelve si habia algo que cerrar. */

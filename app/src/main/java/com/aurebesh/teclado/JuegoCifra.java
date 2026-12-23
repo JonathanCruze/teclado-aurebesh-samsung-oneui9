@@ -23,6 +23,7 @@ final class JuegoCifra extends View {
     private String texto = "";
     private float alto;                  // alto visible de las cifras, en px
     private int color;
+    private int colorApagado;            // lo mismo, apagada: legible sobre el cristal con velo
     private int gravedad = Gravity.LEFT;
     private boolean descrita;
     private float pulso = 1f;
@@ -33,6 +34,7 @@ final class JuegoCifra extends View {
         this.ui = ui;
         this.alto = altoDp * ui.dp;
         this.color = color;
+        colorApagado = ui.k.tintaApagada(ui.k.cartaNeutra, color);
     }
 
     /** El numero a ensenar: cifras y, si acaso, los signos + − ± × /. */
@@ -64,6 +66,7 @@ final class JuegoCifra extends View {
     void color(int nuevo) {
         if (color == nuevo) return;
         color = nuevo;
+        colorApagado = ui.k.tintaApagada(ui.k.cartaNeutra, nuevo);
         invalidate();
     }
 
@@ -172,7 +175,7 @@ final class JuegoCifra extends View {
             guardado = cv.save();
             cv.scale(pulso, pulso, x + ancho / 2f, cy);
         }
-        ui.k.numero(cv, texto, x, cy, a, isEnabled() ? color : AppPalette.alpha(color, 0x73));
+        ui.k.numero(cv, texto, x, cy, a, isEnabled() ? color : colorApagado);
         if (guardado >= 0) cv.restoreToCount(guardado);
     }
 }

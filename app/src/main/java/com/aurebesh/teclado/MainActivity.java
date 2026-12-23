@@ -658,8 +658,9 @@ public final class MainActivity extends Activity {
         compact.setOrientation(LinearLayout.HORIZONTAL);
         compact.setGravity(Gravity.CENTER_VERTICAL);
         // A la derecha flota el marcador de pagina (el juego): la cabecera le deja su sitio
+        // (la pastilla mide 48 dp y queda a 18 del borde: con 4 dp de respiro y los 16 del margen de la pagina, 54 dp)
         int markerRoom = px(JuegoMarcador.RESERVA_DP - 12);
-        compact.setPadding(px(4), 0, markerRoom, 0);
+        compact.setPadding(px(4), 0, px(JuegoMarcador.RESERVA_DP - 22), 0);
         compact.setMinimumHeight(px(44));
         TextView name = text(getString(R.string.app_name), 24, pal.onBg, true);
         name.setMaxLines(1);

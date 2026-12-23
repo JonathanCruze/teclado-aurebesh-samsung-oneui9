@@ -283,6 +283,22 @@ public class JuegoFotosTest {
         JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "14_fin_ronda_apaisada.png");
     }
 
+    /** El liquido del cristal en movimiento: la misma mesa cada seis segundos, en un tema oscuro y en uno claro. */
+    @Test
+    public void elLiquidoEnMovimiento() throws Exception {
+        for (String tema : new String[]{Themes.NOCHE.id, Themes.DEFAULT.id, Themes.SITH.id}) {
+            JuegoBanco.borrarTodo(app);
+            preparar(25);
+            MainActivity a = abrir(tema);
+            JuegoMesa mesa = mediaPartida(a);
+            assertTrue(mesa.panel[JuegoVistaArnes.H].moviendo());
+            for (int i = 0; i < 4; i++) {
+                JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "18_liquido_" + tema + "_" + i + ".png");
+                JuegoVistaArnes.pasar(6000);
+            }
+        }
+    }
+
     /** Con las letras de ayuda del teclado apagadas, las cartas y los contadores van solo en Aurebesh. */
     @Test
     public void sinLetrasDeAyuda() throws Exception {

@@ -3,6 +3,9 @@ package com.aurebesh.teclado;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
+import android.graphics.ColorMatrixColorFilter;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
@@ -78,6 +81,18 @@ final class JuegoCristal {
     static final float BRUMA_FIN = 0.27f;
     /** El oscurecimiento de lo que ahora no se puede usar (una carta) o de quien no tiene el turno (un panel). */
     final int velo, veloPanel;
+    /** El liquido del cristal: dos tonos del tema que se mueven despacio dentro de los paneles (0 = sin liquido). */
+    final int liquido1, liquido2;
+    /**
+     * Todo lo que puede quedar debajo de un texto DENTRO de un panel: el cristal del panel (con el turno o sin el)
+     * sobre la pagina, con el liquido o sin el y con el velo de quien no tiene el turno o sin el. Y lo mismo con
+     * una carta neutra encima. Las tintas se corrigen tambien contra todo esto.
+     */
+    final int[] interiores, interioresCarta;
+    /** El velo de una carta de la fila de quien ya se planto o se paso: va bajo la cifra. */
+    final int veloCarta;
+    /** Las tintas del panel, corregidas contra el panel CON velo (4,5:1; el trazo, 3:1). */
+    final int tintaVelo, tenueVelo, acentoVelo, malVelo, trazoVelo;
 
     // Tintas (opacas, ya corregidas)
     final int tinta;             // texto principal
@@ -99,6 +114,8 @@ final class JuegoCristal {
     private final Paint brilloDeTinte = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint bruma = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint grano = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** El grano de las cartas de color: no aclara en media (bajo la cifra blanca no puede restarle contraste). */
+    private final Paint granoTinte = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final LinearGradient brilloUnidad, brilloTinteUnidad, cantoUnidad;
     private final LinearGradient brumaTinteUnidad, brumaNeutraUnidad;
     private final Matrix encaje = new Matrix();
@@ -144,6 +161,7 @@ final class JuegoCristal {
             brumaTinte = brumaNeutra = sombraAbajo = 0;
             velo = 0xB3000000;
             veloPanel = 0x99000000;
+            veloCarta = 0x40000000;      // alto contraste: una carta blanca no puede perder mas, o su cifra negra deja de leerse
         } else if (oscuro) {
             panel = 0x14FFFFFF;
             hoja = sobre(0x1FFFFFFF, fondo);
@@ -163,6 +181,7 @@ final class JuegoCristal {
             resplandor[0] = 0x4DFFFFFF; resplandor[1] = 0x24FFFFFF; resplandor[2] = 0x0FFFFFFF;
             velo = 0x9E000000;
             veloPanel = 0x61000000;
+            veloCarta = veloPanel;
         } else {
             panel = 0x94FFFFFF;
             hoja = sobre(0xE0FFFFFF, fondo);
@@ -182,6 +201,7 @@ final class JuegoCristal {
             resplandor[0] = 0x73FFFFFF; resplandor[1] = 0x38FFFFFF; resplandor[2] = 0x14FFFFFF;
             velo = AppPalette.alpha(AppPalette.blend(pal.onBg, NEGRO, 0.6f), 0x7A);
             veloPanel = AppPalette.alpha(AppPalette.blend(pal.onBg, NEGRO, 0.6f), 0x38);
+            veloCarta = veloPanel;
         }
 
         panelVivo = contraste ? panel : oscuro
@@ -203,6 +223,57 @@ final class JuegoCristal {
             superficies[i * 6 + 5] = sobre(panelVivo, bases[i]);
         }
 
+        // El liquido: el acento y un segundo tono suyo, con poca opacidad (se ve a traves del esmerilado). Tan vivo
+        // como deje la lectura: si con el debajo la tinta mas fuerte no llegara a leerse en algun rincon de un panel
+        // (una carta neutra sobre las dos manchas a la vez, por ejemplo), se rebaja hasta que si
+        if (contraste) {
+            liquido1 = liquido2 = 0;
+            interiores = new int[0];
+            interioresCarta = new int[0];
+        } else {
+            // Su color es el del acento del tema, pero con cuerpo: bien saturado y, sobre fondo oscuro, hondo en vez
+            // de luminoso (asi se ve como color y no como claridad, que es lo que le quitaria sitio a la lectura)
+            float[] hsv = new float[3];
+            android.graphics.Color.colorToHSV(t.accent, hsv);
+            float tinte = hsv[0], viveza = hsv[1];
+            int tono1 = android.graphics.Color.HSVToColor(new float[]{tinte, Math.max(oscuro ? 0.70f : 0.45f, Math.min(viveza, 0.85f)), oscuro ? 0.66f : 0.82f});
+            int tono2 = android.graphics.Color.HSVToColor(new float[]{(tinte + (oscuro ? 22f : 340f)) % 360f,
+                    Math.max(oscuro ? 0.60f : 0.40f, Math.min(viveza, 0.80f)), oscuro ? 0.44f : 0.66f});
+            int alfa1 = oscuro ? 0x66 : 0x40, alfa2 = oscuro ? 0x59 : 0x33;
+            int[] rellenos = {panel, panelVivo};
+            int[] dentro = new int[bases.length * rellenos.length * 4 * 2];
+            int[] dentroCarta = new int[dentro.length];
+            int l1 = 0, l2 = 0;
+            for (int fuerza = 10; fuerza >= 0; fuerza--) {
+                l1 = AppPalette.alpha(tono1, alfa1 * fuerza / 10);
+                l2 = AppPalette.alpha(tono2, alfa2 * fuerza / 10);
+                int n = 0;
+                double peor = 21;
+                for (int i = 0; i < bases.length; i++) {
+                    for (int f = 0; f < rellenos.length; f++) {
+                        for (int mezcla = 0; mezcla < 4; mezcla++) {
+                            int s = sobre(rellenos[f], bases[i]);
+                            if ((mezcla & 1) != 0) s = sobre(l1, s);
+                            if ((mezcla & 2) != 0) s = sobre(l2, s);
+                            for (int conVelo = 0; conVelo < 2; conVelo++) {
+                                int v = conVelo == 1 ? sobre(veloPanel, s) : s;
+                                dentro[n] = v;
+                                dentroCarta[n] = sobre(cartaNeutra, v);
+                                peor = Math.min(peor, Math.min(AppPalette.contrast(oscuro ? BLANCO : NEGRO, v),
+                                        AppPalette.contrast(oscuro ? BLANCO : NEGRO, dentroCarta[n])));
+                                n++;
+                            }
+                        }
+                    }
+                }
+                if (peor >= 5.0) break;                  // con margen: el texto secundario y el acento tambien van ahi
+            }
+            liquido1 = l1;
+            liquido2 = l2;
+            interiores = dentro;
+            interioresCarta = dentroCarta;
+        }
+
         int extremo = contraste ? (AppPalette.isLight(sobre(cartaNeutra, fondo)) ? NEGRO : BLANCO) : oscuro ? BLANCO : NEGRO;
         if (contraste) {
             // Paneles negros con texto blanco y cartas blancas con cifra negra: cada tinta, contra lo suyo
@@ -216,12 +287,25 @@ final class JuegoCristal {
             // acento y el aviso, nunca sobre una carta: se corrigen solo contra la pagina, los paneles y las hojas
             int[] sinCartas = new int[bases.length * 4];
             for (int i = 0, n = 0; i < superficies.length; i++) if (i % 6 != 2 && i % 6 != 3) sinCartas[n++] = superficies[i];
-            tinta = AppPalette.toward(pal.onBg, extremo, 4.5, superficies);
-            tenue = AppPalette.toward(pal.onBgSecondary, tinta, 4.5, superficies);
-            acento = AppPalette.toward(pal.accent, tinta, 4.5, sinCartas);
-            acentoTrazo = AppPalette.toward(pal.accent, tinta, 3.0, sinCartas);
-            mal = AppPalette.toward(oscuro ? 0xFFFF8A80 : 0xFFC62828, tinta, 4.5, sinCartas);
+            // ... y contra lo de dentro de los paneles: con el liquido debajo y con el velo de quien no tiene el turno
+            int[] todo = junta(superficies, junta(interiores, interioresCarta));
+            int[] sinCartasTodo = junta(sinCartas, interiores);
+            tinta = AppPalette.toward(pal.onBg, extremo, 4.5, todo);
+            tenue = AppPalette.toward(pal.onBgSecondary, tinta, 4.5, todo);
+            acento = AppPalette.toward(pal.accent, tinta, 4.5, sinCartasTodo);
+            acentoTrazo = AppPalette.toward(pal.accent, tinta, 3.0, sinCartasTodo);
+            mal = AppPalette.toward(oscuro ? 0xFFFF8A80 : 0xFFC62828, tinta, 4.5, sinCartasTodo);
         }
+
+        // Las mismas tintas sobre el panel de quien no tiene el turno, que lleva el velo encima del cristal
+        int[] veladas = new int[bases.length];
+        for (int i = 0; i < bases.length; i++) veladas[i] = sobre(veloPanel, sobre(panel, bases[i]));
+        int haciaVelo = AppPalette.isLight(veladas[0]) ? NEGRO : BLANCO;
+        tintaVelo = AppPalette.toward(tinta, haciaVelo, 4.5, veladas);
+        tenueVelo = AppPalette.toward(tenue, tintaVelo, 4.5, veladas);
+        acentoVelo = AppPalette.toward(acento, tintaVelo, 4.5, veladas);
+        malVelo = AppPalette.toward(mal, tintaVelo, 4.5, veladas);
+        trazoVelo = AppPalette.toward(acentoTrazo, tintaVelo, 3.0, veladas);
 
         // Azul y rojo: un punto de la tinta del tema para que combinen y, despues, tan oscuros como haga falta para
         // que el blanco se lea encima sobre cualquier fondo
@@ -268,11 +352,13 @@ final class JuegoCristal {
         brumaNeutraUnidad = new LinearGradient(0f, 0f, 0f, 1f,
                 new int[]{brumaNeutra, AppPalette.alpha(BLANCO, (brumaNeutra >>> 24) / 2), 0x00FFFFFF, 0x00000000, AppPalette.alpha(NEGRO, (sombraAbajo >>> 24) / 2)},
                 new float[]{0f, 0.13f, BRUMA_FIN, 0.68f, 1f}, Shader.TileMode.CLAMP);
-        grano.setShader(contraste ? null : granoFino(oscuro));
+        grano.setShader(contraste ? null : granoFino(oscuro ? 0x1A : 0x2E, oscuro ? 0x12 : 0x0A));
+        granoTinte.setShader(contraste ? null : granoFino(oscuro ? 0x0C : 0x14, oscuro ? 0x26 : 0x2A));
         brilloUnidad = new LinearGradient(0f, 0f, 1f, 1f, new int[]{brilloArriba, 0x00FFFFFF, brilloAbajo},
                 new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP);
+        // El brillo de las cartas de color muere antes de la cifra (0,34 de la diagonal): bajo el blanco, color limpio
         brilloTinteUnidad = new LinearGradient(0f, 0f, 1f, 1f, new int[]{brilloTinte, 0x00FFFFFF, 0x00FFFFFF},
-                new float[]{0f, 0.6f, 1f}, Shader.TileMode.CLAMP);
+                new float[]{0f, 0.34f, 1f}, Shader.TileMode.CLAMP);
         cantoUnidad = new LinearGradient(0f, 0f, 0f, 1f, cantoArriba, cantoAbajo, Shader.TileMode.CLAMP);
         brillo.setShader(brilloUnidad);
         brilloDeTinte.setShader(brilloTinteUnidad);
@@ -319,15 +405,24 @@ final class JuegoCristal {
         return min;
     }
 
-    /** El grano del cristal esmerilado: motas claras y oscuras muy leves, de un pixel, repetidas. Siempre las mismas. */
-    private static Shader granoFino(boolean oscuro) {
+    private static int[] junta(int[] a, int[] b) {
+        int[] out = new int[a.length + b.length];
+        System.arraycopy(a, 0, out, 0, a.length);
+        System.arraycopy(b, 0, out, a.length, b.length);
+        return out;
+    }
+
+    /**
+     * El grano del cristal esmerilado: motas claras (hasta esa opacidad; 0 = ninguna) y oscuras muy leves, de un
+     * pixel, repetidas. Siempre las mismas.
+     */
+    private static Shader granoFino(int claro, int sombra) {
         int n = 96;
         int[] px = new int[n * n];
         java.util.Random azar = new java.util.Random(20);
-        int claro = oscuro ? 0x1A : 0x2E, sombra = oscuro ? 0x12 : 0x0A;
         for (int i = 0; i < px.length; i++) {
             int v = azar.nextInt(256);
-            if (v < 96) px[i] = (azar.nextInt(claro + 1) << 24) | 0xFFFFFF;
+            if (v < 96) px[i] = claro == 0 ? 0 : (azar.nextInt(claro + 1) << 24) | 0xFFFFFF;
             else if (v > 190) px[i] = azar.nextInt(sombra + 1) << 24;
         }
         Bitmap b = Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888);
@@ -402,16 +497,28 @@ final class JuegoCristal {
         if (capa == relleno && rellenoAnillo != 0) anillo(cv, r, radio, rellenoAnillo, Math.max(1.5f, 1.5f * dp));
     }
 
+    private static final int[] HALO_ALFAS = {0x5C, 0x33, 0x17};
+
+    /** Lo escrito en un control apagado: la tinta rebajada, pero a 3:1 como poco de su cristal con el velo encima. */
+    int tintaApagada(int capa, int encima) {
+        int[] fondos = new int[superficies.length / 6 * 2];
+        for (int i = 0, n = 0; i < superficies.length; i += 6) {
+            fondos[n++] = sobre(velo, sobre(capa, superficies[i]));          // un boton sobre la pagina
+            fondos[n++] = sobre(velo, sobre(capa, superficies[i + 1]));      // una ficha sobre un panel
+        }
+        int hacia = AppPalette.isLight(fondos[0]) ? NEGRO : BLANCO;
+        return AppPalette.toward(AppPalette.blend(fondos[0], encima, 0.45f), hacia, 3.0, fondos);
+    }
+
     /** La luz que deja pasar un cristal de color: un halo de su tono que asoma por debajo, mas tenue cuanto mas lejos. */
     private void halo(Canvas cv, RectF r, float radio, int capa) {
         int guardado = cv.save();
         forma.rewind();
         forma.addRoundRect(r, radio, radio, Path.Direction.CW);
         cv.clipOutPath(forma);                           // solo asoma: el cristal es translucido y no debe ensuciarse
-        int[] alfas = {0x5C, 0x33, 0x17};
         for (int i = 0; i < 3; i++) {
             float baja = (0.9f + 0.9f * i) * dp, abre = 0.3f * i * dp;   // cabe en el margen que la vista deja a la carta
-            lleno.setColor(AppPalette.alpha(capa, alfas[i]));
+            lleno.setColor(AppPalette.alpha(capa, HALO_ALFAS[i]));
             caja.set(r.left - abre, r.top + baja, r.right + abre, r.bottom + baja);
             cv.drawRoundRect(caja, radio + abre, radio + abre, lleno);
         }
@@ -439,16 +546,19 @@ final class JuegoCristal {
             encajar(b, r);
             bruma.setShader(b);
             cv.drawRoundRect(r, radio, radio, bruma);
-            cv.drawRoundRect(r, radio, radio, grano);
+            cv.drawRoundRect(r, radio, radio, deColor ? granoTinte : grano);
             trazo.setStrokeWidth(cantoPx);
-            for (int i = 0; i < 3; i++) {
+            int vueltas = Math.min(r.width(), r.height()) >= 44f * dp ? 3 : 1;   // en una carta de la fila, un solo trazo
+            for (int i = 0; i < vueltas; i++) {
                 float m = cantoPx * (i + 1.5f);
                 trazo.setColor(deColor ? resplandor[i] : AppPalette.alpha(BLANCO, (resplandor[i] >>> 24) / 2));
                 caja.set(r.left + m, r.top + m, r.right - m, r.bottom - m);
                 cv.drawRoundRect(caja, Math.max(0f, radio - m), Math.max(0f, radio - m), trazo);
             }
         }
-        if (deColor && brilloTinte != 0) {
+        // El brillo diagonal de un cristal de color solo donde no hay escarcha (las laminas pequenas): con ella, la luz
+        // la pone la bruma de arriba y debajo de la cifra el color queda limpio
+        if (deColor && brilloTinte != 0 && !escarcha) {
             encajar(brilloTinteUnidad, r);
             cv.drawRoundRect(r, radio, radio, brilloDeTinte);
         } else if (!deColor && brilloArriba != 0) {
@@ -474,11 +584,17 @@ final class JuegoCristal {
 
     /** Como {@link #carta(Canvas, RectF, int, String, String, boolean)}; {@code apagada}: oscurecida y sin halo. */
     void carta(Canvas cv, RectF r, int tipo, String signo, String cifras, boolean ayuda, boolean apagada) {
+        carta(cv, r, tipo, signo, cifras, ayuda, apagada, 0);
+    }
+
+    /** Ademas, {@code capaVelo} (0 = ninguno): el velo de una carta cerrada, que oscurece el cristal BAJO lo escrito. */
+    void carta(Canvas cv, RectF r, int tipo, String signo, String cifras, boolean ayuda, boolean apagada, int capaVelo) {
+        boolean conHalo = !apagada && capaVelo == 0;
         float w = r.width(), h = r.height();
         float radio = radioCarta(r);
         if (tipo == JuegoCarta.DOBLE) {
             // El halo (mezcla de sus dos colores) y la mitad azul con la forma entera; encima, la mitad roja
-            if (sombra != 0 && !apagada) halo(cv, r, radio, AppPalette.blend(azul, rojo, 0.5f));
+            if (sombra != 0 && conHalo) halo(cv, r, radio, AppPalette.blend(azul, rojo, 0.5f));
             forma.rewind();
             forma.addRoundRect(r, radio, radio, Path.Direction.CW);
             corte.rewind();
@@ -506,10 +622,15 @@ final class JuegoCristal {
             cv.drawLine(r.right - m, r.top + m * (h / w), r.left + m, r.bottom - m * (h / w), trazo);
             acabado(cv, r, radio, true);
         } else {
-            lamina(cv, r, radio, capaCarta(tipo, true), !apagada);
+            lamina(cv, r, radio, capaCarta(tipo, true), conHalo);
         }
 
         int color = tintaCarta(tipo);
+        if (capaVelo != 0) {
+            velar(cv, r, radio, capaVelo);
+            // Una tinta oscura sobre carta clara se oscurece con el velo (gana contraste); una clara se pinta limpia encima
+            if (tipo == NEUTRA && AppPalette.luminance(color) < 0.18) color = sobre(capaVelo, color);
+        }
         boolean conAyuda = ayuda && h >= 30f * dp;
         float alto = h * (conAyuda ? 0.27f : 0.31f);
         float cy = r.top + h * (conAyuda ? 0.42f : 0.5f);
@@ -519,7 +640,7 @@ final class JuegoCristal {
             letra.setTypeface(medio);
             letra.setTextAlign(Paint.Align.CENTER);
             letra.setTextSize(Math.max(8f * dp, Math.min(h * 0.15f, 15f * dp)));
-            letra.setColor(tipo == NEUTRA && !contraste ? tenue : color);
+            letra.setColor(tipo == NEUTRA && !contraste && capaVelo == 0 ? tenue : color);
             Paint.FontMetrics fm = letra.getFontMetrics();
             cv.drawText(cifras, r.centerX(), r.top + h * 0.775f - (fm.ascent + fm.descent) / 2f, letra);
         }
@@ -691,6 +812,11 @@ final class JuegoCristal {
         return new Fondo(this);
     }
 
+    /** El liquido de un panel (cada panel el suyo: {@code semilla} decide por donde se mueven sus manchas); null sin liquido. */
+    Liquido liquido(int semilla) {
+        return (liquido1 >>> 24) == 0 && (liquido2 >>> 24) == 0 ? null : new Liquido(this, semilla);
+    }
+
     /** Superficie de cristal para el fondo de una vista, con esa esquina en px. */
     Vidrio vidrio(float radioPx, int capa, boolean conSombra) {
         return new Vidrio(this, radioPx, capa, conSombra);
@@ -751,6 +877,7 @@ final class JuegoCristal {
         private int anillo;
         private float anilloPx;
         private boolean apagado;
+        private Liquido liquido;
         private final Paint lleno = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint brillo = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint canto = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -787,6 +914,13 @@ final class JuegoCristal {
         }
 
         int capa() { return capa; }
+
+        /** El liquido que se mueve dentro de este cristal (null = ninguno): se pinta bajo el brillo, el grano y el canto. */
+        Vidrio liquido(Liquido l) {
+            liquido = l;
+            invalidateSelf();
+            return this;
+        }
 
         /** Anillo por dentro del canto (0 = sin anillo). */
         Vidrio anillo(int color, float grosorPx) {
@@ -834,6 +968,7 @@ final class JuegoCristal {
             }
             lleno.setColor(capa);
             cv.drawRoundRect(r, radio, radio, lleno);
+            if (liquido != null) liquido.pintar(cv, r, forma);
             if (k.brilloArriba != 0) cv.drawRoundRect(r, radio, radio, brillo);
             if (!k.contraste) cv.drawRoundRect(r, radio, radio, k.grano);   // el grano del esmerilado, tambien en paneles y botones
             float m = k.cantoPx / 2f;
@@ -862,5 +997,124 @@ final class JuegoCristal {
         @Override public void setAlpha(int alpha) {}
         @Override public void setColorFilter(ColorFilter cf) {}
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    /**
+     * El liquido del cristal: dentro de un panel, unas manchas del color del tema que se mueven muy despacio y se
+     * funden unas con otras como algo viscoso. Se pinta entre el relleno del cristal y su esmerilado, asi que se ve a
+     * traves del grano y del brillo.
+     *
+     * <p>Es barato a proposito. Las manchas se dibujan sumadas en un mapa de bits minusculo y se amplian con un
+     * filtro que convierte esa suma en una sola forma de borde blando (desenfocar y contrastar: donde dos manchas
+     * se acercan, se unen). El movimiento es un bucle cerrado de {@link #BUCLE_MS}: cada mancha va y viene un numero
+     * entero de veces por bucle, asi que al acabar empalma sin salto. No se crea ningun objeto al pintar.
+     */
+    static final class Liquido {
+        /** Lo que dura el bucle del movimiento a velocidad 1. */
+        static final long BUCLE_MS = 96000;
+        private static final int ANCHO = 64;             // px del mapa de bits pequeno
+        private static final int GOTAS = 4;              // manchas por tono
+        private static final int DATOS = 11;
+
+        private final int[] tonos = new int[2];
+        private final float[] gotas = new float[2 * GOTAS * DATOS];
+        private final Paint gota = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint umbral = new Paint();
+        private final Paint salida = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private final ColorMatrixColorFilter[] filtros = new ColorMatrixColorFilter[2];
+        private final RadialGradient bola;
+        private final Matrix sitio = new Matrix();
+        private Bitmap campo, forma;                     // la suma de las manchas y, contrastada, la forma del liquido
+        private Canvas lienzo, lienzoForma;
+        private double fase;                             // ms recorridos dentro del bucle
+        private long ultimo;                             // cuando se avanzo por ultima vez (0 = parado)
+
+        Liquido(JuegoCristal k, int semilla) {
+            tonos[0] = k.liquido1;
+            tonos[1] = k.liquido2;
+            java.util.Random azar = new java.util.Random(7919L * (semilla + 1));
+            int[] idas = {2, 3, 4, 5}, vueltas = {3, 4, 5, 7};
+            for (int i = 0; i < 2 * GOTAS; i++) {
+                int o = i * DATOS;
+                gotas[o] = 0.18f + 0.64f * azar.nextFloat();              // centro x
+                gotas[o + 1] = 0.14f + 0.18f * azar.nextFloat();          // vaiven x
+                gotas[o + 2] = idas[azar.nextInt(idas.length)];           // veces por bucle
+                gotas[o + 3] = (float) (azar.nextFloat() * 2 * Math.PI);  // desfase
+                gotas[o + 4] = 0.30f + 0.45f * azar.nextFloat();          // centro y
+                gotas[o + 5] = 0.12f + 0.20f * azar.nextFloat();          // vaiven y
+                gotas[o + 6] = vueltas[azar.nextInt(vueltas.length)];
+                gotas[o + 7] = (float) (azar.nextFloat() * 2 * Math.PI);
+                gotas[o + 8] = 0.30f + 0.20f * azar.nextFloat();          // radio, en altos del panel (se ve la mitad de dentro)
+                gotas[o + 9] = 2 + azar.nextInt(2);                       // respiracion del radio
+                gotas[o + 10] = (float) (azar.nextFloat() * 2 * Math.PI);
+            }
+            fase = azar.nextInt((int) BUCLE_MS);
+            bola = new RadialGradient(0f, 0f, 1f, new int[]{0xD9FFFFFF, 0x80FFFFFF, 0x00FFFFFF},
+                    new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
+            gota.setShader(bola);
+            gota.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
+            for (int c = 0; c < 2; c++) {
+                int t = tonos[c];
+                float gana = 3.2f;                       // cuanto se contrasta la suma: mas = borde mas duro
+                filtros[c] = new ColorMatrixColorFilter(new float[]{
+                        0, 0, 0, 0, (t >> 16) & 0xFF,
+                        0, 0, 0, 0, (t >> 8) & 0xFF,
+                        0, 0, 0, 0, t & 0xFF,
+                        0, 0, 0, gana, 128f - 128f * gana});
+            }
+        }
+
+        /** Lo recorrido dentro del bucle, en ms (para las pruebas). */
+        double fase() { return fase; }
+
+        /** Avanza el movimiento hasta {@code ahora} (reloj de {@code uptimeMillis}) a esa velocidad (1 = la normal). */
+        void avanzar(long ahora, float velocidad) {
+            if (ultimo != 0) {
+                long dt = Math.max(0L, Math.min(200L, ahora - ultimo));
+                fase = (fase + dt * velocidad) % BUCLE_MS;
+            }
+            ultimo = ahora;
+        }
+
+        /** Deja de contar el tiempo: al volver a avanzar sigue desde donde estaba, sin salto. */
+        void parar() { ultimo = 0; }
+
+        /** Pinta el liquido en {@code r}, recortado a {@code recorte} (el cristal que lo contiene). */
+        void pintar(Canvas cv, RectF r, Path recorte) {
+            if (r.width() < 1f || r.height() < 1f) return;
+            int alto = Math.max(8, Math.min(ANCHO, Math.round(ANCHO * r.height() / r.width())));
+            if (campo == null || campo.getHeight() != alto) {
+                campo = Bitmap.createBitmap(ANCHO, alto, Bitmap.Config.ARGB_8888);
+                lienzo = new Canvas(campo);
+                forma = Bitmap.createBitmap(ANCHO, alto, Bitmap.Config.ARGB_8888);
+                lienzoForma = new Canvas(forma);
+            }
+            double giro = fase / BUCLE_MS * 2 * Math.PI;
+            int guardado = cv.save();
+            cv.clipPath(recorte);
+            for (int c = 0; c < 2; c++) {
+                int alfa = tonos[c] >>> 24;
+                if (alfa == 0) continue;
+                campo.eraseColor(0);
+                for (int i = 0; i < GOTAS; i++) {
+                    int o = (c * GOTAS + i) * DATOS;
+                    float x = (gotas[o] + gotas[o + 1] * (float) Math.sin(gotas[o + 2] * giro + gotas[o + 3])) * ANCHO;
+                    float y = (gotas[o + 4] + gotas[o + 5] * (float) Math.sin(gotas[o + 6] * giro + gotas[o + 7])) * alto;
+                    float radio = gotas[o + 8] * alto * (1f + 0.14f * (float) Math.sin(gotas[o + 9] * giro + gotas[o + 10]));
+                    sitio.setScale(radio, radio);
+                    sitio.postTranslate(x, y);
+                    bola.setLocalMatrix(sitio);
+                    lienzo.drawCircle(x, y, radio, gota);
+                }
+                // En pequeno, la suma contrastada da la forma (con su tono); ampliada con su opacidad, el borde blando.
+                // En dos pasos: la opacidad del pincel se aplica ANTES que el filtro y se comeria el contraste
+                forma.eraseColor(0);
+                umbral.setColorFilter(filtros[c]);
+                lienzoForma.drawBitmap(campo, 0f, 0f, umbral);
+                salida.setAlpha(alfa);
+                cv.drawBitmap(forma, null, r, salida);
+            }
+            cv.restoreToCount(guardado);
+        }
     }
 }

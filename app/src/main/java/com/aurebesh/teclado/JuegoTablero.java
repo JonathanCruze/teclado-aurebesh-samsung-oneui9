@@ -1,5 +1,8 @@
 package com.aurebesh.teclado;
 
+import android.os.SystemClock;
+import android.os.PowerManager;
+import android.content.Context;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
@@ -59,6 +62,10 @@ final class JuegoTablero extends View {
     private int ultimo;              // ultimo total ensenado (para saber desde donde contar)
     private boolean fuerte;          // pulso marcado: 20 justos o pasado
     private ValueAnimator anim;
+    private final JuegoCristal.Liquido liquido;
+    private boolean moviendo;
+    /** Cada cuanto avanza el liquido, en ms: se mueve despacio y veinte pasos por segundo sobran. */
+    static final long PASO_MS = 50;
 
     JuegoTablero(JuegoUi ui, int jugador) {
         super(ui.c);
@@ -68,6 +75,8 @@ final class JuegoTablero extends View {
         sp = ui.c.getResources().getDisplayMetrics().scaledDensity;
         trazo.setStyle(Paint.Style.STROKE);
         vidrio = k.vidrio(ui.px(20), k.panel, true);
+        liquido = k.liquido(jugador);
+        vidrio.liquido(liquido);
         setBackground(vidrio);
         setFocusable(true);
     }
@@ -151,7 +160,52 @@ final class JuegoTablero extends View {
     boolean oscurecido() { return !activo && !ganador; }
 
     /** True si este jugador ya no puede hacer nada en la ronda (plantado o pasado): sus cartas tambien se oscurecen. */
-    boolean cerrado() { return marcaTipo == PLANTADO || marcaTipo == PASADO; }
+    boolean cerrado() {
+        if (p == null) return false;
+        if (p.plantado(jugador)) return true;                                    // tambien quien clavo 20: el motor lo planta
+        boolean decide = p.fase() == JuegoPartida.FASE_DECIDIR && p.turno() == jugador;
+        return p.total(jugador) > JuegoPartida.OBJETIVO && !decide;              // pasado sin remedio; "mas de 20" con el turno aun puede salvarse
+    }
+
+    // ------------------------------------------------------------------ el liquido del cristal
+
+    /**
+     * La mesa esta a la vista ({@code si}) o deja de estarlo: el liquido del panel se mueve solo mientras se ve, y
+     * solo si el sistema deja animar y el telefono no esta en ahorro de bateria. Parado se queda como estaba.
+     */
+    void mover(boolean si) {
+        boolean ahora = si && liquido != null && isAttachedToWindow() && JuegoUi.animaciones() && !enAhorro();
+        if (ahora == moviendo) return;
+        moviendo = ahora;
+        removeCallbacks(gotear);
+        if (ahora) {
+            liquido.avanzar(SystemClock.uptimeMillis(), 0f);
+            postDelayed(gotear, PASO_MS);
+        } else if (liquido != null) {
+            liquido.parar();
+        }
+    }
+
+    /** True mientras el liquido se esta moviendo. */
+    boolean moviendo() { return moviendo; }
+
+    /** El liquido de este panel, o null si el tema no lo lleva (alto contraste). */
+    JuegoCristal.Liquido liquido() { return liquido; }
+
+    private boolean enAhorro() {
+        PowerManager pm = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+        return pm != null && pm.isPowerSaveMode();
+    }
+
+    /** Un paso del liquido: mas vivo en el panel con el turno, casi quieto en el de quien ya se planto. */
+    private final Runnable gotear = new Runnable() {
+        @Override public void run() {
+            if (!moviendo) return;
+            liquido.avanzar(SystemClock.uptimeMillis(), activo ? 1.7f : cerrado() ? 0.35f : 0.8f);
+            invalidate();
+            postDelayed(this, PASO_MS);
+        }
+    };
 
     /** True mientras una carta esta llegando y el contador cuenta (nunca, con las animaciones del sistema apagadas). */
     boolean animando() { return anim != null; }
@@ -198,6 +252,7 @@ final class JuegoTablero extends View {
     @Override
     protected void onDetachedFromWindow() {
         if (anim != null) anim.cancel();
+        mover(false);
         super.onDetachedFromWindow();
     }
 
@@ -299,9 +354,13 @@ final class JuegoTablero extends View {
         int ensenado = llegando ? Math.round(desde + (total - desde) * e) : total;
         String cifras = String.valueOf(ensenado);
         float pulso = llegando ? 1f + (fuerte ? 0.26f : 0.14f) * (float) Math.sin(Math.PI * t) : 1f;
-        int colorCifra = total > JuegoPartida.OBJETIVO && !llegando ? k.mal
-                : total > JuegoPartida.OBJETIVO && e >= 1f ? k.mal
-                : (p.plantado(jugador) || total == JuegoPartida.OBJETIVO) && !llegando ? k.acento : k.tinta;
+        // Sobre el panel con velo, las tintas corregidas contra el (las normales solo dan 4,5:1 sin velo)
+        boolean velado = oscurecido();
+        int tMal = velado ? k.malVelo : k.mal, tAcento = velado ? k.acentoVelo : k.acento, tTinta = velado ? k.tintaVelo : k.tinta;
+        int tTenue = velado ? k.tenueVelo : k.tenue, tTrazo = velado ? k.trazoVelo : k.acentoTrazo;
+        int colorCifra = total > JuegoPartida.OBJETIVO && !llegando ? tMal
+                : total > JuegoPartida.OBJETIVO && e >= 1f ? tMal
+                : (p.plantado(jugador) || total == JuegoPartida.OBJETIVO) && !llegando ? tAcento : tTinta;
         float anchoAyuda = colocarContador();
         float anchoCifra = rContador.width();
         float xCont = rContador.left, cyCont = rContador.centerY();
@@ -337,17 +396,17 @@ final class JuegoTablero extends View {
         texto.setTypeface(ui.medio);
         texto.setTextAlign(Paint.Align.LEFT);
         texto.setTextSize(Math.min(15f * sp, hCab * 0.72f));
-        texto.setColor(activo || ganador ? k.tinta : k.tenue);
+        texto.setColor(activo || ganador ? k.tinta : tTenue);
         CharSequence n = TextUtils.ellipsize(nombre, texto, Math.max(0f, fin - izq - marcasW - 10 * d - sitioMarca), TextUtils.TruncateAt.END);
         cv.drawText(n, 0, n.length(), izq, lineaBase(cyCab), texto);
         float mx0 = izq + texto.measureText(n, 0, n.length()) + 10 * d;
         for (int i = 0; i < JuegoPartida.RONDAS_PARA_GANAR; i++) {
             float cx = mx0 + dm / 2f + i * (dm + hm);
             if (i < p.rondasGanadas(jugador)) {
-                lleno.setColor(k.acentoTrazo);
+                lleno.setColor(tTrazo);
                 cv.drawCircle(cx, cyCab, dm / 2f, lleno);
             } else {
-                trazo.setColor(k.tenue);
+                trazo.setColor(tTenue);
                 trazo.setStrokeWidth(Math.max(1f, 1.3f * d));
                 cv.drawCircle(cx, cyCab, dm / 2f - 0.65f * d, trazo);
             }
@@ -373,7 +432,7 @@ final class JuegoTablero extends View {
             texto.setTypeface(ui.medio);
             texto.setTextAlign(Paint.Align.LEFT);
             texto.setTextSize(Math.max(11f * d, altoCifra * 0.36f));
-            texto.setColor(k.tenue);
+            texto.setColor(tTenue);
             cv.drawText(cifras, xCont + anchoCifra + altoCifra * 0.2f, cyCont + altoCifra / 2f, texto);
         }
 
@@ -404,9 +463,9 @@ final class JuegoTablero extends View {
     private void cartaMesa(Canvas cv, int i, boolean ayuda) {
         JuegoCarta carta = p.cartaMesa(jugador, i);
         int valor = p.valorMesa(jugador, i);
-        k.carta(cv, r, JuegoUi.tipoMesa(valor, carta), JuegoUi.signoMesa(valor, carta), String.valueOf(Math.abs(valor)), ayuda);
-        // Plantado o pasado: sus cartas ya no cuentan mas, y se oscurecen (menos que una carta de mano: se tienen que leer)
-        if (cerrado() && !ganador) k.velar(cv, r, k.radioCarta(r), k.veloPanel);
+        // Plantado o pasado: sus cartas ya no cuentan mas, y se oscurecen; el velo va BAJO la cifra, que se tiene que leer
+        k.carta(cv, r, JuegoUi.tipoMesa(valor, carta), JuegoUi.signoMesa(valor, carta), String.valueOf(Math.abs(valor)), ayuda, false,
+                cerrado() && !ganador ? k.veloCarta : 0);
     }
 
     private float anchoPastilla(float alto) {
@@ -425,8 +484,9 @@ final class JuegoTablero extends View {
             encima = k.sobreRelleno;
         } else if (marcaTipo == PASADO) {
             // Sin relleno: el aviso va escrito directamente sobre el panel, dentro de un aro de su color
-            k.anillo(cv, r, alto / 2f, k.mal, Math.max(1.5f, 1.5f * ui.dp));
-            encima = k.mal;
+            int aviso = oscurecido() ? k.malVelo : k.mal;
+            k.anillo(cv, r, alto / 2f, aviso, Math.max(1.5f, 1.5f * ui.dp));
+            encima = aviso;
         } else {
             k.lamina(cv, r, alto / 2f, k.cartaNeutra, false);
             encima = k.tintaCarta(JuegoCristal.NEUTRA);
