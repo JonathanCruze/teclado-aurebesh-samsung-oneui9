@@ -28,8 +28,8 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * La mesa con cada panel hacia su lado, medida: en vertical los paneles no se pegan al borde y en la columna que
- * cada uno deja libre van la mano boca abajo del oponente y el mazo del jugador; el tanteo va en dos filas (el
- * oponente arriba y el jugador abajo); cada panel dice su estado en una sola pastilla que se distingue por color,
+ * cada uno deja libre van la mano boca abajo del oponente y la apuesta en fichas; el tanteo lleva sus puntos en una
+ * fila, con el nombre del oponente encima de los suyos y el del jugador debajo; cada panel dice su estado en una sola pastilla que se distingue por color,
  * dibujo y texto; y la apuesta y los saldos llevan el signo de los creditos.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -146,10 +146,10 @@ public class JuegoLadosTest {
         assertEquals(Math.round(JuegoMesa.DESPLAZA_DP * dp), corre, 1);
         assertTrue("y aun asi cada panel se lleva casi todo el ancho", yo.getWidth() >= w * 0.75f);
 
-        // La columna que deja libre cada panel no queda vacia: la mano del oponente a su izquierda, el mazo del jugador a su derecha
+        // La columna que deja libre cada panel no queda vacia: la mano del oponente a su izquierda, la apuesta del jugador a su derecha
         JuegoLado mano = m.lado[EL], mazo = m.lado[H];
         assertEquals(JuegoLado.MANO, mano.que());
-        assertEquals(JuegoLado.MAZO, mazo.que());
+        assertEquals(JuegoLado.APUESTA, mazo.que());
         for (JuegoLado l : m.lado) {
             assertEquals(View.VISIBLE, l.getVisibility());
             assertTrue("dentro de la pantalla", l.getLeft() >= borde - 1 && l.getRight() <= w - borde + 1);
@@ -158,7 +158,7 @@ public class JuegoLadosTest {
         int hueco = Math.round(JuegoMesa.LADO_HUECO_DP * dp);
         assertEquals("la mano del oponente, a la izquierda de su panel", el.getLeft() - hueco, mano.getRight(), 1);
         assertEquals(yo.getLeft(), mano.getLeft(), 1);
-        assertEquals("el mazo del jugador, a la derecha del suyo", yo.getRight() + hueco, mazo.getLeft(), 1);
+        assertEquals("la apuesta, a la derecha del panel del jugador", yo.getRight() + hueco, mazo.getLeft(), 1);
         assertEquals(el.getRight(), mazo.getRight(), 1);
         assertTrue("cada columna, a la altura de su panel", mano.getTop() >= el.getTop() && mano.getBottom() <= el.getBottom()
                 && mazo.getTop() >= yo.getTop() && mazo.getBottom() <= yo.getBottom());
@@ -175,45 +175,51 @@ public class JuegoLadosTest {
     }
 
     @Test
-    public void elMazoDelJugadorDiceLasCartasQueLeQuedanPorRobar() {
+    public void laApuestaVaEnFichasJuntoAlPanelDelJugadorYLaBarraNoLaRepite() {
         JuegoMesa m = mesa(Themes.NOCHE.id);
         float dp = dp();
-        JuegoPartida p = m.partida();
-        JuegoLado mazo = m.lado[H];
-        // Ha robado una carta del mazo de 40 de esta ronda
-        assertEquals(1, p.enMesa(H));
-        assertEquals(JuegoPartida.MAZO_PRINCIPAL - 1, p.enMazo(H));
-        assertEquals(39, mazo.cuenta());
-        assertEquals(app.getString(R.string.juego_a11y_mazo, 39), mazo.getContentDescription().toString());
-        RectF carta = mazo.rectMazo();
-        assertTrue("el monton cabe en su columna", carta.left >= 0 && carta.right <= mazo.getWidth() && carta.top >= 0 && carta.bottom <= mazo.getHeight());
-        assertTrue("carta del monton de " + carta.width() / dp + " dp de ancho: 24 o mas", carta.width() >= 24 * dp && carta.height() > carta.width());
-        // La de arriba, de dorso: con su rombo de acento
         JuegoCristal k = m.k();
-        Bitmap b = foto(mazo);
-        assertTrue(distancia(b.getPixel(Math.round(carta.centerX()), Math.round(carta.centerY())), k.acentoTrazo) < 40);
-        // Y debajo del monton, la cuenta: hay tinta escrita
-        int tinta = 0;
-        for (int y = Math.round(carta.bottom + 6 * dp); y < b.getHeight(); y++) for (int x = 0; x < b.getWidth(); x++) if ((b.getPixel(x, y) >>> 24) > 200) tinta++;
-        assertTrue("la cuenta se escribe debajo (" + tinta + " px)", tinta > 60);
+        JuegoLado fichas = m.lado[H];
+        assertEquals(JuegoLado.APUESTA, fichas.que());
+        assertEquals(25, fichas.apuesta());
+        assertEquals("con el signo de los creditos delante", "$25", fichas.cifra());
+        assertEquals(app.getString(R.string.juego_titulo_apuesta, 25), fichas.getContentDescription().toString());
+        // El monton y, debajo, la cantidad: los dos dentro de su columna
+        RectF monton = fichas.rectFichas(), cifra = fichas.rectCifra();
+        assertTrue("el monton cabe en su columna", monton.left >= 0 && monton.right <= fichas.getWidth() && monton.top >= 0 && monton.bottom <= fichas.getHeight());
+        assertTrue("fichas de " + monton.width() / dp + " dp de ancho: 28 o mas", monton.width() >= 28 * dp);
+        assertTrue("la cantidad, debajo del monton", cifra.top >= monton.bottom + 4 * dp && cifra.bottom <= fichas.getHeight());
+        assertTrue("y dentro de la columna", cifra.left >= -0.5f && cifra.right <= fichas.getWidth() + 0.5f);
+        assertTrue("cifras de " + cifra.height() / dp + " dp de alto: 11 o mas", cifra.height() >= 11 * dp);
+        Bitmap b = foto(fichas);
+        int deAcento = 0, deTinta = 0;
+        for (int y = Math.round(monton.top); y < Math.round(monton.bottom); y++) for (int x = Math.round(monton.left); x < Math.round(monton.right); x++) {
+            if (distancia(b.getPixel(x, y), k.relleno | 0xFF000000) < 24) deAcento++;
+        }
+        for (int y = Math.round(cifra.top); y < Math.round(cifra.bottom); y++) for (int x = Math.max(0, Math.round(cifra.left)); x < Math.min(b.getWidth(), Math.round(cifra.right)); x++) {
+            if ((b.getPixel(x, y) >>> 24) > 200 && distancia(b.getPixel(x, y), k.tinta) < 24) deTinta++;
+        }
+        assertTrue("las fichas, del color del acento (" + deAcento + " px)", deAcento > monton.width() * monton.height() * 0.2f);
+        assertTrue("la cantidad, escrita con la tinta del tema (" + deTinta + " px)", deTinta > cifra.width() * cifra.height() * 0.15f);
 
-        // Al robar otra, baja: termina el turno, juega el rival y el jugador roba de nuevo
-        m.terminar.performClick();
-        JuegoVistaArnes.hastaJugador(m);
-        assertEquals(2, p.enMesa(H));
-        assertEquals(38, mazo.cuenta());
-        assertEquals(app.getString(R.string.juego_a11y_mazo, 38), mazo.getContentDescription().toString());
-        // Las cartas de mano no salen del mazo: jugar una no lo cambia
-        m.cartas[0].performClick();
-        JuegoVistaArnes.idle();
-        assertEquals(3, p.enMesa(H));
-        assertEquals(38, p.enMazo(H));
-        // El monton mengua con el mazo, y con el mazo vacio no queda ninguna carta
-        assertEquals(4, JuegoLado.capas(40));
-        assertEquals(3, JuegoLado.capas(20));
-        assertEquals(2, JuegoLado.capas(1));
-        assertEquals(0, JuegoLado.capas(0));
-        for (int n = 1; n <= 40; n++) assertTrue(JuegoLado.capas(n) >= JuegoLado.capas(n - 1));
+        // La apuesta se dice una sola vez: con las fichas en la mesa, la barra no la lleva
+        View enLaBarra = (View) m.cifraApuesta.getParent();
+        assertEquals(View.GONE, enLaBarra.getVisibility());
+        assertEquals(View.VISIBLE, ((View) m.cifraRonda.getParent()).getVisibility());
+
+        // Cuanto mayor la apuesta, mas alto el monton: una ficha mas por cada escalon
+        int[] apuestas = JuegoBanco.apuestas();
+        for (int i = 0; i < apuestas.length; i++) assertEquals("apuesta de " + apuestas[i], i + 1, JuegoLado.fichas(apuestas[i]));
+        assertEquals(0, JuegoLado.fichas(0));
+        float antes = 0f;
+        for (int a : apuestas) {
+            fichas.apuesta(a);
+            RectF r = fichas.rectFichas(), c = fichas.rectCifra();
+            assertTrue("con " + a + ", el monton crece", r.height() > antes);
+            antes = r.height();
+            assertTrue("con " + a + ", todo cabe en la columna", r.top >= 0 && c.bottom <= fichas.getHeight() && c.left >= -0.5f && c.right <= fichas.getWidth() + 0.5f);
+            assertTrue("con " + a + ", la cantidad se lee: cifras de " + c.height() / dp + " dp", c.height() >= 9 * dp);
+        }
     }
 
     @Test
@@ -227,48 +233,74 @@ public class JuegoLadosTest {
         // Sin tanteo, cada panel dice sus rondas
         assertEquals(View.INVISIBLE, m.tanteo.getVisibility());
         for (JuegoTablero t : m.panel) assertTrue(t.conRondas() && !t.rectRonda(0).isEmpty());
+        // Y sin columna para las fichas, la apuesta va en la barra, en su ficha y con el signo de los creditos
+        float dp = dp();
+        assertEquals(View.VISIBLE, ((View) m.cifraApuesta.getParent()).getVisibility());
+        assertTrue(m.cifraApuesta.creditos());
+        assertEquals("25", m.cifraApuesta.getText().toString());
+        assertFalse("cabe en su ficha sin encoger", m.cifraApuesta.encogida());
+        int entre = JuegoMedidasArnes.enPantalla(m.abandonar).left - JuegoMedidasArnes.enPantalla(m.cifraApuesta).right;
+        assertTrue("la ficha de la apuesta no toca «Abandonar»: " + entre / dp + " dp", entre >= Math.round(JuegoMesa.ABANDONAR_APARTE_DP * dp) - 1);
     }
 
     // ================================================================== 2) el tanteo, como van los paneles
 
     @Test
-    public void elTanteoVaEnDosFilasElOponenteArribaYElJugadorAbajo() {
+    public void elTanteoLlevaSusPuntosEnUnaFilaYCadaNombreDelLadoDeSuPanel() {
         JuegoMesa m = estado(Themes.NOCHE.id, H, "9,7", "8,4", false);
         float dp = dp();
         JuegoTanteo t = m.tanteo;
         assertEquals(View.VISIBLE, t.getVisibility());
-        assertTrue("con los paneles uno encima del otro, el tanteo va en dos filas", t.apilado());
         assertTrue("entre los dos paneles", t.getTop() >= m.panel[EL].getBottom() - JuegoVistaArnes.paginador(abierta.get()).juego().ui.sombraPx && t.getBottom() <= m.panel[H].getTop());
-        RectF suyo = t.rectNombre(EL), mio = t.rectNombre(H);
-        assertTrue("el oponente, arriba; el jugador, abajo", suyo.bottom <= mio.top && suyo.centerY() < t.getHeight() / 2f && mio.centerY() > t.getHeight() / 2f);
-        assertEquals("los dos nombres acaban en la misma vertical", suyo.right, mio.right, 0.5f);
-        assertTrue("y se leen: letra de " + mio.height() / dp + " dp", mio.height() >= 9 * dp && suyo.height() >= 9 * dp);
-        for (int j = 0; j < 2; j++) {
-            RectF nombre = t.rectNombre(j);
-            for (int i = 0; i < JuegoTanteo.PUNTOS; i++) {
-                RectF r = t.rectPunto(j, i);
-                assertTrue("puntos de " + r.width() / dp + " dp: 14 o mas", r.width() >= 14 * dp);
-                assertEquals("en la fila de su nombre", nombre.centerY(), r.centerY(), 0.5f);
-                assertTrue("despues del nombre", r.left >= nombre.right + 6 * dp);
-                assertEquals("los puntos de los dos, en las mismas columnas", t.rectPunto(H, i).left, t.rectPunto(EL, i).left, 0.5f);
-                if (i > 0) assertTrue("el primero, junto al nombre", r.left > t.rectPunto(j, i - 1).right);
-                assertTrue("dentro de la vista", r.left >= 0 && r.right <= t.getWidth() && r.top >= 0 && r.bottom <= t.getHeight());
-            }
+        // Los puntos, en una sola fila y a los lados del centro: los del jugador a la izquierda, los del oponente a la derecha
+        float cy = t.rectPunto(H, 0).centerY();
+        assertEquals("la fila, a media altura", t.getHeight() / 2f, cy, 1f);
+        for (int j = 0; j < 2; j++) for (int i = 0; i < JuegoTanteo.PUNTOS; i++) {
+            RectF r = t.rectPunto(j, i);
+            assertTrue("puntos de " + r.width() / dp + " dp: 14 o mas", r.width() >= 14 * dp);
+            assertEquals("todos en la misma fila", cy, r.centerY(), 0.5f);
+            if (j == H) assertTrue("los del jugador, a la izquierda del centro", r.right < t.getWidth() / 2f);
+            else assertTrue("los del oponente, a la derecha", r.left > t.getWidth() / 2f);
         }
-        // El bloque entero, centrado en la mesa
-        float izq = Math.min(suyo.left, mio.left), der = t.rectPunto(H, JuegoTanteo.PUNTOS - 1).right;
-        assertEquals(t.getWidth() / 2f, (izq + der) / 2f, 1.5f);
+        assertEquals("los dos grupos, igual de lejos del centro", t.getWidth() / 2f - t.rectPunto(H, JuegoTanteo.PUNTOS - 1).right,
+                t.rectPunto(EL, JuegoTanteo.PUNTOS - 1).left - t.getWidth() / 2f, 0.5f);
+        // Los nombres salen de la fila: el del oponente, encima de sus puntos (su panel esta arriba); el del jugador, debajo de los suyos
+        assertTrue(t.escalonado());
+        RectF suyo = t.rectNombre(EL), mio = t.rectNombre(H);
+        float grupoEl = (t.rectPunto(EL, 0).centerX() + t.rectPunto(EL, JuegoTanteo.PUNTOS - 1).centerX()) / 2f;
+        float grupoYo = (t.rectPunto(H, 0).centerX() + t.rectPunto(H, JuegoTanteo.PUNTOS - 1).centerX()) / 2f;
+        assertTrue("«Oponente», encima de sus puntos", suyo.bottom <= t.rectPunto(EL, 0).top - 2 * dp && suyo.top >= -0.5f);
+        assertEquals("centrado con ellos", grupoEl, suyo.centerX(), 1f);
+        assertTrue("«Tu», debajo de los suyos", mio.top >= t.rectPunto(H, 0).bottom + 2 * dp && mio.bottom <= t.getHeight() + 0.5f);
+        assertEquals("centrado con ellos", grupoYo, mio.centerX(), 1f);
+        assertTrue("y se leen: letra de " + mio.height() / dp + " dp", mio.height() >= 9 * dp && suyo.height() >= 9 * dp);
+        assertTrue("dentro de la vista", suyo.left >= 0 && suyo.right <= t.getWidth() && mio.left >= 0 && mio.right <= t.getWidth());
+        // Se pintan donde dicen: hay tinta en el sitio de cada nombre y no en el sitio simetrico (encima del jugador, debajo del oponente)
+        Bitmap b = foto(t);
+        RectF[] con = {suyo, mio};
+        RectF[] sin = {new RectF(mio.left, suyo.top, mio.right, suyo.bottom), new RectF(suyo.left, mio.top, suyo.right, mio.bottom)};
+        for (int n = 0; n < 2; n++) {
+            int hay = 0, noHay = 0;
+            for (int y = Math.max(0, Math.round(con[n].top)); y < Math.min(b.getHeight(), Math.round(con[n].bottom)); y++)
+                for (int x = Math.round(con[n].left); x < Math.round(con[n].right); x++) if ((b.getPixel(x, y) >>> 24) > 128) hay++;
+            for (int y = Math.max(0, Math.round(sin[n].top)); y < Math.min(b.getHeight(), Math.round(sin[n].bottom)); y++)
+                for (int x = Math.round(sin[n].left); x < Math.round(sin[n].right); x++) if ((b.getPixel(x, y) >>> 24) > 128) noHay++;
+            assertTrue("el nombre " + n + " se pinta en su sitio (" + hay + " px)", hay > 40);
+            assertEquals("y el sitio de enfrente queda vacio", 0, noHay);
+        }
 
-        // Los puntos ganados se rellenan desde el nombre: relleno y hueco se distinguen por la forma
+        // Los puntos ganados se rellenan desde fuera hacia el centro: relleno y hueco se distinguen por la forma
         JuegoCristal k = m.k();
         t.fijar(1, 2);
-        Bitmap b = foto(t);
+        b = foto(t);
         int[] ganadas = {1, 2};
         for (int j = 0; j < 2; j++) for (int i = 0; i < JuegoTanteo.PUNTOS; i++) {
             RectF r = t.rectPunto(j, i);
             boolean lleno = distancia(b.getPixel(Math.round(r.centerX()), Math.round(r.centerY())), k.acentoTrazo) < 30;
             assertEquals("punto " + i + " del jugador " + j, i < ganadas[j], lleno);
         }
+        assertTrue("el primero del jugador, el de mas a la izquierda", t.rectPunto(H, 0).left < t.rectPunto(H, 1).left);
+        assertTrue("el primero del oponente, el de mas a la derecha", t.rectPunto(EL, 0).left > t.rectPunto(EL, 1).left);
     }
 
     @Test
@@ -278,7 +310,7 @@ public class JuegoLadosTest {
         assertTrue(m.pareados());
         JuegoTanteo t = m.tanteo;
         assertEquals(View.VISIBLE, t.getVisibility());
-        assertFalse("con los paneles uno junto al otro, una sola fila", t.apilado());
+        assertFalse("con los paneles uno junto al otro, los nombres van a los lados de los puntos", t.escalonado());
         assertEquals(t.rectNombre(H).centerY(), t.rectNombre(EL).centerY(), 0.5f);
         assertTrue("el jugador a la izquierda y el oponente a la derecha, como sus paneles", t.rectPunto(H, 0).right <= t.rectPunto(EL, JuegoTanteo.PUNTOS - 1).left
                 && t.rectNombre(H).right <= t.rectPunto(H, 0).left && t.rectNombre(EL).left >= t.rectPunto(EL, 0).right);
@@ -491,37 +523,44 @@ public class JuegoLadosTest {
     // ================================================================== 4) el signo de los creditos
 
     @Test
-    public void laApuestaYLosSaldosLlevanElSignoDeLosCreditos() {
+    public void laApuestaYLosSaldosLlevanElSignoDeLosCreditosQueEsElDelTeclado() {
         JuegoMesa m = mesa(Themes.NOCHE.id);
         float dp = dp();
-        // En la mesa: la apuesta lo lleva; la ronda, que no es dinero, no
+        // En la mesa: la apuesta lo lleva (en sus fichas y en la barra, donde va); la ronda, que no es dinero, no
+        assertEquals('$', JuegoCristal.CREDITOS);
         assertTrue(m.cifraApuesta.creditos());
         assertFalse(m.cifraRonda.creditos());
         assertEquals("lo que se lee sigue siendo el numero", "25", m.cifraApuesta.getText().toString());
-        assertFalse("y cabe en su ficha sin encoger", m.cifraApuesta.encogida());
-        int entre = JuegoMedidasArnes.enPantalla(m.abandonar).left - JuegoMedidasArnes.enPantalla(m.cifraApuesta).right;
-        assertTrue("la ficha de la apuesta no toca «Abandonar»: " + entre / dp + " dp", entre >= Math.round(JuegoMesa.ABANDONAR_APARTE_DP * dp) - 1);
+        assertTrue(m.lado[H].cifra().charAt(0) == JuegoCristal.CREDITOS);
 
-        // El signo ocupa su sitio delante del numero y el numero se dibuja igual
+        // El signo es el glifo de la tecla "$" del teclado, ni mas ni menos: ocupa su sitio delante y el numero se dibuja igual
+        assertTrue("el teclado tiene su glifo", Glyphs.has("$"));
         JuegoUi ui = JuegoVistaArnes.paginador(abierta.get()).juego().ui;
         JuegoCristal k = ui.k;
         float alto = 20 * dp;
         float sin = k.anchoNumero("25", alto), con = k.anchoNumero(JuegoCristal.CREDITOS + "25", alto);
-        assertTrue("el signo y su aire miden " + (con - sin) / alto + " veces el alto de la cifra", con - sin >= alto * 0.6f && con - sin <= alto * 0.9f);
+        assertTrue("el signo y su aire miden " + (con - sin) / alto + " veces el alto de la cifra", con - sin >= alto * 0.9f && con - sin <= alto * 1.4f);
         int w = (int) Math.ceil(con) + 8, h = (int) Math.ceil(alto * 1.4f);
-        Bitmap a = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888), b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Bitmap a = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888), b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888), g = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         k.numero(new Canvas(a), "25", 4 + (con - sin), h / 2f, alto, 0xFFFFFFFF);
         k.numero(new Canvas(b), JuegoCristal.CREDITOS + "25", 4, h / 2f, alto, 0xFFFFFFFF);
-        int signo = 0, distintos = 0, corte = Math.round(4 + (con - sin) - alto * 0.08f);
+        // El glifo del teclado, pintado directamente con la misma caja de letra que las cifras (7,7 de alto visible, 2,3 por encima)
+        float u = alto / 7.7f;
+        android.graphics.Paint blanco = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        blanco.setColor(0xFFFFFFFF);
+        Glyphs.draw(new Canvas(g), "$", 4, h / 2f - alto / 2f - 2.3f * u, 10f * u, blanco);
+        int signo = 0, distintos = 0, noEsElGlifo = 0, corte = Math.round(4 + (con - sin) - alto * 0.04f);
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
             if (x < corte) {
                 if ((b.getPixel(x, y) >>> 24) > 128) signo++;
+                if (Math.abs((b.getPixel(x, y) >>> 24) - (g.getPixel(x, y) >>> 24)) > 40) noEsElGlifo++;
                 assertEquals("sin signo, delante del numero no hay nada", 0, a.getPixel(x, y) >>> 24);
             } else if (a.getPixel(x, y) != b.getPixel(x, y)) distintos++;
         }
         assertTrue("el signo se pinta delante (" + signo + " px)", signo >= alto * alto * 0.12f);
+        assertTrue("y es el glifo «$» del teclado (" + noEsElGlifo + " px distintos)", noEsElGlifo <= 2);
         assertTrue("y el numero, detras, es el mismo (" + distintos + " px distintos)", distintos <= 2);
-        // Tan alto como las cifras y un poco mas: sus dos barras sobresalen de la C
+        // Del alto de las cifras
         int arriba = h, abajo = 0;
         for (int y = 0; y < h; y++) for (int x = 0; x < corte; x++) if ((b.getPixel(x, y) >>> 24) > 128) {
             arriba = Math.min(arriba, y);

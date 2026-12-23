@@ -9,21 +9,23 @@ import android.view.View;
 /**
  * Lo que va al lado de cada panel cuando la mesa esta en vertical, en la columna que el panel deja libre: junto al
  * del oponente, su mano boca abajo ({@link #MANO}: sus cuatro cartas, una debajo de otra; las que ya gasto, su
- * hueco); junto al del jugador, su mazo ({@link #MAZO}: el monton del que roba, con las cartas que le quedan en esta
- * ronda). Solo ensena: no se toca. Lo que dice lo saca de la partida cada vez que se pinta.
+ * hueco); junto al del jugador, lo que hay en juego ({@link #APUESTA}: un monton de fichas, mas alto cuanto mayor es
+ * la apuesta, con su cantidad escrita debajo). Solo ensena: no se toca.
  */
 final class JuegoLado extends View {
 
-    static final int MANO = 0, MAZO = 1;
+    static final int MANO = 0, APUESTA = 1;
 
     private final JuegoUi ui;
     private final JuegoCristal k;
     private final int que, jugador;
     private final RectF[] rCarta = new RectF[JuegoPartida.MANO];
-    private final RectF rMazo = new RectF(), r = new RectF();
+    private final RectF rFichas = new RectF(), rCifra = new RectF(), r = new RectF();
+    private final Paint lleno = new Paint(Paint.ANTI_ALIAS_FLAG), trazo = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint texto = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private JuegoPartida p;
-    private float altoCuenta, yCuenta, yAyuda;
+    private int apuesta;
+    private float altoCifra, yAyuda, anchoFicha, gruesoFicha;
 
     JuegoLado(JuegoUi ui, int que, int jugador) {
         super(ui.c);
@@ -33,12 +35,21 @@ final class JuegoLado extends View {
         this.jugador = jugador;
         for (int i = 0; i < rCarta.length; i++) rCarta[i] = new RectF();
         texto.setTypeface(ui.medio);
+        trazo.setStyle(Paint.Style.STROKE);
     }
 
     void partida(JuegoPartida partida) {
         p = partida;
         invalidate();
     }
+
+    /** Lo que se juega en esta partida, en creditos ({@link #APUESTA}). */
+    void apuesta(int creditos) {
+        apuesta = creditos;
+        invalidate();
+    }
+
+    int apuesta() { return apuesta; }
 
     int que() { return que; }
 
@@ -48,17 +59,25 @@ final class JuegoLado extends View {
         return new RectF(rCarta[i]);
     }
 
-    /** La carta de arriba del monton ({@link #MAZO}), en px de la vista con la ultima medida. */
-    RectF rectMazo() {
+    /** El monton de fichas entero ({@link #APUESTA}), en px de la vista con la ultima medida. */
+    RectF rectFichas() {
         colocar();
-        return new RectF(rMazo);
+        return new RectF(rFichas);
     }
 
-    /** Las cartas que dice que quedan en el mazo ({@link #MAZO}). */
-    int cuenta() { return p == null ? 0 : p.enMazo(jugador); }
+    /** Donde va escrita la cantidad, con su signo de creditos ({@link #APUESTA}), en px de la vista. */
+    RectF rectCifra() {
+        colocar();
+        return new RectF(rCifra);
+    }
 
-    /** Cuantas cartas del monton se ven apiladas con esas cartas por robar: mengua con el mazo. */
-    static int capas(int quedan) { return quedan > 26 ? 4 : quedan > 13 ? 3 : quedan > 0 ? 2 : 0; }
+    /** Lo que lleva escrito bajo las fichas: el signo de los creditos y la cantidad. */
+    String cifra() { return JuegoCristal.CREDITOS + String.valueOf(apuesta); }
+
+    /** Cuantas fichas tiene el monton de esa apuesta: una mas por cada escalon (5, 10, 25, 50 y 100 creditos). */
+    static int fichas(int apuesta) {
+        return apuesta <= 0 ? 0 : apuesta <= 5 ? 1 : apuesta <= 10 ? 2 : apuesta <= 25 ? 3 : apuesta <= 50 ? 4 : 5;
+    }
 
     private void colocar() {
         float d = ui.dp, w = getWidth(), h = getHeight();
@@ -75,61 +94,77 @@ final class JuegoLado extends View {
                 rCarta[i].set(x, y, x + cw, y + ch);
                 y += ch + hueco;
             }
-        } else {
-            boolean ayuda = ui.ayuda();
-            float paso = 2.5f * d, capas = 3 * paso;
-            float cw = Math.min(w - capas, 46 * d), ch = cw / JuegoUi.PROPORCION;
-            altoCuenta = Math.min(18 * d, cw * 0.44f);
-            float tamAyuda = ayuda ? Math.max(10f * d, altoCuenta * 0.72f) : 0f;
-            float bloque = ch + capas + 10 * d + altoCuenta + (ayuda ? 5 * d + tamAyuda * 0.78f : 0f);
-            if (bloque > h) {
-                float f = h / bloque;
-                cw *= f;
-                ch *= f;
-                altoCuenta *= f;
-                tamAyuda *= f;
-                bloque = h;
-            }
-            float y = (h - bloque) / 2f, x = (w - cw - capas) / 2f;
-            rMazo.set(x + capas, y, x + capas + cw, y + ch);
-            yCuenta = y + ch + capas + 10 * d + altoCuenta / 2f;
-            yAyuda = yCuenta + altoCuenta / 2f + (ayuda ? 5 * d + tamAyuda * 0.78f : 0f);
-            texto.setTextSize(tamAyuda);
+            return;
         }
+        // Las fichas, una sobre otra, y debajo la cantidad: todo junto y centrado en la columna
+        boolean ayuda = ui.ayuda();
+        int n = fichas(apuesta);
+        anchoFicha = Math.min(w - 2 * d, 40 * d);
+        gruesoFicha = Math.max(3.5f * d, anchoFicha * 0.15f);
+        float ry = anchoFicha * 0.19f;
+        float montonH = 2 * ry + n * gruesoFicha;
+        altoCifra = Math.min(15 * d, anchoFicha * 0.40f);
+        float anchoCifra = k.anchoNumero(cifra(), altoCifra);
+        if (anchoCifra > w && anchoCifra > 0f) {         // "$100" no cabe a su tamano en una columna estrecha: encoge
+            altoCifra *= w / anchoCifra;
+            anchoCifra = w;
+        }
+        float tamAyuda = ayuda ? Math.max(10f * d, altoCifra * 0.8f) : 0f;
+        float aire = 10 * d;
+        float bloque = montonH + aire + altoCifra + (ayuda ? 5 * d + tamAyuda * 0.78f : 0f);
+        float y = Math.max(0f, (h - bloque) / 2f), cx = w / 2f;
+        rFichas.set(cx - anchoFicha / 2f, y, cx + anchoFicha / 2f, y + montonH);
+        float yc = y + montonH + aire;
+        rCifra.set(cx - anchoCifra / 2f, yc, cx + anchoCifra / 2f, yc + altoCifra);
+        yAyuda = rCifra.bottom + (ayuda ? 5 * d + tamAyuda * 0.78f : 0f);
+        texto.setTextSize(tamAyuda);
     }
 
     @Override
     protected void onDraw(Canvas cv) {
-        if (p == null || getWidth() <= 0 || getHeight() <= 0) return;
+        if (getWidth() <= 0 || getHeight() <= 0) return;
         colocar();
         float d = ui.dp;
         if (que == MANO) {
+            if (p == null) return;
             for (int i = 0; i < rCarta.length; i++) {
                 if (p.usada(jugador, i)) k.hueco(cv, rCarta[i]);
                 else k.dorso(cv, rCarta[i]);
             }
             return;
         }
-        // El monton: unas cartas debajo, corridas hacia la izquierda y hacia abajo, y la de arriba de dorso
-        int quedan = cuenta(), n = capas(quedan);
-        float paso = 2.5f * d;
-        if (n == 0) {
-            k.hueco(cv, rMazo);
-        } else {
-            for (int i = n - 1; i >= 0; i--) {
-                r.set(rMazo);
-                r.offset(-i * paso, i * paso);
-                k.dorso(cv, r, i == 0);                  // solo la de arriba lleva su rombo
+        // Cada ficha: su canto (mas hondo) y su cara de arriba, del acento, con un aro por dentro. De abajo arriba
+        int n = fichas(apuesta);
+        float ry = anchoFicha * 0.19f, cx = getWidth() / 2f, rx = anchoFicha / 2f;
+        int cara = k.relleno | 0xFF000000, canto = AppPalette.blend(cara, 0xFF000000, 0.38f);
+        float g = Math.max(1f, 1.25f * d);
+        for (int i = 0; i < n; i++) {
+            float fy = rFichas.bottom - ry - (i + 1) * gruesoFicha;      // el centro de su cara de arriba
+            lleno.setColor(canto);
+            r.set(cx - rx, fy + gruesoFicha - ry, cx + rx, fy + gruesoFicha + ry);
+            cv.drawOval(r, lleno);
+            cv.drawRect(cx - rx, fy, cx + rx, fy + gruesoFicha, lleno);
+            lleno.setColor(cara);
+            r.set(cx - rx, fy - ry, cx + rx, fy + ry);
+            cv.drawOval(r, lleno);
+            // El borde de la cara, del acento como trazo (se recorta de la pagina tambien donde el relleno solo no llega)
+            trazo.setColor(k.acentoTrazo);
+            trazo.setStrokeWidth(g);
+            r.inset(g / 2f, g / 2f);
+            cv.drawOval(r, trazo);
+            if (i == n - 1) {
+                // La de arriba lleva su aro por dentro, de la tinta que va sobre el acento
+                trazo.setColor(AppPalette.alpha(k.sobreRelleno, 0xB0));
+                r.set(cx - rx * 0.56f, fy - ry * 0.56f, cx + rx * 0.56f, fy + ry * 0.56f);
+                cv.drawOval(r, trazo);
             }
         }
-        // Las que quedan, en cifras Aurebesh y, con la ayuda puesta, en cifras corrientes debajo
-        String s = String.valueOf(quedan);
-        float ancho = k.anchoNumero(s, altoCuenta), cx = getWidth() / 2f;
-        k.numero(cv, s, cx - ancho / 2f, yCuenta, altoCuenta, k.tinta);
+        // La cantidad, con el signo de los creditos; con la ayuda puesta, en cifras corrientes debajo
+        k.numero(cv, cifra(), rCifra.left, rCifra.centerY(), altoCifra, k.tinta);
         if (ui.ayuda()) {
             texto.setColor(k.tenue);
             texto.setTextAlign(Paint.Align.CENTER);
-            cv.drawText(s, cx, yAyuda, texto);
+            cv.drawText(String.valueOf(apuesta), cx, yAyuda, texto);
         }
     }
 }

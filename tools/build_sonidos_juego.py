@@ -24,7 +24,9 @@ para que no cansen en una sesion larga.
 
 Formato: WAV PCM de 16 bits, mono, 22050 Hz. Cada efecto empieza y acaba en cero (ataque de 3 a 5 ms y un fundido
 final) para que no chasquee, su pico no pasa de -9 dBFS y ninguno dura mas de 0,8 s; todos juntos, menos de 220 KB.
-Las notas graves llevan algunos armonicos: el altavoz de un telefono casi no da nada por debajo de 300 Hz.
+Las notas graves llevan algunos armonicos: el altavoz de un telefono casi no da nada por debajo de 300 Hz. Las de
+perder (pasarse, la ronda y la partida perdidas) son las mas graves y llevan mas que las demas: por el altavoz lo
+que se oye de ellas son esos armonicos, y con menos quedaban por debajo del toque de un boton.
 
 Como estos efectos no se pueden oir al generarlos, el guion los MIDE: duracion, pico, RMS, que empiezan y acaban
 en silencio, que no saturan, que su centroide espectral cae en el rango que le toca a cada uno, que las notas suben
@@ -237,10 +239,11 @@ def s_veinte(rng):
 
 
 def s_pasado(rng):
-    # Pasarse: el golpe y una nota muy grave
+    # Pasarse: el golpe y una nota muy grave, con mas armonicos que la de plantarse, que es menos grave: asi por el
+    # altavoz de un telefono las dos se oyen igual
     x = silencio(0.360)
     mezclar(x, toc(rng, 0.7, (200.0, 140.0, 0.050, 1.0)))
-    mezclar(x, nota(174.6, 0.330, 0.24, 0.55), 0.010, 1.00)
+    mezclar(x, nota(174.6, 0.330, 0.24, 1.00), 0.010, 1.00)
     return acabar(sala(x, 0.32, 0.10, 0.02), -14.0, 24.0)
 
 
@@ -253,9 +256,10 @@ def s_ronda_ganada(rng):
 
 
 def s_ronda_perdida(rng):
-    # Ronda perdida: una nota grave, con otra muy cerca que la oscurece
+    # Ronda perdida: una nota grave, con otra muy cerca que la oscurece. Mas armonicos que la quinta de la ronda
+    # ganada, que es mas aguda: asi por el altavoz de un telefono las dos se oyen igual
     x = silencio(0.440)
-    mezclar(x, nota(174.6, 0.420, 0.30, 0.50), 0.000, 1.00)
+    mezclar(x, nota(174.6, 0.420, 0.30, 1.20), 0.000, 1.00)
     mezclar(x, nota(207.7, 0.380, 0.26, 0.35), 0.000, 0.30)
     return acabar(sala(x, 0.34, 0.10, 0.02), -14.5, 30.0)
 
@@ -277,9 +281,10 @@ def s_partida_ganada(rng):
 
 
 def s_partida_perdida(rng):
-    # Partida perdida: una nota grave que se apaga despacio
+    # Partida perdida: una nota grave que se apaga despacio. Es la mas grave de todas (147 Hz) y la que mas armonicos
+    # lleva: por el altavoz no debe oirse menos que la ronda perdida
     x = silencio(0.780)
-    mezclar(x, nota(146.8, 0.770, 0.42, 0.60, sale=240.0), 0.000, 1.00)
+    mezclar(x, nota(146.8, 0.770, 0.42, 1.80, sale=240.0), 0.000, 1.00)
     mezclar(x, nota(174.6, 0.700, 0.36, 0.40, entra=40.0, sale=240.0), 0.000, 0.35)
     return acabar(x, -14.0, 50.0)
 
@@ -329,9 +334,11 @@ EFECTOS = (
     ("no", s_no, (0.15, 0.22), (120, 800), ((0.0, 0.19),), 0),
 )
 # Sonoridad aproximada (ver `sonoridad`): entre que valores debe caer cada efecto para que ninguno tape a los demas
-# ni se pierda. Este juego de efectos es flojo y grave a proposito (no debe cansar en una sesion larga), asi que por
-# el altavoz de un telefono las notas mas graves (ronda y partida perdidas) son las que menos se oyen.
-SONORIDAD = (-48.0, -24.0)
+# ni se pierda. Este juego de efectos es flojo y grave a proposito (no debe cansar en una sesion larga). Lo mas
+# discreto son los golpes (la carta, el boton, el "no se puede"): el suelo queda 3 dB por debajo del toque de un
+# boton (-41 dB) y el techo, 2 dB por encima de la compra, que es lo que mas se oye. Las notas de perder, las mas
+# graves, llegaron a quedar por el altavoz a -45 y -47 dB, por debajo de ese suelo: por eso llevan mas armonicos.
+SONORIDAD = (-44.0, -28.0)
 
 
 def nombre_archivo(nombre):
@@ -420,6 +427,8 @@ def sonoridad(muestras, sr, ventana_ms=50.0):
     """
     Sonoridad aproximada, en dB respecto al fondo de escala: el RMS de los 50 ms mas fuertes de la senal pasada por
     la curva A y por el modelo de altavoz pequeno. Sirve para comparar unos efectos con otros, no como medida absoluta.
+    La ventana es siempre de 50 ms: un efecto mas corto (el toque de un boton, 30 ms) se mide con silencio detras,
+    no con una ventana a su medida, que lo haria parecer mas fuerte de lo que se oye.
     """
     n = 1
     while n < len(muestras):
@@ -434,7 +443,8 @@ def sonoridad(muestras, sr, ventana_ms=50.0):
         im[k] = -im[k] * g                       # conjugado: otra FFT y ya es la inversa (sin dividir por n)
     fft(re, im)
     y = [v / n for v in re[:len(muestras)]]
-    w = min(len(y), int(sr * ventana_ms / 1000.0))
+    w = int(sr * ventana_ms / 1000.0)
+    y = y + [0.0] * (w - len(y))
     suma = sum(v * v for v in y[:w])
     mejor = suma
     for i in range(w, len(y)):

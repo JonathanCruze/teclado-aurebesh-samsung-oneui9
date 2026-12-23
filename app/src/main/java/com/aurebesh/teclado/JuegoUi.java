@@ -247,7 +247,7 @@ final class JuegoUi {
     }
 
     /** Alto, en dp, de la pastilla de un {@link #botonPastilla}: la vista mide 48 para el dedo y la pastilla va centrada. */
-    static final int PASTILLA_DP = 34;
+    static final int PASTILLA_DP = 28;
 
     /**
      * Un boton pequeno con forma de pastilla de cristal, para una accion apartada (abandonar la partida): se ve que
@@ -256,13 +256,13 @@ final class JuegoUi {
      * quedar a la altura de lo que tenga al lado).
      */
     TextView botonPastilla(CharSequence s, int bajaDp) {
-        TextView t = texto(s, 14, k.tintaCarta(JuegoCristal.NEUTRA), true);
+        TextView t = texto(s, 13, k.tintaCarta(JuegoCristal.NEUTRA), true);
         t.setTypeface(medio);
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(px(48));
         t.setMinWidth(px(48));
         int borde = (px(48) - px(PASTILLA_DP)) / 2, baja = px(Math.max(0, Math.min(bajaDp, 7)));
-        t.setPadding(px(14), 2 * baja, px(14), 0);       // el rotulo, en el centro de la pastilla y no de la vista
+        t.setPadding(px(12), 2 * baja, px(12), 0);       // el rotulo, en el centro de la pastilla y no de la vista
         t.setBackground(new InsetDrawable(conOnda(k.vidrio(px(PASTILLA_DP) / 2f, k.cartaNeutra, false), px(PASTILLA_DP) / 2f),
                 0, borde + baja, 0, borde - baja));
         comoBoton(t);

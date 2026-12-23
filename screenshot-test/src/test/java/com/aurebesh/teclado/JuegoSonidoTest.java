@@ -937,6 +937,64 @@ public class JuegoSonidoTest {
         assertEquals("solo los trece", JuegoSonido.CUANTOS, n);
     }
 
+    /**
+     * Lo que queda de un efecto por el altavoz de un telefono, a ojo: dos pasos altos de segundo orden a 500 Hz, uno
+     * tras otro (el altavoz, que casi no da graves, y el oido, que a poco volumen los oye menos) y, de eso, el RMS de
+     * los 50 ms mas fuertes, en dB respecto al fondo de escala. Sirve para comparar unos efectos con otros.
+     */
+    private static double porAltavoz(short[] x, int hz) {
+        double w0 = 2 * Math.PI * 500.0 / hz, cos = Math.cos(w0), alfa = Math.sin(w0) / Math.sqrt(2.0), a0 = 1 + alfa;
+        double b0 = (1 + cos) / 2 / a0, b1 = -(1 + cos) / a0, a1 = -2 * cos / a0, a2 = (1 - alfa) / a0;
+        int w = hz / 20;
+        double[] y = new double[x.length + 2 * w];
+        for (int i = 0; i < x.length; i++) y[i] = x[i];
+        for (int vez = 0; vez < 2; vez++) {
+            double x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+            for (int i = 0; i < y.length; i++) {
+                double v = b0 * y[i] + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2;
+                x2 = x1;
+                x1 = y[i];
+                y2 = y1;
+                y1 = v;
+                y[i] = v;
+            }
+        }
+        double suma = 0;
+        for (int i = 0; i < w; i++) suma += y[i] * y[i];
+        double mejor = suma;
+        for (int i = w; i < y.length; i++) {
+            suma += y[i] * y[i] - y[i - w] * y[i - w];
+            mejor = Math.max(mejor, suma);
+        }
+        return 20 * Math.log10(Math.sqrt(mejor / w) / 32768.0);
+    }
+
+    /**
+     * Por el altavoz de un telefono, que casi no da graves, perder no puede oirse menos que ganar. Las notas de
+     * perder son las mas graves del juego y lo que llega de ellas son sus armonicos: con pocos, la partida perdida
+     * quedaba casi 9 dB por debajo de la ganada, y mas de 6 por debajo del toque de un boton, que es un golpe minimo.
+     */
+    @Test
+    public void porElAltavozDelTelefonoPerderNoSeOyeMenosQueGanar() throws Exception {
+        double[] nivel = new double[JuegoSonido.CUANTOS];
+        for (int i = 0; i < nivel.length; i++) {
+            int[] hz = new int[1];
+            nivel[i] = porAltavoz(leer(wav(i), hz), hz[0]);
+        }
+        // Cada nota de perder, como mucho 2 dB por debajo de su pareja: pasarse y plantarse, la ronda, la partida
+        int[][] parejas = {{PASADO, PLANTARSE}, {RONDA_PERDIDA, RONDA_GANADA}, {PARTIDA_PERDIDA, PARTIDA_GANADA}};
+        for (int[] par : parejas) {
+            assertTrue(JuegoSonido.nombre(par[0]) + " queda por el altavoz a " + nivel[par[0]] + " dB y " + JuegoSonido.nombre(par[1]) + " a " + nivel[par[1]],
+                    nivel[par[0]] >= nivel[par[1]] - 2.0);
+        }
+        // Y ninguna nota se pierde por debajo de lo mas discreto del juego, que son los golpes (la carta, el boton, el "no se puede")
+        for (int i = 0; i < nivel.length; i++) {
+            if (i == CARTA || i == TOQUE || i == NO) continue;
+            assertTrue(JuegoSonido.nombre(i) + " queda por el altavoz a " + nivel[i] + " dB y el toque de un boton a " + nivel[TOQUE],
+                    nivel[i] >= nivel[TOQUE] - 3.0);
+        }
+    }
+
     /** El guion sintetiza los efectos sin azar suelto: ejecutarlo de nuevo da los mismos bytes, y sus medidas pasan. */
     @Test
     public void elGuionVuelveAProducirLosMismosBytes() throws Exception {

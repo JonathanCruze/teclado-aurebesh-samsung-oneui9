@@ -296,22 +296,29 @@ public class JuegoMesaTest {
                 int fuera = bt.getPixel(Math.round(r.centerX()), Math.round(Math.max(0, r.top - 3 * dp)));
                 assertTrue("el aro del punto se ve", distancia(borde, fuera) > 25);
                 if (i > 0) {
-                    // Se rellenan desde el nombre: en dos filas (los paneles uno encima del otro), los dos de izquierda a derecha
+                    // Se rellenan desde fuera hacia el centro: el primero del jugador es el de mas a la izquierda; el del oponente, el de mas a la derecha
                     RectF anterior = m.tanteo.rectPunto(j, i - 1);
-                    assertTrue(m.tanteo.apilado());
-                    assertTrue(r.left >= anterior.right + 3 * dp);
+                    if (j == H) assertTrue(r.left >= anterior.right + 3 * dp);
+                    else assertTrue(r.right <= anterior.left - 3 * dp);
                 }
             }
         }
-        assertTrue("los puntos del oponente, en la fila de arriba; los del jugador, en la de abajo (como sus paneles)",
-                m.tanteo.rectPunto(EL, 0).bottom <= m.tanteo.rectPunto(H, 0).top && m.tanteo.rectPunto(EL, 0).centerY() < m.tanteo.getHeight() / 2f
-                        && m.tanteo.rectPunto(H, 0).centerY() > m.tanteo.getHeight() / 2f);
-        // Los nombres, delante de sus puntos y escritos en Aurebesh
+        assertTrue("los puntos del jugador, a la izquierda del centro; los del oponente, a la derecha",
+                m.tanteo.rectPunto(H, JuegoTanteo.PUNTOS - 1).right < m.tanteo.getWidth() / 2f && m.tanteo.rectPunto(EL, JuegoTanteo.PUNTOS - 1).left > m.tanteo.getWidth() / 2f);
+        assertEquals("todos en una fila", m.tanteo.rectPunto(H, 0).centerY(), m.tanteo.rectPunto(EL, 0).centerY(), 0.5f);
+        // Los nombres, escritos en Aurebesh y fuera de la fila: el del oponente encima de sus puntos (del lado de su
+        // panel, que esta arriba) y el del jugador debajo de los suyos
         assertEquals(app.getString(R.string.juego_tu), m.tanteo.nombre(H));
         assertEquals(JuegoRival.nombre(app), m.tanteo.nombre(EL));
+        assertTrue(m.tanteo.escalonado());
         RectF nh = m.tanteo.rectNombre(H), ne = m.tanteo.rectNombre(EL);
-        assertTrue("el nombre del jugador acaba antes de sus puntos", nh.right <= m.tanteo.rectPunto(H, 0).left - 6 * dp && nh.left >= 0);
-        assertTrue("y el del oponente, antes de los suyos", ne.right <= m.tanteo.rectPunto(EL, 0).left - 6 * dp && ne.left >= 0);
+        RectF ph0 = m.tanteo.rectPunto(H, 0), phN = m.tanteo.rectPunto(H, JuegoTanteo.PUNTOS - 1);
+        RectF pe0 = m.tanteo.rectPunto(EL, 0), peN = m.tanteo.rectPunto(EL, JuegoTanteo.PUNTOS - 1);
+        assertTrue("el nombre del oponente, encima de sus puntos", ne.bottom <= pe0.top - 2 * dp && ne.top >= -0.5f);
+        assertEquals("y centrado con ellos", (pe0.centerX() + peN.centerX()) / 2f, ne.centerX(), 1f);
+        assertTrue("el del jugador, debajo de los suyos", nh.top >= ph0.bottom + 2 * dp && nh.bottom <= m.tanteo.getHeight() + 0.5f);
+        assertEquals("y centrado con ellos", (ph0.centerX() + phN.centerX()) / 2f, nh.centerX(), 1f);
+        assertTrue("los dos caben en la vista", ne.left >= 0 && ne.right <= m.tanteo.getWidth() && nh.left >= 0 && nh.right <= m.tanteo.getWidth());
         assertTrue("letra de " + nh.height() / dp + " dp", nh.height() >= 8 * dp && ne.height() >= 8 * dp);
     }
 

@@ -146,8 +146,11 @@ final class JuegoCristal {
     final int bienLleno;         // lo que sale bien como relleno de una marca (20, ganaste): opaco
     final int sobreBien;         // lo escrito sobre ese relleno (>= 4,5:1)
 
-    /** El signo de los creditos, para escribirlo junto a una cifra con {@link #numero}: va delante del numero. */
-    static final char CREDITOS = '\u00a4';
+    /**
+     * El signo de los creditos, para escribirlo junto a una cifra con {@link #numero} (va delante del numero): es el
+     * de la tecla "$" del teclado, con su mismo glifo Aurebesh.
+     */
+    static final char CREDITOS = '$';
 
     final Typeface medio, negrita;
 
@@ -1057,7 +1060,8 @@ final class JuegoCristal {
 
     // ------------------------------------------------------------------ numeros en Aurebesh
 
-    private static boolean esCifra(char ch) { return ch >= '0' && ch <= '9'; }
+    /** Lo que se escribe con un glifo del teclado: las cifras y el signo de los creditos. */
+    private static boolean esCifra(char ch) { return (ch >= '0' && ch <= '9') || ch == CREDITOS; }
 
     /** Ancho, en multiplos del alto visible, de un signo dibujado a mano; 0 si no es uno de ellos. */
     private static float anchoSigno(char ch) {
@@ -1065,7 +1069,6 @@ final class JuegoCristal {
             case '+': case '\u2212': case '-': case '\u00b1': return 0.66f;
             case '\u00d7': case 'x': return 0.56f;
             case '/': return 0.50f;
-            case CREDITOS: return 0.60f;
             case ' ': return 0.36f;
             default: return 0f;
         }
@@ -1073,7 +1076,7 @@ final class JuegoCristal {
 
     /**
      * Ancho en px de un numero suelto escrito con las cifras Aurebesh de {@code alto} px de alto visible. Admite
-     * cifras, los signos + − ± × /, el de los creditos ({@link #CREDITOS}) y espacio; lo demas se ignora.
+     * cifras, el signo de los creditos ({@link #CREDITOS}), los signos + − ± × / y espacio; lo demas se ignora.
      */
     float anchoNumero(CharSequence s, float alto) {
         float u = alto / CIFRA_ALTO, x = 0f, fin = 0f;
@@ -1233,18 +1236,6 @@ final class JuegoCristal {
                 trazo.setStrokeWidth(g);
                 cv.drawLine(x + a * 0.12f, cy + alto / 2f, x + a * 0.88f, cy - alto / 2f, trazo);
                 break;
-            case CREDITOS: {
-                // El signo de los creditos: una C de trazo recto, como las cifras, cruzada de arriba abajo por dos
-                // barras finas que sobresalen (como las de tantas monedas)
-                float alt = alto * 0.74f, arriba = cy - alt / 2f, abajo = cy + alt / 2f;
-                cv.drawRect(x, arriba, x + a, arriba + g, lleno);
-                cv.drawRect(x, abajo - g, x + a, abajo, lleno);
-                cv.drawRect(x, arriba, x + g, abajo, lleno);
-                float fina = Math.max(1f, g * 0.62f), b1 = x + a * 0.46f, b2 = x + a * 0.76f;
-                cv.drawRect(b1 - fina / 2f, cy - alto / 2f, b1 + fina / 2f, cy + alto / 2f, lleno);
-                cv.drawRect(b2 - fina / 2f, cy - alto / 2f, b2 + fina / 2f, cy + alto / 2f, lleno);
-                break;
-            }
             default:
                 break;
         }

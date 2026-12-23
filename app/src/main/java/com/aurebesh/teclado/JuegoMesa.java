@@ -81,7 +81,7 @@ final class JuegoMesa extends ViewGroup {
     final JuegoTanteo tanteo;
     /**
      * Lo que va al lado de cada panel en vertical, en la columna que deja libre: junto al del oponente, su mano
-     * boca abajo; junto al del jugador, su mazo con las cartas que le quedan.
+     * boca abajo; junto al del jugador, la apuesta, en fichas (entonces la barra no la repite).
      */
     final JuegoLado[] lado = new JuegoLado[2];
     private final Rect[] rLado = {new Rect(), new Rect()};
@@ -175,14 +175,16 @@ final class JuegoMesa extends ViewGroup {
         panel[YO].partida(p, c.getString(R.string.juego_tu));
         addView(panel[YO]);
         lado[EL] = new JuegoLado(ui, JuegoLado.MANO, EL);
-        lado[YO] = new JuegoLado(ui, JuegoLado.MAZO, YO);
+        lado[YO] = new JuegoLado(ui, JuegoLado.APUESTA, YO);
+        lado[YO].apuesta(apuesta);
         for (int j = 0; j < 2; j++) {
             lado[j].partida(p);
             addView(lado[j]);
         }
-        // La mano del oponente ya la cuenta la descripcion de su panel; el mazo del jugador lleva la suya
+        // La mano del oponente ya la cuenta la descripcion de su panel; la apuesta lleva la suya
         lado[EL].setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         lado[YO].setFocusable(true);
+        lado[YO].setContentDescription(c.getString(R.string.juego_titulo_apuesta, apuesta));
         tanteo = new JuegoTanteo(ui);
         tanteo.nombres(c.getString(R.string.juego_tu), rival);
         tanteo.fijar(p.rondasGanadas(YO), p.rondasGanadas(EL));
@@ -714,7 +716,6 @@ final class JuegoMesa extends ViewGroup {
             panel[j].setContentDescription(describir(j, delante != j ? 0 : acabada ? (j == YO ? R.string.juego_a11y_ganaste : R.string.juego_a11y_gano)
                     : j == YO ? R.string.juego_a11y_delante_tu : R.string.juego_a11y_delante));
         }
-        lado[YO].setContentDescription(c.getString(R.string.juego_a11y_mazo, p.enMazo(YO)));
         tanteo.poner(p.rondasGanadas(YO), p.rondasGanadas(EL));
         tanteo.setContentDescription(c.getString(R.string.juego_rondas_marcador, p.rondasGanadas(YO), rival, p.rondasGanadas(EL)));
 
@@ -854,7 +855,9 @@ final class JuegoMesa extends ViewGroup {
     /** Cuanto baja, en dp, la pastilla de "Abandonar" dentro de su vista (ver {@link JuegoUi#botonPastilla}). */
     static final int ABANDONAR_BAJA_DP = 6;
     /** Tamano de letra de "Abandonar", en sp, y el mas pequeno al que encoge si la barra no da para mas. */
-    private static final float ABANDONAR_SP = 14f, ABANDONAR_MIN_SP = 10f;
+    private static final float ABANDONAR_SP = 13f, ABANDONAR_MIN_SP = 10f;
+    /** El aire a cada lado del rotulo de "Abandonar" dentro de su pastilla, en dp: el mismo en todas las pantallas. */
+    static final int ABANDONAR_RELLENO_DP = 12;
     /**
      * Respiros de la barra, de holgados a apretados, en dp: antes de la ronda, antes de la apuesta y a cada lado
      * del rotulo de abandonar.
@@ -875,29 +878,34 @@ final class JuegoMesa extends ViewGroup {
         android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
         float normal = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, ABANDONAR_SP, dm);
         float minimo = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, ABANDONAR_MIN_SP, dm);
-        int sitio = w - barra.getPaddingLeft() - barra.getPaddingRight() - ui.px(48) - datoRonda.getMeasuredWidth() - datoApuesta.getMeasuredWidth()
-                - ui.px(ABANDONAR_APARTE_DP);
+        boolean conApuesta = datoApuesta.getVisibility() != GONE;
+        int sitio = w - barra.getPaddingLeft() - barra.getPaddingRight() - ui.px(48) - datoRonda.getMeasuredWidth()
+                - (conApuesta ? datoApuesta.getMeasuredWidth() : 0) - ui.px(ABANDONAR_APARTE_DP);
         android.graphics.Paint pincel = new android.graphics.Paint(abandonar.getPaint());
         pincel.setTextSize(normal);
         float texto = pincel.measureText(abandonar.getText().toString());
         int[] respiros = BARRA_RESPIROS[BARRA_RESPIROS.length - 1];
         for (int i = 0; i < BARRA_RESPIROS.length; i++) {
             int[] r = BARRA_RESPIROS[i];
-            if (ui.px(r[0]) + ui.px(r[1]) + 2 * ui.px(r[2] + 4) + Math.ceil(texto) + 1 <= sitio) {
+            if (ui.px(r[0]) + (conApuesta ? ui.px(r[1]) : 0) + 2 * ui.px(rellenoAbandonar(r)) + Math.ceil(texto) + 1 <= sitio) {
                 respiros = r;
                 break;
             }
         }
-        float hueco = sitio - ui.px(respiros[0]) - ui.px(respiros[1]) - 2 * ui.px(respiros[2] + 4) - 1;
+        float hueco = sitio - ui.px(respiros[0]) - (conApuesta ? ui.px(respiros[1]) : 0) - 2 * ui.px(rellenoAbandonar(respiros)) - 1;
         float px = normal;
         if (texto > hueco && texto > 0) px = Math.max(minimo, (float) Math.floor(px * hueco / texto * 2f) / 2f);
         ((LinearLayout.LayoutParams) datoRonda.getLayoutParams()).leftMargin = ui.px(respiros[0]);
         ((LinearLayout.LayoutParams) datoApuesta.getLayoutParams()).leftMargin = ui.px(respiros[1]);
-        // Dentro de la pastilla el rotulo lleva algo mas de aire que el respiro de la barra
-        int lado = ui.px(respiros[2] + 4);
+        // Dentro de la pastilla el rotulo lleva siempre el mismo aire (la pastilla no engorda donde sobra sitio); solo
+        // en una barra muy justa lleva algo menos
+        int lado = ui.px(rellenoAbandonar(respiros));
         if (abandonar.getPaddingLeft() != lado) abandonar.setPadding(lado, abandonar.getPaddingTop(), lado, 0);
         if (abandonar.getTextSize() != px) abandonar.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px);
     }
+
+    /** El aire, en dp, a cada lado del rotulo de "Abandonar" dentro de su pastilla con esos respiros de la barra. */
+    private static int rellenoAbandonar(int[] respiros) { return Math.min(ABANDONAR_RELLENO_DP, respiros[2] + 4); }
 
     private static void medir(View v, int w, int h) {
         v.measure(MeasureSpec.makeMeasureSpec(Math.max(0, w), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(Math.max(0, h), MeasureSpec.EXACTLY));
@@ -961,8 +969,6 @@ final class JuegoMesa extends ViewGroup {
         // Con poco alto la barra se queda en 52 dp: lo justo para que la pastilla del marcador (acaba a 51 dp) no pise el panel
         boolean bajo = h < ui.px(480);
         int barraH = ui.px(bajo ? 52 : 56);
-        ajustarBarra(w);
-        medir(barra, w, barraH);
         rBarra.set(0, 0, w, barraH);
         int abajo = ui.px(bajo ? 6 : 12);
 
@@ -987,8 +993,13 @@ final class JuegoMesa extends ViewGroup {
         if (ancha && h < ui.px(600)) medirApaisada(w, h, lado, barraH, abajo);
         else if (ancha) medirDesplegada(w, h, lado, barraH, abajo);
         else medirVertical(w, h, lado, barraH, abajo);
-        // El tanteo va como los paneles: en dos filas si estan uno encima del otro
-        tanteo.apilado(!pareados && !rTanteo.isEmpty());
+        // Con los paneles uno encima del otro, los nombres del tanteo salen de la fila: cada uno, del lado de su panel
+        tanteo.escalonado(!pareados && !rTanteo.isEmpty());
+        // La apuesta se dice una sola vez: si va en fichas junto al panel del jugador, la barra no la lleva
+        int verApuesta = rLado[YO].isEmpty() ? VISIBLE : GONE;
+        if (datoApuesta.getVisibility() != verApuesta) datoApuesta.setVisibility(verApuesta);
+        ajustarBarra(w);
+        medir(barra, w, barraH);
         if (pareados && ancha) tanteoEnLaBarra(w, barraH);
         for (int j = 0; j < 2; j++) medir(this.lado[j], rLado[j].width(), rLado[j].height());
 
@@ -1064,8 +1075,8 @@ final class JuegoMesa extends ViewGroup {
      * menos de {@link #LADO_MIN_DP} dp de columna no se ponen (y el panel del oponente lleva su mano dentro).
      */
     static final int LADO_HUECO_DP = 8, LADO_MIN_DP = 26;
-    /** Alto del tanteo entre los dos paneles, en dp: en dos filas (el oponente arriba y el jugador abajo); y con poco alto. */
-    static final int TANTEO_DP = 50, TANTEO_BAJO_DP = 40;
+    /** Alto del tanteo entre los dos paneles, en dp: la fila de puntos con el nombre del oponente encima de los suyos y el del jugador debajo; y con poco alto. */
+    static final int TANTEO_DP = 60, TANTEO_BAJO_DP = 48;
     /**
      * En una pantalla ancha pero algo mas alta que ancha, cuanto mayores tienen que salir las cartas de la rejilla
      * con los paneles juntos para preferirlos a los apilados (que aprovechan mejor el alto).

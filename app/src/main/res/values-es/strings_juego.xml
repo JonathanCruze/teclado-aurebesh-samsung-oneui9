@@ -105,7 +105,6 @@
     <string name="juego_a11y_zona">%1$s: %2$d; cartas en la mesa, %3$d; rondas ganadas, %4$d.</string>
     <string name="juego_a11y_cartas">Cartas: %1$s.</string>
     <string name="juego_a11y_mano_rival">Cartas de mano que le quedan: %1$d.</string>
-    <string name="juego_a11y_mazo">Tu mazo. Cartas que te quedan por robar en esta ronda: %1$d.</string>
 
     <!-- Tienda -->
     <string name="juego_tienda_tienes">Tienes %1$d</string>
