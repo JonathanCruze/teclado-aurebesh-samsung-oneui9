@@ -56,7 +56,14 @@ final class JuegoPantalla extends FrameLayout {
     static Random azarFijo;
 
     final Activity actividad;
-    final JuegoUi ui;
+    /** Con lo que pinta todo el juego: la paleta de la app o, con el modo chill encendido, la suya (se cambia al encenderlo o apagarlo). */
+    JuegoUi ui;
+    private final AppPalette palApp;
+    private boolean chill;
+    /** Lo que avisa al paginador de que el juego ha cambiado de paleta (su marcador y las barras del sistema van con ella). */
+    Runnable alCambiarAspecto;
+    /** Lo que avisa al paginador de que la mesa del modo chill se apaga o vuelve: su marcador se apaga con ella. */
+    Runnable alDormirse;
     private final Context c;
     private int pantalla = -1;
     private boolean visible;
@@ -82,12 +89,17 @@ final class JuegoPantalla extends FrameLayout {
     /** El interruptor del sonido: la fila entera es lo que se toca (y lo que lee un lector de pantalla). */
     View filaSonido;
     Switch sonido;
+    /** El interruptor del modo chill, igual: la fila es lo que se toca. */
+    View filaChill;
+    Switch interruptorChill;
 
     JuegoPantalla(Activity a, AppPalette pal, Bundle estado) {
         super(a);
         actividad = a;
         c = a;
-        ui = new JuegoUi(a, pal);
+        palApp = pal;
+        chill = JuegoBanco.chill(a);
+        ui = new JuegoUi(a, chill ? new AppPalette(Themes.CHILL) : pal);
         setBackground(ui.k.fondoPagina());
         JuegoUi.pararToques(this);                       // los toques no atraviesan hasta la pagina de debajo
         if (Build.VERSION.SDK_INT >= 28) setAccessibilityPaneTitle(a.getString(R.string.juego_nombre));
@@ -112,6 +124,58 @@ final class JuegoPantalla extends FrameLayout {
             mazoPendiente = estado.getString(ESTADO_MAZO);
         }
         mostrar(cual);
+    }
+
+    // ------------------------------------------------------------------ modo chill
+
+    /** True con el modo chill encendido: el juego entero se pinta con su paleta, oscura y calida. */
+    boolean chill() { return chill; }
+
+    /** Cuanto de apagada esta la mesa del modo chill, de 0 a 1 (0 si no hay mesa puesta). */
+    float sueno() { return mesa == null ? 0f : mesa.sueno(); }
+
+    /** La mesa avisa de que se apaga un poco mas, o de que vuelve. */
+    void suenoCambia() {
+        if (alDormirse != null) alDormirse.run();
+    }
+
+    /**
+     * Enciende o apaga el modo chill: lo guarda, cambia la paleta de todo el juego (y avisa al paginador, por su
+     * marcador y las barras del sistema), deja el sonido como lo tenga ese modo y vuelve a pintar la pantalla puesta.
+     */
+    void ponerChill(boolean si) {
+        if (chill == si) return;
+        JuegoBanco.ponerChill(c, si);
+        chill = si;
+        ui = new JuegoUi(actividad, chill ? new AppPalette(Themes.CHILL) : palApp);
+        setBackground(ui.k.fondoPagina());
+        if (alCambiarAspecto != null) alCambiarAspecto.run();
+        JuegoSonido.callar();                            // cada modo tiene su sonido: lo que sonaba del otro, calla
+        JuegoSonido.aLaVista(actividad, visible);
+        mostrar(pantalla < 0 ? VESTIBULO : pantalla);
+    }
+
+    /** Empieza una partida sin apuesta (la del modo chill) y abre la mesa. Devuelve false si hay una apuesta en juego. */
+    boolean empezarLibre() {
+        JuegoPartida p = JuegoBanco.empezarLibre(c, azarFijo != null ? azarFijo : new Random());
+        if (p == null) {
+            mostrar(JuegoBanco.partidaEnCurso(c) != null ? MESA : VESTIBULO);
+            return false;
+        }
+        mostrar(MESA);
+        return true;
+    }
+
+    /**
+     * En modo chill, acabada una partida empieza otra sola, sin pasar por el vestibulo. Si el modo ya no esta puesto
+     * (o no se puede empezar), se vuelve al vestibulo como siempre.
+     */
+    void otraPartidaChill() {
+        if (!chill || JuegoBanco.enJuego(c)) {
+            mostrar(VESTIBULO);
+            return;
+        }
+        if (empezarLibre()) announceForAccessibility(c.getString(R.string.juego_chill_otra));
     }
 
     // ------------------------------------------------------------------ lo que usa el paginador
@@ -189,6 +253,7 @@ final class JuegoPantalla extends FrameLayout {
     void mostrar(int cual) {
         if (cual != VESTIBULO) rescateSinDecir = false;      // al salir del vestibulo, el aviso del rescate ya esta dicho
         reglasDesdeMesa = false;
+        boolean dormia = sueno() > 0f;
         if (mesa != null) mesa.parar();
         JuegoSonido.callar();                            // al cambiar de pantalla no queda ningun sonido esperando turno
         removeAllViews();
@@ -234,6 +299,7 @@ final class JuegoPantalla extends FrameLayout {
         if (Build.VERSION.SDK_INT >= 28) setAccessibilityPaneTitle(titulo);
         if (cambia && visible) announceForAccessibility(titulo);
         if (visible && mesa != null) mesa.arrancar();
+        if (dormia) suenoCambia();                       // la mesa que se apagaba ya no esta: el marcador vuelve
     }
 
     /** Empieza una partida con esa apuesta y abre la mesa. Devuelve false si esa apuesta no se puede hacer ahora. */
@@ -255,6 +321,13 @@ final class JuegoPantalla extends FrameLayout {
 
     /** Pregunta antes de abandonar la partida en curso (se pierde la apuesta) y, si se confirma, la abandona. */
     void confirmarAbandono(final JuegoPartida p) {
+        if (JuegoBanco.libre(c)) {
+            // Una partida sin apuesta no tiene nada que perder: se deja sin preguntar
+            if (mesa != null) mesa.parar();
+            JuegoBanco.cerrarLibre(c);
+            mostrar(VESTIBULO);
+            return;
+        }
         final int enJuego = JuegoBanco.apuestaEnCurso(c);
         ui.pal.dialog(c)
                 .setTitle(R.string.juego_abandonar_titulo)
@@ -404,7 +477,7 @@ final class JuegoPantalla extends FrameLayout {
         cab.addView(ui.texto(c.getString(R.string.juego_lema), 15, k.tenue, false), ui.bloque(6));
         col.addView(cab, ui.bloque(0));
 
-        // Creditos y marcador de partidas
+        // Creditos y marcador de partidas (en modo chill no hay nada en juego: no se ensenan)
         LinearLayout banco = ui.panel();
         banco.setOrientation(LinearLayout.HORIZONTAL);
         banco.setGravity(Gravity.CENTER_VERTICAL);
@@ -431,7 +504,7 @@ final class JuegoPantalla extends FrameLayout {
         LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(JuegoUi.WRAP, JuegoUi.WRAP);
         pp.leftMargin = ui.px(18);
         banco.addView(perdidas, pp);
-        col.addView(banco, ui.bloque(8));
+        if (!chill) col.addView(banco, ui.bloque(8));
 
         // Jugar: la partida a medias, la apuesta nueva o el aviso de que no quedan creditos
         final JuegoPartida enCurso = JuegoBanco.partidaEnCurso(c);
@@ -440,8 +513,11 @@ final class JuegoPantalla extends FrameLayout {
         if (enCurso != null) {
             int enJuego = JuegoBanco.apuestaEnCurso(c);
             juego.addView(ui.texto(c.getString(R.string.juego_en_curso_titulo), 17, k.tinta, true), ui.bloque(0));
-            juego.addView(ui.texto(c.getString(R.string.juego_en_curso, nivel(c, enCurso.nivel()), enJuego,
-                    enCurso.rondasGanadas(JuegoPartida.HUMANO), enCurso.rondasGanadas(JuegoPartida.RIVAL)), 14, k.tenue, false), ui.bloque(4));
+            String resumen = JuegoBanco.libre(c)
+                    ? c.getString(R.string.juego_chill_en_curso, enCurso.rondasGanadas(JuegoPartida.HUMANO), enCurso.rondasGanadas(JuegoPartida.RIVAL))
+                    : c.getString(R.string.juego_en_curso, nivel(c, enCurso.nivel()), enJuego,
+                            enCurso.rondasGanadas(JuegoPartida.HUMANO), enCurso.rondasGanadas(JuegoPartida.RIVAL));
+            juego.addView(ui.texto(resumen, 14, k.tenue, false), ui.bloque(4));
             continuar = ui.boton(c.getString(R.string.juego_continuar_partida), true);
             continuar.setOnClickListener(new OnClickListener() {
                 @Override public void onClick(View v) {
@@ -456,6 +532,21 @@ final class JuegoPantalla extends FrameLayout {
                 @Override public void onClick(View v) { confirmarAbandono(enCurso); }
             });
             juego.addView(abandonar, ui.bloque(4));
+        } else if (chill) {
+            // Modo chill: una partida tranquila, sin apuesta que elegir
+            juego.addView(ui.texto(c.getString(R.string.juego_chill_titulo), 17, k.tinta, true), ui.bloque(0));
+            TextView calma = ui.texto(c.getString(R.string.juego_chill_texto), 14, k.tenue, false);
+            calma.setLineSpacing(0, 1.25f);
+            juego.addView(calma, ui.bloque(6));
+            jugar = ui.boton(c.getString(R.string.juego_jugar), true);
+            jugar.setContentDescription(c.getString(R.string.juego_chill_jugar_a11y));
+            jugar.setOnClickListener(new OnClickListener() {
+                @Override public void onClick(View v) {
+                    JuegoSonido.tocar(c, JuegoSonido.TOQUE);
+                    empezarLibre();
+                }
+            });
+            juego.addView(jugar, ui.bloque(14));
         } else {
             if (repuestos) {
                 // Se quedo sin creditos y se acaban de reponer solos: se dice una vez, encima de la apuesta
@@ -516,15 +607,20 @@ final class JuegoPantalla extends FrameLayout {
         }
         col.addView(juego, ui.bloque(12));
 
-        // Mazo, tienda y reglas
+        // El modo chill, el mazo, la tienda (con creditos en juego: en modo chill no) y las reglas
         LinearLayout lista = ui.panel();
         ui.dentro(lista, 0, 4, 0, 4);
+        filaChill = interruptorChill(lista);
+        separador(lista);
         int compradas = JuegoBanco.compradas(c).size();
         filaMazo = enlace(lista, c.getString(R.string.juego_mazo),
                 c.getResources().getQuantityString(R.plurals.juego_mazo_resumen, compradas, compradas), MAZO);
         separador(lista);
-        filaTienda = enlace(lista, c.getString(R.string.juego_tienda), c.getString(R.string.juego_tienda_resumen, JuegoBanco.PRECIO_RESTA, JuegoBanco.PRECIO_DOBLE), TIENDA);
-        separador(lista);
+        filaTienda = null;
+        if (!chill) {
+            filaTienda = enlace(lista, c.getString(R.string.juego_tienda), c.getString(R.string.juego_tienda_resumen, JuegoBanco.PRECIO_RESTA, JuegoBanco.PRECIO_DOBLE), TIENDA);
+            separador(lista);
+        }
         filaReglas = enlace(lista, c.getString(R.string.juego_reglas), c.getString(R.string.juego_reglas_resumen), REGLAS);
         separador(lista);
         filaSonido = interruptorSonido(lista);
@@ -583,6 +679,54 @@ final class JuegoPantalla extends FrameLayout {
      * entera; el interruptor solo ensena el estado. Para un lector de pantalla la fila es un interruptor con nombre
      * ("Sonido. Efectos al jugar, sin musica") y estado, y al cambiarlo se anuncia como queda.
      */
+    /**
+     * La fila del modo chill: titulo, resumen y su interruptor. Se toca la fila entera; al cambiarlo, el juego
+     * entero cambia de paleta en el acto.
+     */
+    private View interruptorChill(LinearLayout parent) {
+        final String titulo = c.getString(R.string.juego_chill);
+        String resumen = c.getString(R.string.juego_chill_resumen);
+        final LinearLayout fila = ui.fila();
+        fila.setMinimumHeight(ui.px(64));
+        fila.setPadding(ui.px(20), ui.px(10), ui.px(14), ui.px(10));
+        fila.setBackground(ui.onda(0x00000000, ui.px(16)));
+        LinearLayout textos = ui.columna();
+        textos.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        textos.addView(ui.texto(titulo, 16, ui.k.tinta, false), ui.bloque(0));
+        textos.addView(ui.texto(resumen, 14, ui.k.tenue, false), ui.bloque(1));
+        fila.addView(textos, new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f));
+        final Switch sw = new Switch(c);
+        sw.setThumbTintList(ui.pal.switchThumb());
+        sw.setTrackTintList(ui.pal.switchTrack());
+        sw.setChecked(chill);
+        sw.setClickable(false);                          // lo que se toca es la fila
+        sw.setFocusable(false);
+        sw.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(JuegoUi.WRAP, JuegoUi.WRAP);
+        sp.leftMargin = ui.px(12);
+        fila.addView(sw, sp);
+        interruptorChill = sw;
+        fila.setContentDescription(titulo + ". " + resumen);
+        fila.setAccessibilityDelegate(new AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName(Switch.class.getName());
+                info.setCheckable(true);
+                info.setChecked(chill);
+            }
+        });
+        fila.setOnClickListener(new OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean si = !chill;
+                JuegoSonido.tocar(c, JuegoSonido.TOQUE);
+                ponerChill(si);                          // vuelve a pintar el vestibulo con la paleta nueva
+                announceForAccessibility(c.getString(si ? R.string.juego_chill_si : R.string.juego_chill_no));
+            }
+        });
+        parent.addView(fila, ui.bloque(0));
+        return fila;
+    }
+
     private View interruptorSonido(LinearLayout parent) {
         final String titulo = c.getString(R.string.juego_sonido);
         String resumen = c.getString(R.string.juego_sonido_resumen);
@@ -651,9 +795,11 @@ final class JuegoPantalla extends FrameLayout {
     // ------------------------------------------------------------------ como se juega
 
     private static final int[] REGLAS_TITULOS = {R.string.juego_reglas_1_t, R.string.juego_reglas_2_t, R.string.juego_reglas_3_t,
-            R.string.juego_reglas_4_t, R.string.juego_reglas_5_t, R.string.juego_reglas_6_t, R.string.juego_reglas_7_t};
+            R.string.juego_reglas_4_t, R.string.juego_reglas_5_t, R.string.juego_reglas_6_t, R.string.juego_reglas_7_t,
+            R.string.juego_reglas_8_t};
     private static final int[] REGLAS_TEXTOS = {R.string.juego_reglas_1, R.string.juego_reglas_2, R.string.juego_reglas_3,
-            R.string.juego_reglas_4, R.string.juego_reglas_5, R.string.juego_reglas_6, R.string.juego_reglas_7};
+            R.string.juego_reglas_4, R.string.juego_reglas_5, R.string.juego_reglas_6, R.string.juego_reglas_7,
+            R.string.juego_reglas_8};
 
     private View reglas() {
         LinearLayout[] col = new LinearLayout[1];

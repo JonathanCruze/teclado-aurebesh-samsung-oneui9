@@ -1030,7 +1030,9 @@ public class JuegoMesaTest {
                     || ab.getLeft() >= ((View) m.cifraApuesta.getParent()).getRight() + Math.round(24 * dp));
             assertTrue(ab.getBackground() instanceof android.graphics.drawable.InsetDrawable);
             Bitmap b = foto(m.barra);
-            float cy = ab.getBottom() - dp - JuegoUi.PASTILLA_DP * dp / 2f;      // el centro de la pastilla, que va abajo en su vista
+            // El centro de la pastilla, que va algo mas abajo que el centro de su vista (ABANDONAR_BAJA_DP)
+            float cy = (ab.getTop() + ab.getBottom()) / 2f + JuegoMesa.ABANDONAR_BAJA_DP * dp;
+            assertTrue("la pastilla es fina: " + JuegoUi.PASTILLA_DP + " dp de alto", JuegoUi.PASTILLA_DP <= 30 && JuegoUi.PASTILLA_DP >= 26);
             int dentro = b.getPixel(Math.round(ab.getLeft() + 8 * dp), Math.round(cy));
             int fuera = b.getPixel(Math.round(ab.getLeft() + 8 * dp), Math.round(ab.getTop() + 2 * dp));
             assertTrue(tema + ": la pastilla se pinta: no es solo texto (" + Integer.toHexString(dentro) + " frente a " + Integer.toHexString(fuera) + ")", distancia(dentro, fuera) > 8);

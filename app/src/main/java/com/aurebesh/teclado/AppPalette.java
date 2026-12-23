@@ -211,6 +211,12 @@ final class AppPalette {
     void applyToWindow(Window w) {
         if (w == null) return;
         w.setBackgroundDrawable(new ColorDrawable(bg));
+        applyBarsToWindow(w);
+    }
+
+    /** Solo las barras de estado y navegacion (su color y sus iconos claros u oscuros): el fondo de la ventana no se toca. */
+    void applyBarsToWindow(Window w) {
+        if (w == null) return;
         w.setStatusBarColor(bg);
         w.setNavigationBarColor(bg);
         View decor = w.getDecorView();

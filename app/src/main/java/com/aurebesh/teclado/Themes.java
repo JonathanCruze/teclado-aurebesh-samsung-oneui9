@@ -114,6 +114,16 @@ final class Themes {
             0xFFFFD600, 0xFF000000, 0xFFE6E6E6, 0xFFFFFFFF, 0xFFBDBDBD, 0xFFFFFFFF,
             0xFF000000, 0xFF000000, 0xFF000000, KEY_RADIUS, false, 2f);
 
+    /**
+     * El del modo chill del juego: a la luz de una lampara, casi negro y calido, con tinta crema y acento ambar. No
+     * es un tema del teclado (no esta en {@link #ALL} ni se puede elegir): solo lo usa la pagina del juego mientras
+     * ese modo esta encendido.
+     */
+    static final Theme CHILL = new Theme("chill", R.string.juego_chill,
+            0xFF120E0B, 0xFF211913, 0, 0xFFE3D2B9, 0, 0xFFB5A188,
+            0xFFD9A873, 0xFF1A120B, 0xFF1A1410, 0xFF211913, 0xFF382A1F, 0xFF2A2018,
+            0xFFEFE2CC, 0xFFA99479, 0xFF98846D, KEY_RADIUS, false);
+
     static final Theme[] ALL = {ESTELAR, NOCHE, DATAPAD, IMPERIAL, ARENA, SANTUARIO, SITH, CONTRASTE};   // Contraste siempre el ultimo (accesibilidad)
     static final Theme DEFAULT = ESTELAR;
 

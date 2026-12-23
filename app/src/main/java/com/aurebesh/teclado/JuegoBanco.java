@@ -59,6 +59,9 @@ final class JuegoBanco {
     private static final String K_APUESTA = "apuesta";       // apuesta de la partida en curso; 0 o ausente = no hay
     private static final String K_PARTIDA = "partida";       // la partida en curso (JuegoPartida.guardar)
     private static final String K_SONIDO = "sonido";         // el interruptor de sonido; ausente = encendido
+    private static final String K_CHILL = "chill";           // el modo chill; ausente = apagado
+    private static final String K_SONIDO_CHILL = "sonido_chill";   // el sonido en modo chill; ausente = apagado
+    private static final String K_LIBRE = "libre";           // hay una partida sin apuesta en curso (modo chill)
 
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE);
@@ -132,6 +135,7 @@ final class JuegoBanco {
                 .putInt(K_CREDITOS, creditos(c) - cantidad)
                 .putInt(K_APUESTA, cantidad)
                 .remove(K_PARTIDA)
+                .remove(K_LIBRE)
                 .apply();
         return true;
     }
@@ -148,8 +152,46 @@ final class JuegoBanco {
                 .putInt(K_CREDITOS, creditos(c) - cantidad)
                 .putInt(K_APUESTA, cantidad)
                 .putString(K_PARTIDA, p.guardar())
+                .remove(K_LIBRE)
                 .apply();
         return p;
+    }
+
+    // ------------------------------------------------------------------ partidas sin apuesta (modo chill)
+
+    /** El nivel del oponente en las partidas sin apuesta: el mas tranquilo. */
+    static final int NIVEL_LIBRE = 0;
+
+    /** Si la partida en curso es sin apuesta: ni se descontaron creditos al empezarla ni se ganan o pierden al acabar. */
+    static synchronized boolean libre(Context c) {
+        try {
+            return apuestaEnCurso(c) == 0 && prefs(c).getBoolean(K_LIBRE, false);
+        } catch (ClassCastException e) {   // guardado con otro tipo
+            return false;
+        }
+    }
+
+    /** Si hay una partida en juego, con apuesta o sin ella. */
+    static synchronized boolean enJuego(Context c) {
+        return apuestaEnCurso(c) != 0 || libre(c);
+    }
+
+    /**
+     * Empieza una partida sin apuesta contra el oponente mas tranquilo, con el mazo lateral elegido, y la deja
+     * guardada. No toca los creditos ni las partidas ganadas y perdidas. Devuelve null, sin tocar nada, si hay una
+     * apuesta en juego (esa partida va antes).
+     */
+    static synchronized JuegoPartida empezarLibre(Context c, Random azar) {
+        if (apuestaEnCurso(c) != 0) return null;
+        JuegoPartida p = JuegoPartida.nueva(NIVEL_LIBRE, mazo(c), azar);
+        prefs(c).edit().putBoolean(K_LIBRE, true).putString(K_PARTIDA, p.guardar()).apply();
+        return p;
+    }
+
+    /** Cierra la partida sin apuesta en curso (acabada o dejada): no hay cuentas que hacer. */
+    static synchronized void cerrarLibre(Context c) {
+        if (!libre(c)) return;
+        prefs(c).edit().remove(K_LIBRE).remove(K_PARTIDA).apply();
     }
 
     /**
@@ -194,7 +236,10 @@ final class JuegoBanco {
     static synchronized int liquidar(Context c, JuegoPartida p) {
         if (p == null || !p.terminada()) return 0;
         int apuesta = apuestaEnCurso(c);
-        if (apuesta == 0) return 0;
+        if (apuesta == 0) {
+            cerrarLibre(c);                              // una partida sin apuesta: se cierra sin cuentas
+            return 0;
+        }
         if (p.ganador() == JuegoPartida.HUMANO) {
             cobrar(c);
             return apuesta;
@@ -220,9 +265,9 @@ final class JuegoBanco {
 
     // ------------------------------------------------------------------ partida en curso
 
-    /** Guarda el estado de la partida en curso. No hace nada si no hay apuesta en juego. */
+    /** Guarda el estado de la partida en curso. No hace nada si no hay partida en juego (con apuesta o sin ella). */
     static synchronized void guardarPartida(Context c, JuegoPartida p) {
-        if (p == null || apuestaEnCurso(c) == 0) return;
+        if (p == null || !enJuego(c)) return;
         prefs(c).edit().putString(K_PARTIDA, p.guardar()).apply();
     }
 
@@ -234,6 +279,13 @@ final class JuegoBanco {
         SharedPreferences sp = prefs(c);
         int apuesta = apuestaEnCurso(c);
         if (apuesta == 0) {
+            if (libre(c)) {
+                // Una partida sin apuesta: vale si se puede leer y es contra el oponente tranquilo; si no, se olvida
+                JuegoPartida libre = JuegoPartida.recuperar(leerTexto(sp, K_PARTIDA));
+                if (libre != null && libre.nivel() == NIVEL_LIBRE) return libre;
+                sp.edit().remove(K_LIBRE).remove(K_PARTIDA).apply();
+                return null;
+            }
             if (sp.contains(K_PARTIDA) || sp.contains(K_APUESTA)) sp.edit().remove(K_PARTIDA).remove(K_APUESTA).apply();   // restos sin apuesta valida
             return null;
         }
@@ -347,18 +399,39 @@ final class JuegoBanco {
 
     // ------------------------------------------------------------------ sonido
 
-    /** Si el sonido del juego esta encendido. De fabrica lo esta; un valor guardado que no se entiende, tambien. */
+    /**
+     * Si el sonido del juego esta encendido. De fabrica lo esta; un valor guardado que no se entiende, tambien. El
+     * modo chill lleva su propio interruptor, que de fabrica esta apagado: encenderlo o apagarlo alli no cambia el
+     * del juego normal, y al reves.
+     */
     static synchronized boolean sonido(Context c) {
+        boolean chill = chill(c);
         try {
-            return prefs(c).getBoolean(K_SONIDO, true);
+            return chill ? prefs(c).getBoolean(K_SONIDO_CHILL, false) : prefs(c).getBoolean(K_SONIDO, true);
         } catch (ClassCastException e) {   // guardado con otro tipo
-            return true;
+            return !chill;
         }
     }
 
-    /** Enciende o apaga el sonido del juego. */
+    /** Enciende o apaga el sonido del juego (el del modo que este puesto). */
     static synchronized void ponerSonido(Context c, boolean encendido) {
-        prefs(c).edit().putBoolean(K_SONIDO, encendido).apply();
+        prefs(c).edit().putBoolean(chill(c) ? K_SONIDO_CHILL : K_SONIDO, encendido).apply();
+    }
+
+    // ------------------------------------------------------------------ modo chill
+
+    /** Si el modo chill esta encendido: sin apuestas, con poca luz y sin prisas. De fabrica, apagado. */
+    static synchronized boolean chill(Context c) {
+        try {
+            return prefs(c).getBoolean(K_CHILL, false);
+        } catch (ClassCastException e) {   // guardado con otro tipo
+            return false;
+        }
+    }
+
+    /** Enciende o apaga el modo chill. */
+    static synchronized void ponerChill(Context c, boolean encendido) {
+        prefs(c).edit().putBoolean(K_CHILL, encendido).apply();
     }
 
     /** Borra todo lo del juego: vuelve a los datos de fabrica. */

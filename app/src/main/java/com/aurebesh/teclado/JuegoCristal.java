@@ -81,6 +81,14 @@ final class JuegoCristal {
     final int panelVivo;         // el panel con el turno o que gana la ronda: un punto de acento
     final int hoja;              // hojas y carteles que tapan lo de debajo: casi opaca
     final int cartaNeutra;       // cartas del mazo principal, fichas y botones secundarios
+    /**
+     * True con el tema del modo chill: los colores bajan la voz. Las cartas que suman y restan van en azul de
+     * anochecer y en teja, lo que sale bien y mal en salvia y en rosa viejo, la malla del fondo con poco color, y
+     * nada es blanco del todo ({@link #claro}).
+     */
+    final boolean calma;
+    /** Lo mas claro que se escribe sobre un color (las cifras de las cartas): blanco, o crema en calma. */
+    final int claro;
     final int azul, rojo;        // cartas que suman y que restan
     final int relleno;           // boton principal y ficha elegida: cristal tenido con el acento
     final int rellenoAnillo;     // anillo que acompana al relleno cuando el solo no da 3:1 con lo de alrededor (0 = no hace falta)
@@ -174,6 +182,8 @@ final class JuegoCristal {
         this.dp = dp;
         oscuro = pal.dark;
         contraste = Themes.CONTRASTE.id.equals(pal.themeId);
+        calma = Themes.CHILL.id.equals(pal.themeId);
+        claro = calma ? 0xFFF1E5D1 : BLANCO;
         fondo = pal.bg;
         medio = Typeface.create("sans-serif-medium", Typeface.NORMAL);
         negrita = Typeface.create("sans-serif", Typeface.BOLD);
@@ -210,7 +220,8 @@ final class JuegoCristal {
             // ajusta despues a la de los cuatro de arriba: dan color a la pagina sin cambiarle la claridad
             float[] hsv = new float[3];
             android.graphics.Color.colorToHSV(t.accent, hsv);
-            float viveza = oscuro ? Math.max(0.68f, Math.min(hsv[1] + 0.28f, 0.95f)) : Math.max(0.28f, Math.min(hsv[1] * 0.60f, 0.40f));
+            float viveza = calma ? 0.46f
+                    : oscuro ? Math.max(0.68f, Math.min(hsv[1] + 0.28f, 0.95f)) : Math.max(0.28f, Math.min(hsv[1] * 0.60f, 0.40f));
             float[] giros = {MALLA_GIRO, 360f - MALLA_GIRO, 0f};
             for (int i = 0; i < 3; i++) {
                 int cuerpo = android.graphics.Color.HSVToColor(new float[]{(hsv[0] + giros[i]) % 360f, viveza, oscuro ? 0.55f : 0.97f});
@@ -375,8 +386,8 @@ final class JuegoCristal {
             tenue = AppPalette.toward(pal.onBgSecondary, tinta, 4.5, todo);
             acento = AppPalette.toward(pal.accent, tinta, 4.5, sinCartasTodo);
             acentoTrazo = AppPalette.toward(pal.accent, tinta, 3.0, sinCartasTodo);
-            mal = AppPalette.toward(oscuro ? 0xFFFF8A80 : 0xFFC62828, tinta, 4.5, sinCartasTodo);
-            bien = AppPalette.toward(oscuro ? 0xFF7BE0A0 : 0xFF1B7A43, tinta, 4.5, sinCartasTodo);
+            mal = AppPalette.toward(calma ? 0xFFD6A097 : oscuro ? 0xFFFF8A80 : 0xFFC62828, tinta, 4.5, sinCartasTodo);
+            bien = AppPalette.toward(calma ? 0xFFAEC6A0 : oscuro ? 0xFF7BE0A0 : 0xFF1B7A43, tinta, 4.5, sinCartasTodo);
         }
         // El acento y el aviso escritos en un panel sin velo, que ensena todo su brillo: bajo un texto claro (fondo
         // oscuro) el brillo quita contraste, y se corrigen tambien contra el cristal con el. Hacia el blanco, que les
@@ -397,8 +408,8 @@ final class JuegoCristal {
             ro = 0xFFC5221F;
             alfa = 0xFF;
         } else {
-            az = AppPalette.blend(oscuro ? 0xFF2F74E8 : 0xFF2866D8, pal.onBg, 0.10f);
-            ro = AppPalette.blend(oscuro ? 0xFFDB3B43 : 0xFFD2333B, pal.onBg, 0.10f);
+            az = AppPalette.blend(calma ? 0xFF4A628F : oscuro ? 0xFF2F74E8 : 0xFF2866D8, pal.onBg, 0.10f);
+            ro = AppPalette.blend(calma ? 0xFF99554C : oscuro ? 0xFFDB3B43 : 0xFFD2333B, pal.onBg, 0.10f);
             // Casi opacas: la carta tiene que recortarse 3:1 de la pagina y a la vez dejar leer el blanco de encima,
             // y entre las dos cosas no queda margen para que ademas su color dependa de lo que tenga debajo. El
             // esmerilado (bruma y resplandor) va encima del color
@@ -406,7 +417,7 @@ final class JuegoCristal {
         }
         azul = legible(az, alfa);
         rojo = legible(ro, alfa);
-        sobreTinte = BLANCO;
+        sobreTinte = claro;
         if (contraste) {
             azulHondo1 = azulHondo2 = rojoHondo1 = rojoHondo2 = 0;
         } else {
@@ -727,7 +738,7 @@ final class JuegoCristal {
     private int legible(int color, int alfa) {
         for (int paso = 0; paso <= 25; paso++) {
             int capa = AppPalette.alpha(AppPalette.blend(color, NEGRO, paso * 0.02f), alfa);
-            if (peor(BLANCO, capa) >= 4.5) return capa;
+            if (peor(claro, capa) >= 4.5) return capa;
         }
         return AppPalette.alpha(AppPalette.blend(color, NEGRO, 0.5f), 0xFF);
     }

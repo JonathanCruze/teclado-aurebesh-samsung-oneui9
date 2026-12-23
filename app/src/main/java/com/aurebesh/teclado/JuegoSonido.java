@@ -61,6 +61,9 @@ final class JuegoSonido {
     static final long ESPERA_MAX = 600;
     /** Entre que valores cambia, cada vez, la fuerza y la velocidad (el tono) de lo que mas se repite. */
     static final float FUERZA_MIN = 0.80f, RITMO_MIN = 0.97f, RITMO_MAX = 1.03f;
+    /** En modo chill, lo que queda de la fuerza de cada efecto: un susurro. */
+    static final float FUERZA_CHILL = 0.30f;
+    private static float susurro = 1f;                       // 1, o FUERZA_CHILL con el modo chill puesto
     /** Cuantos sonidos recuerda {@link #registro}. */
     static final int REGISTRO_MAX = 64;
 
@@ -306,6 +309,7 @@ final class JuegoSonido {
         long ahora = SystemClock.uptimeMillis();
         registro.add(new Sonado(cual, ahora));
         while (registro.size() > REGISTRO_MAX) registro.remove(0);
+        susurro = JuegoBanco.chill(c) ? FUERZA_CHILL : 1f;
         try {
             cargar(c);
             if (pool == null) return;
@@ -328,6 +332,7 @@ final class JuegoSonido {
             fuerza = FUERZA_MIN + (1f - FUERZA_MIN) * azar.nextFloat();
             ritmo = RITMO_MIN + (RITMO_MAX - RITMO_MIN) * azar.nextFloat();
         }
+        fuerza *= susurro;
         int s = pool.play(muestra[cual], fuerza, fuerza, PESO[cual] + 1, 0, ritmo);
         if (s != 0) {
             voces[voz] = s;
@@ -413,6 +418,9 @@ final class JuegoSonido {
     // ------------------------------------------------------------------ para las pruebas
 
     /** Lo ultimo que se mando sonar, del mas antiguo al mas reciente (hasta {@link #REGISTRO_MAX}). */
+    /** La fuerza con la que suena ahora cada efecto: 1, o {@link #FUERZA_CHILL} si el ultimo se pidio en modo chill. */
+    static float susurro() { return susurro; }
+
     static List<Sonado> registro() {
         return new ArrayList<>(registro);
     }

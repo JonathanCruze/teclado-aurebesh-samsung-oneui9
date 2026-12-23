@@ -193,6 +193,40 @@ public class JuegoFotosTest {
         serie(Themes.DATAPAD.id, "oscuro");
     }
 
+    /** El modo chill: el juego entero con su paleta oscura y calida, sea cual sea el tema de la app (aqui, uno claro). */
+    @Test
+    public void modoChill() throws Exception {
+        JuegoBanco.ponerChill(app, true);
+        MainActivity a = abrir(Themes.ESTELAR.id);
+        JuegoPantalla juego = JuegoVistaArnes.alJuego(a);
+        JuegoVistaArnes.idle();
+        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "21_chill_vestibulo.png");
+        juego.jugar.performClick();
+        JuegoVistaArnes.idle();
+        JuegoMesa mesa = juego.mesa;
+        assertNotNull(mesa);
+        JuegoVistaArnes.hastaJugador(mesa);
+        mesa.terminar.performClick();
+        JuegoVistaArnes.hastaJugador(mesa);
+        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "21_chill_mesa.png");
+        // Sin tocarla, se va apagando: a medio camino
+        JuegoVistaArnes.pasar(JuegoMesa.CHILL_QUIETA_MS + JuegoMesa.CHILL_APAGA_MS / 2);
+        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "21_chill_medio_apagada.png");
+        juego.mostrar(JuegoPantalla.REGLAS);
+        JuegoVistaArnes.idle();
+        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "21_chill_reglas.png");
+        // Una ronda acabada: lo dicen los paneles, sin cartel
+        JuegoBanco.borrarTodo(app);
+        JuegoBanco.ponerChill(app, true);
+        preparar(25);
+        cerrar();
+        a = abrir(Themes.ESTELAR.id);
+        mesa = mediaPartida(a);
+        mesa.cartas[0].performClick();
+        JuegoVistaArnes.pasar(900);
+        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "21_chill_fin_ronda.png");
+    }
+
     @Test
     public void mesaEnElRestoDeTemas() throws Exception {
         String[] temas = {Themes.NOCHE.id, Themes.IMPERIAL.id, Themes.ARENA.id, Themes.SANTUARIO.id, Themes.SITH.id, Themes.CONTRASTE.id};

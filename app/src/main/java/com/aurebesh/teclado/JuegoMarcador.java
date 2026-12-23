@@ -31,7 +31,7 @@ final class JuegoMarcador extends View {
     /** Lo que tarda en empezar el latido desde que se pide, en ms. */
     static final long ESPERA_MS = 900;
 
-    private final JuegoUi ui;
+    private JuegoUi ui;
     private final Paint pincel = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF pastilla = new RectF();
     private float pos;                  // 0 = pagina principal, 1 = juego; valores intermedios mientras se arrastra
@@ -48,6 +48,14 @@ final class JuegoMarcador extends View {
         setFocusable(true);
         setBackground(ui.onda(0x00000000, ui.px(24)));
         JuegoUi.comoBoton(this);
+    }
+
+    /** Pinta con los colores de esa paleta: la de la app o, con el modo chill a la vista, la del juego. */
+    void tema(JuegoUi otra) {
+        if (otra == null || otra == ui) return;
+        ui = otra;
+        setBackground(ui.onda(0x00000000, ui.px(24)));
+        invalidate();
     }
 
     /** Posicion del paginador, de 0 (principal) a 1 (juego). */

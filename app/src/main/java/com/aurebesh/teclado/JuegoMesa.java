@@ -59,6 +59,19 @@ final class JuegoMesa extends ViewGroup {
      * de signo, sale el cartel): un toque que empieza antes es el segundo de un toque doble, no una respuesta.
      */
     static final long GUARDA_MS = 400;
+    /**
+     * Modo chill: lo que espera la mesa, en ms, antes de seguir sola con la ronda siguiente y con otra partida (no
+     * hay cartel que cerrar: lo que paso lo dicen los paneles y el tanteo).
+     */
+    static final long CHILL_PAUSA_RONDA = 2600, CHILL_PAUSA_PARTIDA = 4200;
+    /**
+     * Modo chill: sin que nadie la toque durante {@link #CHILL_QUIETA_MS} ms, la mesa empieza a apagarse y en otros
+     * {@link #CHILL_APAGA_MS} queda a oscuras del todo (y deja de moverse). Cualquier toque la devuelve en el acto; si
+     * ya iba por mas de {@link #CHILL_SORDA} de apagada, ese toque solo la despierta y no juega nada.
+     */
+    static final long CHILL_QUIETA_MS = 40000, CHILL_APAGA_MS = 30000;
+    static final float CHILL_SORDA = 0.5f;
+    private static final long CHILL_TIC_MS = 250;
 
     private static final int YO = JuegoPartida.HUMANO, EL = JuegoPartida.RIVAL;
 
@@ -121,6 +134,14 @@ final class JuegoMesa extends ViewGroup {
     private int cambio;              // creditos ganados (+) o perdidos (-) al liquidar
     private long bajoElDedo;         // cuando salio o se quito la hoja de signo o salio el cartel (reloj de uptimeMillis; 0 = nunca)
     private boolean sordo;           // el toque en curso empezo demasiado pronto tras ese cambio: se traga entero
+    /** El modo chill esta puesto: la mesa sigue sola de ronda en ronda y de partida en partida, y se apaga si nadie la toca. */
+    final boolean chill;
+    /** La partida es sin apuesta: no hay apuesta que ensenar ni nada que abandonar. */
+    final boolean libre;
+    private long ultimoToque;        // modo chill: la ultima vez que alguien toco la mesa (uptimeMillis)
+    private float sueno;             // modo chill: de 0 (despierta) a 1 (a oscuras del todo)
+    private boolean dormida;         // modo chill: llego a oscuras y paro su liquido
+    private boolean despertando;     // el toque en curso solo despierta la mesa: se traga entero
 
     private final Rect rBarra = new Rect(), rTerminar = new Rect(), rPlantar = new Rect(), rSigno = new Rect(), rCartel = new Rect(), rTanteo = new Rect();
     private final Rect[] rPanel = {new Rect(), new Rect()};
@@ -134,6 +155,8 @@ final class JuegoMesa extends ViewGroup {
         this.c = casa.getContext();
         this.p = partida;
         this.apuesta = apuesta;
+        this.chill = JuegoBanco.chill(c);
+        this.libre = apuesta == 0;
         this.rival = JuegoRival.nombre(c);
 
         // Barra: volver, ronda y apuesta, y abandonar (a la derecha queda libre el sitio del marcador de pagina)
@@ -152,6 +175,7 @@ final class JuegoMesa extends ViewGroup {
         cifraApuesta.setMinimumWidth(ui.px(40));
         cifraApuesta.creditos(true);                     // con el signo de los creditos delante: es dinero, no un numero cualquiera
         datoApuesta = ui.dato(c.getString(R.string.juego_apuesta), cifraApuesta, Gravity.LEFT);
+        if (libre) datoApuesta.setVisibility(GONE);      // una partida sin apuesta no la ensena
         cifraApuesta.alinear(Gravity.CENTER_HORIZONTAL);
         LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(JuegoUi.WRAP, JuegoUi.WRAP);
         ap.leftMargin = ui.px(BARRA_RESPIROS[0][1]);
@@ -332,14 +356,23 @@ final class JuegoMesa extends ViewGroup {
     /** La mesa pasa a estar a la vista: los pasos automaticos (re)empiezan donde iban y el liquido se mueve. */
     void arrancar() {
         activa = true;
+        ultimoToque = SystemClock.uptimeMillis();
+        despertar();
         seguir();
         liquido(true);
+        if (chill) {
+            reloj.removeCallbacks(velar);
+            reloj.postDelayed(velar, CHILL_TIC_MS);
+        }
     }
 
     /** La mesa deja de verse (otra pagina, otra pantalla, la app en segundo plano): los pasos y el liquido se detienen. */
     void parar() {
         activa = false;
         reloj.removeCallbacks(paso);
+        reloj.removeCallbacks(sola);
+        reloj.removeCallbacks(otra);
+        reloj.removeCallbacks(velar);
         liquido(false);
     }
 
@@ -365,9 +398,96 @@ final class JuegoMesa extends ViewGroup {
      */
     @Override
     public boolean dispatchTouchEvent(android.view.MotionEvent e) {
-        if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) sordo = bajoElDedo != 0 && e.getEventTime() - bajoElDedo < GUARDA_MS;
-        return sordo || super.dispatchTouchEvent(e);
+        if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+            sordo = bajoElDedo != 0 && e.getEventTime() - bajoElDedo < GUARDA_MS;
+            // Modo chill: tocar la mesa la despierta; si ya estaba medio a oscuras, ese toque no juega nada
+            despertando = chill && sueno >= CHILL_SORDA;
+            if (chill) {
+                ultimoToque = SystemClock.uptimeMillis();
+                despertar();
+            }
+        }
+        return sordo || despertando || super.dispatchTouchEvent(e);
     }
+
+    // ------------------------------------------------------------------ modo chill: la mesa se apaga sola
+
+    /** Cuanto de apagada esta la mesa en modo chill: de 0 (despierta) a 1 (a oscuras del todo). */
+    float sueno() { return sueno; }
+
+    /** True si la mesa llego a apagarse del todo y espera un toque. */
+    boolean dormida() { return dormida; }
+
+    /** La mesa vuelve a verse entera, y a moverse si se habia parado. */
+    private void despertar() {
+        boolean estaba = dormida;
+        dormida = false;
+        if (sueno != 0f) {
+            sueno = 0f;
+            invalidate();
+            casa.suenoCambia();
+        }
+        if (estaba) {
+            if (activa) liquido(true);
+            anunciar(c.getString(R.string.juego_chill_despierta));
+        }
+        if (chill && activa) {
+            reloj.removeCallbacks(velar);
+            reloj.postDelayed(velar, CHILL_TIC_MS);
+        }
+    }
+
+    /** Si quien juega usa un lector de pantalla que explora con el dedo: sus toques no pasan por la mesa, asi que no se apaga. */
+    private boolean explorando() {
+        android.view.accessibility.AccessibilityManager am = (android.view.accessibility.AccessibilityManager) c.getSystemService(Context.ACCESSIBILITY_SERVICE);
+        return am != null && am.isEnabled() && am.isTouchExplorationEnabled();
+    }
+
+    /** El reloj del apagado: mira cuanto lleva la mesa sin que la toquen y la va oscureciendo, despacio. */
+    private final Runnable velar = new Runnable() {
+        @Override public void run() {
+            if (!chill || !activa || dormida) return;
+            if (explorando()) {
+                ultimoToque = SystemClock.uptimeMillis();
+            }
+            long quieta = SystemClock.uptimeMillis() - ultimoToque;
+            float f = quieta <= CHILL_QUIETA_MS ? 0f : Math.min(1f, (quieta - CHILL_QUIETA_MS) / (float) CHILL_APAGA_MS);
+            f = f * f * (3f - 2f * f);                   // entra y sale despacio
+            if (f != sueno) {
+                sueno = f;
+                invalidate();
+                casa.suenoCambia();
+            }
+            if (f >= 1f) {
+                // A oscuras del todo: nada se mueve ya, y no queda nada programado. La partida esta guardada
+                dormida = true;
+                liquido(false);
+                anunciar(c.getString(R.string.juego_chill_dormida));
+                return;
+            }
+            reloj.postDelayed(this, CHILL_TIC_MS);
+        }
+    };
+
+    @Override
+    protected void dispatchDraw(android.graphics.Canvas cv) {
+        super.dispatchDraw(cv);
+        if (sueno > 0f) cv.drawColor(android.graphics.Color.argb(Math.round(255 * sueno), 0, 0, 0));
+    }
+
+    /** Modo chill: acabada la ronda, la siguiente empieza sola. */
+    private final Runnable sola = new Runnable() {
+        @Override public void run() {
+            if (activa && chill && entreRondas()) continuar();
+        }
+    };
+
+    /** Modo chill: acabada la partida, empieza otra sola (sin pasar por el vestibulo). */
+    private final Runnable otra = new Runnable() {
+        @Override public void run() {
+            if (activa && chill && p.terminada()) casa.otraPartidaChill();
+        }
+    };
 
     // ------------------------------------------------------------------ el liquido de la mesa
 
@@ -509,9 +629,20 @@ final class JuegoMesa extends ViewGroup {
     /** Programa el siguiente paso automatico, si lo hay y la mesa esta a la vista. */
     private void seguir() {
         reloj.removeCallbacks(paso);
+        reloj.removeCallbacks(sola);
+        reloj.removeCallbacks(otra);
         refrescar();
-        if (!activa || p.terminada() || p.esperaHumano()) return;
-        if (entreRondas()) return;                       // el cartel espera a que el jugador pida la siguiente
+        if (!activa) return;
+        if (p.terminada()) {
+            if (chill) reloj.postDelayed(otra, CHILL_PAUSA_PARTIDA);     // en modo chill, otra partida empieza sola
+            return;
+        }
+        if (p.esperaHumano()) return;
+        if (entreRondas()) {
+            // El cartel espera a que el jugador pida la siguiente; en modo chill no hay cartel y la ronda sigue sola
+            if (chill) reloj.postDelayed(sola, CHILL_PAUSA_RONDA);
+            return;
+        }
         int fase = p.fase();
         reloj.postDelayed(paso, fase == JuegoPartida.FASE_RONDA ? PAUSA_RONDA : fase == JuegoPartida.FASE_ROBAR ? PAUSA_ROBO : PAUSA_RIVAL);
     }
@@ -734,14 +865,18 @@ final class JuegoMesa extends ViewGroup {
         tanteo.setContentDescription(c.getString(R.string.juego_rondas_marcador, p.rondasGanadas(YO), rival, p.rondasGanadas(EL)));
 
         if (cerrada) ponerCartel(fin);
-        if (cerrada && cartel.getVisibility() != VISIBLE) bajoElDedo = SystemClock.uptimeMillis();
-        cartel.setVisibility(cerrada ? VISIBLE : GONE);
+        // En modo chill no sale cartel: lo que paso lo dicen los paneles y el tanteo (y un lector de pantalla lo oye
+        // igual), y la mesa sigue sola. La mano y los botones se quedan en su sitio, apagados hasta el siguiente turno
+        boolean conCartel = cerrada && !chill;
+        if (conCartel && cartel.getVisibility() != VISIBLE) bajoElDedo = SystemClock.uptimeMillis();
+        cartel.setVisibility(conCartel ? VISIBLE : GONE);
         // El cartel y la eleccion de signo ocupan el sitio de los controles: los paneles, con sus contadores, siguen a la vista
-        int controles = cerrada || signoDe >= 0 ? INVISIBLE : VISIBLE;
+        int controles = conCartel || signoDe >= 0 ? INVISIBLE : VISIBLE;
         terminar.setVisibility(controles);
         plantar.setVisibility(controles);
         for (int i = 0; i < cartas.length; i++) cartas[i].setVisibility(controles);
-        abandonar.setVisibility(fin ? INVISIBLE : VISIBLE);
+        // Una partida sin apuesta no tiene nada que abandonar: se sale con la flecha y se sigue cuando se quiera
+        abandonar.setVisibility(fin || libre ? INVISIBLE : VISIBLE);
     }
 
     /**
@@ -997,7 +1132,7 @@ final class JuegoMesa extends ViewGroup {
         rMano.setEmpty();
         for (int j = 0; j < 2; j++) rAcceso[j].setEmpty();
         boolean ancha = w >= ui.px(600) && w >= h * 1.05f;
-        if (!ancha && w >= ui.px(600) && h >= ui.px(600)) {
+        if (!ancha && w >= ui.px(600) && h >= ui.px(600) && h < w * CASI_CUADRADA) {
             // Ancha pero algo mas alta que ancha (un plegable desplegado en su postura natural): se prueban las dos
             // disposiciones y los paneles van juntos si asi las cartas de la rejilla salen claramente mayores
             medirVertical(w, h, lado, barraH, abajo);
@@ -1103,6 +1238,12 @@ final class JuegoMesa extends ViewGroup {
      * con los paneles juntos para preferirlos a los apilados (que aprovechan mejor el alto).
      */
     static final float JUNTOS_GANAN = 1.25f;
+    /**
+     * Hasta que proporcion de alto entre ancho se hace esa comparacion: una pantalla casi cuadrada (un plegable
+     * desplegado). Una tableta en vertical, bastante mas alta que ancha, tiene alto para dos paneles grandes uno
+     * encima del otro y se queda con ellos.
+     */
+    static final float CASI_CUADRADA = 1.35f;
 
     private void medirVertical(int w, int h, int lado, int barraH, int abajo) {
         boolean bajo = h < ui.px(480);

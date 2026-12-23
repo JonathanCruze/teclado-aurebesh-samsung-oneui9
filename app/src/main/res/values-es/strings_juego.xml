@@ -206,4 +206,17 @@
     <string name="juego_a11y_delante_tu">Vas por delante en la ronda.</string>
     <string name="juego_a11y_gano">Ganó la ronda.</string>
     <string name="juego_a11y_ganaste">Ganaste la ronda.</string>
+    <string name="juego_chill">Modo chill</string>
+    <string name="juego_chill_resumen">Sin apuestas, poca luz y sin prisas</string>
+    <string name="juego_chill_si">Modo chill encendido</string>
+    <string name="juego_chill_no">Modo chill apagado</string>
+    <string name="juego_chill_titulo">Partida tranquila</string>
+    <string name="juego_chill_texto">Sin apuesta: no ganas ni pierdes créditos. Las rondas siguen solas y, si dejas de tocar, la mesa se apaga poco a poco.</string>
+    <string name="juego_chill_en_curso">Sin apuesta · rondas: tú %1$d, oponente %2$d</string>
+    <string name="juego_chill_jugar_a11y">Jugar una partida tranquila, sin apuesta</string>
+    <string name="juego_chill_dormida">La mesa se ha apagado. Toca para seguir.</string>
+    <string name="juego_chill_despierta">La mesa vuelve.</string>
+    <string name="juego_chill_otra">Empieza otra partida.</string>
+    <string name="juego_reglas_8_t">Modo chill</string>
+    <string name="juego_reglas_8">Para jugar sin prisa antes de dormir. No hay apuesta: no ganas ni pierdes créditos, y las partidas no cuentan como ganadas ni perdidas. La pantalla lleva poca luz y colores cálidos, las rondas y las partidas siguen solas, y si dejas de tocar la mesa se va apagando hasta quedar a oscuras; un toque la devuelve. El sonido va apagado y, si lo enciendes, suena muy bajo. Se enciende y se apaga en la pantalla principal del juego.</string>
 </resources>

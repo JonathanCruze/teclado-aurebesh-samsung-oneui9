@@ -213,9 +213,31 @@ final class JuegoPaginador extends ViewGroup {
         if (juego != null) return;
         juego = new JuegoPantalla(actividad, pal, estadoJuego);
         estadoJuego = null;
+        juego.alCambiarAspecto = new Runnable() {
+            @Override public void run() { aspecto(); }
+        };
+        juego.alDormirse = new Runnable() {
+            @Override public void run() { velarMarcador(); }
+        };
         addView(juego, 1, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         if (Build.VERSION.SDK_INT >= 20) juego.requestApplyInsets();
         colocar();
+    }
+
+    /**
+     * El marcador y las barras del sistema van con la pagina que se ve: con el modo chill, el juego lleva su propia
+     * paleta (oscura y calida) sea cual sea el tema de la app, y al volver a la principal vuelven los de la app.
+     */
+    private void aspecto() {
+        boolean chill = pagina == JUEGO && juego != null && juego.chill();
+        marcador.tema(chill ? juego.ui : ui);
+        (chill ? juego.ui.pal : pal).applyBarsToWindow(actividad.getWindow());
+    }
+
+    /** El marcador se apaga con la mesa del modo chill (y vuelve con ella): a oscuras no queda nada encendido. */
+    private void velarMarcador() {
+        float f = pagina == JUEGO && juego != null ? juego.sueno() : 0f;
+        if (marcador.getAlpha() != 1f - f) marcador.setAlpha(1f - f);
     }
 
     /** Traslada las dos paginas segun la posicion y pone al dia el marcador. */
@@ -286,6 +308,8 @@ final class JuegoPaginador extends ViewGroup {
             }
             if (cambia) announceForAccessibility(actividad.getString(R.string.app_name));
         }
+        aspecto();
+        velarMarcador();
         ponerMarcador();
     }
 
