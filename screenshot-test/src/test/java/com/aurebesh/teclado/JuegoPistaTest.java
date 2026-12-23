@@ -24,14 +24,16 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 /**
- * La pista de la mesa: la carta de mano que, jugada ahora, deja al jugador en 20 justos lleva una insignia con un 20.
+ * La pista de la mesa: a la carta de mano que, jugada ahora, deja al jugador en 20 justos le brilla el borde, muy
+ * suave, y al aparecer da un solo destello.
  *
  * <ul>
  * <li>Se marca justo la carta que clava 20 (la doble, con cualquiera de sus dos signos; la que resta, tambien
  * cuando salva de haberse pasado) y ninguna otra.</li>
  * <li>Solo cuando se puede jugar: no en el turno del oponente, ni tras jugar ya una carta en el turno, ni gastada.</li>
  * <li>Se dice tambien a quien no la ve, y en la hoja de la carta doble se marca el signo que da 20.</li>
- * <li>La insignia se lee (4,5:1 en los ocho temas) y no pisa la cifra de la carta.</li>
+ * <li>El brillo va solo en el borde: bajo la cifra de la carta y su cifra de ayuda no cambia ni un punto, en
+ * ningun tema ni tamano. Y no se mueve: un destello al aparecer y queda en reposo; sin animaciones, ni eso.</li>
  * </ul>
  */
 @RunWith(RobolectricTestRunner.class)
@@ -45,15 +47,21 @@ public class JuegoPistaTest {
     private ActivityController<MainActivity> abierta;
 
     @Before
-    public void setUp() {
+    public void setUp() throws Exception {
         app = (Application) RuntimeEnvironment.getApplication();
+        escalaDeAnimaciones(1f);                         // otra clase de pruebas pudo dejarlas apagadas
         limpiar();
     }
 
     @After
-    public void tearDown() {
+    public void tearDown() throws Exception {
         cerrar();
         JuegoPantalla.azarFijo = null;
+        escalaDeAnimaciones(1f);
+    }
+
+    private static void escalaDeAnimaciones(float escala) throws Exception {
+        android.animation.ValueAnimator.class.getMethod("setDurationScale", float.class).invoke(null, escala);
     }
 
     private void limpiar() {
@@ -204,32 +212,50 @@ public class JuegoPistaTest {
         return n;
     }
 
+    /** La luz media de esa zona de la captura. */
+    private static double luz(Bitmap b, RectF z) {
+        double s = 0;
+        int n = 0;
+        for (int y = Math.max(0, (int) Math.floor(z.top)); y < Math.min(b.getHeight(), (int) Math.ceil(z.bottom)); y++) {
+            for (int x = Math.max(0, (int) Math.floor(z.left)); x < Math.min(b.getWidth(), (int) Math.ceil(z.right)); x++) {
+                s += JuegoMedidasArnes.lum(b.getPixel(x, y));
+                n++;
+            }
+        }
+        return n == 0 ? 0 : s / n;
+    }
+
     @Test
-    public void laInsigniaSeVeEnSuEsquinaYNoPisaLaCifra() {
+    public void elBrilloVaSoloEnElBordeYNoTocaLaCifra() {
         for (String ayuda : new String[]{"on", "off"}) {
             JuegoMesa m = mesa(Themes.NOCHE.id, ayuda, "p3,n2,d4,p5", "0000", "7,4,6", H, false);
             JuegoCartaView carta = m.cartas[0];
+            assertTrue(carta.senalada());
             float dp = abierta.get().getResources().getDisplayMetrics().density;
+            JuegoVistaArnes.pasar(JuegoCartaView.DESTELLO_MS + 300);
+            assertFalse("pasado el destello, en reposo", carta.destellando());
+            carta.mover(false);                          // el liquido quieto: lo unico que cambia es el brillo
             RectF r = new RectF(carta.rectCarta());
-            RectF z = new RectF(m.k().rectInsignia(r));
-            // Dentro de la carta, arriba a la derecha, y por encima de la cifra y de la cifra de ayuda
-            assertTrue(ayuda + ": dentro de la carta", r.contains(z));
-            assertTrue(z.centerX() > r.centerX() && z.centerY() < r.top + r.height() * 0.25f);
-            RectF cifra = JuegoMedidasArnes.zonaCifra(r, "on".equals(ayuda), dp);
-            assertTrue(ayuda + ": la insignia acaba (" + z.bottom + ") antes de la cifra (" + cifra.top + ")", z.bottom + 1.5f * dp < cifra.top);
-            assertTrue("un disco que se toca con la vista: " + z.width() / dp + " dp", z.width() >= 18 * dp);
-
-            carta.mover(false);                          // el liquido quieto: lo unico que cambia es la insignia
+            float g = m.k().anchoBrillo(r.width());
+            assertTrue("el brillo entra poco: " + g / dp + " dp", g > 2 * dp && g <= 5 * dp + 0.01f);
             Bitmap con = foto(carta);
             carta.senalar(false);
             Bitmap sin = foto(carta);
-            RectF aro = new RectF(z);
-            aro.inset(-2.5f * dp, -2.5f * dp);
-            assertTrue(ayuda + ": la insignia se pinta", distintos(con, sin, z) > z.width() * z.height() * 0.5f);
             RectF todo = new RectF(0, 0, carta.getWidth(), carta.getHeight());
-            assertEquals(ayuda + ": y fuera de su disco y su aro la carta queda igual", distintos(con, sin, aro), distintos(con, sin, todo));
-            // La carta oscurecida no la ensena aunque siga marcada
+            RectF dentro = new RectF(r);
+            // Por dentro de la franja (que dobla las esquinas en redondo: un rectangulo recto ha de quedar mas adentro)
+            float mete = g + 3f + 0.3f * m.k().radioCarta(r);
+            dentro.inset(mete, mete);
+            assertTrue(ayuda + ": el brillo se pinta: " + distintos(con, sin, todo), distintos(con, sin, todo) > 2 * (r.width() + r.height()));
+            assertEquals(ayuda + ": por dentro de su franja la carta queda igual, punto a punto", 0, distintos(con, sin, dentro));
+            assertEquals(ayuda + ": bajo la cifra, nada", 0, distintos(con, sin, JuegoMedidasArnes.zonaCifra(r, "on".equals(ayuda), dp)));
+            assertEquals(ayuda + ": bajo la cifra de ayuda, nada", 0, distintos(con, sin, JuegoMedidasArnes.zonaAyuda(r, dp)));
+            // Y es luz: la franja del borde queda mas clara, no mas oscura
+            RectF arriba = new RectF(r.left + r.width() * 0.3f, r.top, r.right - r.width() * 0.3f, r.top + g);
+            assertTrue(ayuda + ": el borde brilla", luz(con, arriba) > luz(sin, arriba) * 1.03);
+            // La carta oscurecida no brilla aunque siga marcada
             carta.senalar(true);
+            JuegoVistaArnes.pasar(JuegoCartaView.DESTELLO_MS + 300);
             carta.apagar(true);
             Bitmap apagadaCon = foto(carta);
             carta.senalar(false);
@@ -238,37 +264,82 @@ public class JuegoPistaTest {
     }
 
     @Test
-    public void elVeinteDeLaInsigniaSeLeeEnLosOchoTemas() {
-        StringBuilder informe = new StringBuilder();
+    public void alAparecerDaUnSoloDestelloYSeQuedaQuieto() throws Exception {
+        JuegoMesa m = mesa("p3,n2,d4,p5", "7");
+        JuegoCartaView carta = m.cartas[3];
+        assertFalse(carta.senalada());
+        carta.mover(false);
+        RectF r = new RectF(carta.rectCarta());
+        float g = m.k().anchoBrillo(r.width());
+        RectF arriba = new RectF(r.left + r.width() * 0.3f, r.top, r.right - r.width() * 0.3f, r.top + g);
+
+        carta.senalar(true);
+        assertTrue("al aparecer, destella", carta.destellando());
+        // En lo mas alto del destello (puesto a mano: aqui el reloj de las animaciones no se puede parar a medias)
+        java.lang.reflect.Field f = JuegoCartaView.class.getDeclaredField("destello");
+        f.setAccessible(true);
+        f.setFloat(carta, 1f);
+        carta.invalidate();
+        double enDestello = luz(foto(carta), arriba);
+        JuegoVistaArnes.pasar(JuegoCartaView.DESTELLO_MS + 300);
+        assertFalse("y vuelve al reposo", carta.destellando());
+        Bitmap reposo = foto(carta);
+        assertTrue("en el destello brilla mas que en reposo: " + enDestello + " frente a " + luz(reposo, arriba), enDestello > luz(reposo, arriba) * 1.05);
+        // En reposo no se mueve: pasa el tiempo y se pinta igual
+        JuegoVistaArnes.pasar(5000);
+        assertFalse(carta.destellando());
+        RectF todo = new RectF(0, 0, carta.getWidth(), carta.getHeight());
+        assertEquals("quieto", 0, distintos(reposo, foto(carta), todo));
+        // Repetir que sigue marcada (la mesa lo hace cada vez que se pinta) no vuelve a destellar
+        carta.senalar(true);
+        assertFalse(carta.destellando());
+        // Quitarla y volver a ponerla, si
+        carta.senalar(false);
+        carta.senalar(true);
+        assertTrue(carta.destellando());
+        // Si deja de estar marcada a medio destello, se corta
+        carta.senalar(false);
+        assertFalse(carta.destellando());
+        JuegoVistaArnes.pasar(JuegoCartaView.DESTELLO_MS + 300);
+        assertFalse(carta.destellando());
+
+        // Con las animaciones del sistema apagadas, aparece ya en reposo
+        escalaDeAnimaciones(0f);
+        carta.senalar(true);
+        assertFalse("sin animaciones no hay destello", carta.destellando());
+        JuegoVistaArnes.pasar(200);
+        assertFalse(carta.destellando());
+        assertEquals("y se pinta como en reposo", 0, distintos(reposo, foto(carta), todo));
+    }
+
+    /** Suelto, en los ocho temas, los tres tipos de carta y tres tamanos: bajo la cifra y su ayuda el brillo no cambia ni un punto. */
+    @Test
+    public void elBrilloNoTocaLaCifraEnNingunTemaNiTamano() {
         float dp = 2.625f;
+        int[] tipos = {JuegoCarta.POSITIVA, JuegoCarta.NEGATIVA, JuegoCarta.DOBLE};
+        String[] signos = {"+", "\u2212", "\u00b1"};
         for (Themes.Theme tema : Themes.ALL) {
             JuegoCristal k = new JuegoCristal(new AppPalette(tema), dp);
-            assertEquals("el disco es opaco", 0xFF, k.insignia >>> 24);
-            double tinta = AppPalette.contrast(k.sobreInsignia, k.insignia);
-            // Y el disco, con su aro del color de la pagina, se separa de la carta en la que va
-            double aroAzul = AppPalette.contrast(k.fondo | 0xFF000000, JuegoCristal.sobre(k.azul, k.fondo));
-            double aroRojo = AppPalette.contrast(k.fondo | 0xFF000000, JuegoCristal.sobre(k.rojo, k.fondo));
-            informe.append(String.format(Locale.ROOT, "MEDIDA insignia %-10s 20 sobre el disco %.2f:1; aro contra la carta azul %.2f:1 y la roja %.2f:1%n", tema.id, tinta, aroAzul, aroRojo));
-            assertTrue(tema.id + ": el 20 de la insignia a " + tinta + ":1", tinta >= 4.5);
-            assertTrue(tema.id + ": el aro contra la carta azul, " + aroAzul + ":1", aroAzul >= 3.0);
-            assertTrue(tema.id + ": el aro contra la carta roja, " + aroRojo + ":1", aroRojo >= 3.0);
-            // Pintada de verdad, en los dos modos: el nucleo de los trazos tiene el color de la tinta
-            for (int modo = 0; modo < 2; modo++) {
-                RectF r = new RectF(10, 10, 10 + 87 * dp, 10 + 87 * dp / JuegoUi.PROPORCION);
-                Bitmap b = Bitmap.createBitmap(Math.round(r.right + 10), Math.round(r.bottom + 10), Bitmap.Config.ARGB_8888);
-                Canvas cv = new Canvas(b);
-                cv.drawColor(k.fondo | 0xFF000000);
-                k.carta(cv, r, JuegoCarta.POSITIVA, "+", "3", true);
-                k.insignia(cv, r, modo == 0);
-                RectF z = new RectF(k.rectInsignia(r));
-                // El cuadrado inscrito en el disco: fuera de el, en las esquinas, se verian el aro y la carta
-                float mete = z.width() / 2f * 0.30f + 1f;
-                android.graphics.Rect zona = new android.graphics.Rect(Math.round(z.left + mete), Math.round(z.top + mete), Math.round(z.right - mete), Math.round(z.bottom - mete));
-                double medido = JuegoMedidasArnes.medir(b, zona).contraste;
-                informe.append(String.format(Locale.ROOT, "MEDIDA insignia %-10s pintada (%s) %.2f:1%n", tema.id, modo == 0 ? "cifras normales" : "cifras Aurebesh", medido));
-                assertTrue(tema.id + ", pintada: " + medido + ":1", medido >= 4.5);
+            for (float ancho : new float[]{87f, 64f, 44f}) {
+                for (int n = 0; n < tipos.length; n++) {
+                    for (float fuerza : new float[]{1f, 2.5f}) {
+                        RectF r = new RectF(8, 8, 8 + ancho * dp, 8 + ancho * dp / JuegoUi.PROPORCION);
+                        Bitmap[] foto = new Bitmap[2];
+                        for (int i = 0; i < 2; i++) {
+                            foto[i] = Bitmap.createBitmap(Math.round(r.right + 8), Math.round(r.bottom + 8), Bitmap.Config.ARGB_8888);
+                            Canvas cv = new Canvas(foto[i]);
+                            cv.drawColor(k.fondo | 0xFF000000);
+                            k.carta(cv, r, tipos[n], signos[n], "3", true);
+                            if (i == 1) k.brilloPista(cv, r, tipos[n], fuerza);
+                        }
+                        String d = tema.id + ", " + ancho + " dp, tipo " + tipos[n] + ", fuerza " + fuerza;
+                        assertEquals(d + ": bajo la cifra", 0, distintos(foto[0], foto[1], JuegoMedidasArnes.zonaCifra(r, true, dp)));
+                        assertEquals(d + ": bajo la cifra de ayuda", 0, distintos(foto[0], foto[1], JuegoMedidasArnes.zonaAyuda(r, dp)));
+                        RectF todo = new RectF(0, 0, foto[0].getWidth(), foto[0].getHeight());
+                        assertTrue(d + ": el brillo se ve", distintos(foto[0], foto[1], todo) > r.width());
+                    }
+                }
             }
         }
-        System.out.print(informe);
     }
 }

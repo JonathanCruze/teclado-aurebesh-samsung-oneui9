@@ -154,7 +154,7 @@
     <string name="juego_reglas_4_t">The table</string>
     <string name="juego_reglas_4">Your table holds 9 cards: fill it without busting and you win the round at once. You start the first round; after that, whoever lost the previous one starts and, after a tie, whoever did not start the tied round.</string>
     <string name="juego_reglas_5_t">Hand cards</string>
-    <string name="juego_reglas_5">Your side deck has 10 cards. At the start of a match you are dealt 4 at random: they last the whole match and each can be used once. Some add (+), some subtract (−), and flip cards (±) do whichever you choose when you play them. When a card in your hand would take you to exactly 20, the table marks it with a 20.</string>
+    <string name="juego_reglas_5">Your side deck has 10 cards. At the start of a match you are dealt 4 at random: they last the whole match and each can be used once. Some add (+), some subtract (−), and flip cards (±) do whichever you choose when you play them. When a card in your hand would take you to exactly 20, its edge glows.</string>
     <string name="juego_reglas_6_t">The shop</string>
     <string name="juego_reglas_6">You start with ten plus cards. Minus and flip cards are bought in the shop (minus cards for %1$d credits, flip cards for %2$d) and then go into your deck.</string>
     <string name="juego_reglas_7_t">Bets and opponents</string>

@@ -30,7 +30,9 @@ final class JuegoCartaView extends View {
     private boolean gastada;     // ya se jugo: queda el hueco
     private boolean apagada;     // ahora no se puede usar: rebajada
     private boolean elegida;     // anillo de acento
-    private boolean senalada;    // la pista: jugada ahora, deja en 20 justos (lleva la insignia del 20)
+    private boolean senalada;    // la pista: jugada ahora, deja en 20 justos (su borde brilla)
+    private float destello;      // lo que el brillo de la pista pasa de su reposo mientras aparece (0 = en reposo)
+    private ValueAnimator animPista;
     private float anchoMaxPx;    // 0 = sin tope
     private int principal;       // > 0: en vez de una carta de mano, una del mazo principal con ese valor (las reglas)
     private float temblor;       // desplazamiento lateral del "no se puede", en px
@@ -181,12 +183,39 @@ final class JuegoCartaView extends View {
         invalidate();
     }
 
-    /** Pone o quita la pista de esta carta: la insignia del 20 en su esquina (jugarla ahora deja en 20 justos). */
+    /** Cuanto dura el destello con el que aparece la pista, en ms. */
+    static final long DESTELLO_MS = 720;
+
+    /**
+     * Pone o quita la pista de esta carta (jugarla ahora deja en 20 justos): su borde brilla, muy suave. Al
+     * aparecer da un solo destello (el brillo sube y vuelve a su reposo) y ya no se mueve mas; sin animaciones en
+     * el sistema, aparece ya en reposo.
+     */
     void senalar(boolean si) {
         if (senalada == si) return;
         senalada = si;
+        if (animPista != null) animPista.cancel();
+        destello = 0f;
+        if (si && !apagada && JuegoUi.animaciones() && isAttachedToWindow()) {
+            final ValueAnimator a = ValueAnimator.ofFloat(0f, 1f);
+            a.setDuration(DESTELLO_MS);
+            a.setInterpolator(new LinearInterpolator());
+            a.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+                @Override public void onAnimationUpdate(ValueAnimator v) {
+                    float f = (Float) v.getAnimatedValue();
+                    // Sube deprisa (el primer cuarto) y vuelve despacio a su reposo
+                    destello = f >= 1f ? 0f : f < 0.25f ? f / 0.25f : (float) Math.pow(1f - (f - 0.25f) / 0.75f, 2.0);
+                    invalidate();
+                }
+            });
+            animPista = a;
+            a.start();
+        }
         invalidate();
     }
+
+    /** True mientras dura el destello con el que aparece la pista. */
+    boolean destellando() { return animPista != null && animPista.isRunning(); }
 
     /** Ancho maximo de la carta dibujada, en dp (la vista puede ser mas ancha: la carta se centra). */
     void anchoMaximo(float dps) {
@@ -215,7 +244,9 @@ final class JuegoCartaView extends View {
     @Override
     protected void onDetachedFromWindow() {
         if (anim != null) anim.cancel();
+        if (animPista != null) animPista.cancel();
         temblor = 0f;
+        destello = 0f;
         super.onDetachedFromWindow();
     }
 
@@ -295,7 +326,7 @@ final class JuegoCartaView extends View {
         pintadas++;
         rectCarta();
         ui.k.cartaEncima(cv, r, carta.tipo, JuegoUi.signo(carta), String.valueOf(carta.valor), ui.ayuda(), apagada, 0);
-        if (senalada && !apagada) ui.k.insignia(cv, r, ui.ayuda());
+        if (senalada && !apagada) ui.k.brilloPista(cv, r, carta.tipo, 1f + 1.5f * destello);
         if (elegida) {
             float g = Math.max(2f, 2.5f * ui.dp);
             r.inset(-g, -g);

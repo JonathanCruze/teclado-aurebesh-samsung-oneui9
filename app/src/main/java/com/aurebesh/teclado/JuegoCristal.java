@@ -63,6 +63,16 @@ final class JuegoCristal {
     final int fondo;
     /** Las tres manchas del fondo, con su opacidad en el centro (0 = sin mancha). */
     final int[] manchas = new int[3];
+    /**
+     * Los colores de la malla del fondo de la pagina, opacos: [0] es el fondo del tema; [1] a [3], el fondo con cada
+     * una de sus tres manchas a toda su fuerza; [4] y [5], dos vecinos del acento (su tinte girado a un lado y a
+     * otro) y [6] el propio acento, los tres con cuerpo de color pero con la luz metida entre la de los anteriores.
+     * La pagina es una mezcla suave de estos colores, asi que su luz nunca sale de la de [0] a [3], que es contra
+     * lo que se corrigen las tintas. En alto contraste, solo [0].
+     */
+    final int[] malla;
+    /** Cuantos grados se aparta del acento el tinte de sus dos vecinos en la malla. */
+    static final float MALLA_GIRO = 38f;
     /** Todo lo que puede haber debajo de un texto: el fondo, las manchas y cada cristal sobre ellos (opacos). */
     final int[] superficies;
 
@@ -118,8 +128,6 @@ final class JuegoCristal {
     final int mal;               // aviso (pasarse, falta saldo) como texto
     final int sobreTinte;        // texto sobre las cartas azules y rojas
     final int sobreRelleno;      // texto sobre el boton principal
-    final int insignia;          // el disco de la pista (esta carta te deja en 20): el acento, opaco
-    final int sobreInsignia;     // lo escrito dentro del disco (>= 4,5:1)
 
     final Typeface medio, negrita;
 
@@ -138,7 +146,7 @@ final class JuegoCristal {
     private final LinearGradient brumaTinteUnidad, brumaNeutraUnidad;
     private final Matrix encaje = new Matrix();
     private final Path forma = new Path(), mitad = new Path(), mitadRoja = new Path(), corte = new Path();
-    private final RectF caja = new RectF(), dentro = new RectF(), cajaInsignia = new RectF();
+    private final RectF caja = new RectF(), dentro = new RectF();
 
     JuegoCristal(AppPalette pal, float dp) {
         this.pal = pal;
@@ -163,6 +171,30 @@ final class JuegoCristal {
             manchas[0] = AppPalette.alpha(t.accent, 0x2B);
             manchas[1] = AppPalette.alpha(AppPalette.blend(t.keyBg, BLANCO, 0.5f), 0xB8);
             manchas[2] = AppPalette.alpha(t.specialBg, 0x99);
+        }
+
+        // La malla: el fondo, sus tres manchas y dos vecinos del acento con la luz dentro de la de esos cuatro
+        if (contraste) {
+            malla = new int[]{fondo | 0xFF000000};
+        } else {
+            malla = new int[7];
+            malla[0] = fondo | 0xFF000000;
+            double baja = AppPalette.luminance(malla[0]), alta = baja;
+            for (int i = 0; i < 3; i++) {
+                malla[i + 1] = sobre(manchas[i], fondo);
+                baja = Math.min(baja, AppPalette.luminance(malla[i + 1]));
+                alta = Math.max(alta, AppPalette.luminance(malla[i + 1]));
+            }
+            // Los colores con cuerpo: sobre fondo oscuro, hondos y vivos; sobre fondo claro, pastel. Su luz se
+            // ajusta despues a la de los cuatro de arriba: dan color a la pagina sin cambiarle la claridad
+            float[] hsv = new float[3];
+            android.graphics.Color.colorToHSV(t.accent, hsv);
+            float viveza = oscuro ? Math.max(0.55f, Math.min(hsv[1] + 0.15f, 0.85f)) : Math.max(0.22f, Math.min(hsv[1] * 0.45f, 0.32f));
+            float[] giros = {MALLA_GIRO, 360f - MALLA_GIRO, 0f};
+            for (int i = 0; i < 3; i++) {
+                int cuerpo = android.graphics.Color.HSVToColor(new float[]{(hsv[0] + giros[i]) % 360f, viveza, oscuro ? 0.55f : 0.97f});
+                malla[4 + i] = entreLuces(cuerpo, baja, alta);
+            }
         }
 
         if (contraste) {
@@ -365,9 +397,6 @@ final class JuegoCristal {
         }
         relleno = capa;
         sobreRelleno = encima;
-        insignia = AppPalette.alpha(pal.accent, 0xFF);
-        sobreInsignia = AppPalette.contrast(encima, insignia) >= 4.5 ? encima
-                : AppPalette.contrast(BLANCO, insignia) >= AppPalette.contrast(NEGRO, insignia) ? BLANCO : NEGRO;
         double borde = 21;
         for (int i = 0; i < superficies.length; i++) {
             if (i % 6 == 2 || i % 6 == 3) continue;
@@ -446,6 +475,23 @@ final class JuegoCristal {
             if (AppPalette.luminance(sobre(capa, fondo)) <= PAGINA_OSCURA_MAX) return capa;
         }
         return 0;
+    }
+
+    /** Ese color opaco con la luz llevada, si hace falta, a quedar entre esas dos luminancias (mismo tinte). */
+    private static int entreLuces(int color, double baja, double alta) {
+        float[] hsv = new float[3];
+        android.graphics.Color.colorToHSV(color, hsv);
+        int c = color | 0xFF000000;
+        for (int i = 0; i < 200 && AppPalette.luminance(c) > alta && hsv[2] > 0f; i++) {
+            hsv[2] = Math.max(0f, hsv[2] - 0.005f);
+            c = android.graphics.Color.HSVToColor(hsv);
+        }
+        for (int i = 0; i < 400 && AppPalette.luminance(c) < baja && (hsv[2] < 1f || hsv[1] > 0f); i++) {
+            if (hsv[2] < 1f) hsv[2] = Math.min(1f, hsv[2] + 0.005f);
+            else hsv[1] = Math.max(0f, hsv[1] - 0.01f);
+            c = android.graphics.Color.HSVToColor(hsv);
+        }
+        return c;
     }
 
     /** La capa (con su transparencia) vista sobre esa base opaca: el color opaco que resulta. */
@@ -971,41 +1017,39 @@ final class JuegoCristal {
         }
     }
 
-    /**
-     * Donde va la insignia de la pista en una carta pintada en {@code r}: un disco en su esquina de arriba a la
-     * derecha, siempre por encima de donde empieza la cifra de la carta. Devuelve el mismo rectangulo cada vez.
-     */
-    RectF rectInsignia(RectF r) {
-        float w = r.width();
-        float radio = Math.min(Math.max(w * 0.14f, 9f * dp), w * 0.18f), m = w * 0.045f;
-        float cx = r.right - m - radio, cy = r.top + m + radio;
-        cajaInsignia.set(cx - radio, cy - radio, cx + radio, cy + radio);
-        return cajaInsignia;
+    /** Lo que entra el brillo de la pista desde el borde de una carta de ese ancho, en px: nunca llega a la cifra. */
+    float anchoBrillo(float anchoCarta) {
+        return Math.min(5f * dp, anchoCarta * 0.07f);
     }
 
     /**
-     * La pista: esta carta, jugada ahora, deja en 20 justos. Un disco del acento del tema con un aro del color de
-     * la pagina (que lo separa del color de la carta) y el 20 dentro: en cifras Aurebesh o, con la ayuda encendida,
-     * en cifras normales.
+     * La pista: el brillo de la carta (de ese tipo) que, jugada ahora, deja en 20 justos. Una luz blanca muy suave
+     * que entra desde el borde hacia dentro (sin llegar a la cifra) y un halo fino por fuera, en el margen de la
+     * vista. {@code fuerza}: 1 = el brillo en reposo; mas, el destello con el que aparece.
      */
-    void insignia(Canvas cv, RectF r, boolean ayuda) {
-        RectF z = rectInsignia(r);
-        float cx = z.centerX(), cy = z.centerY(), radio = z.width() / 2f;
-        lleno.setStyle(Paint.Style.FILL);
-        lleno.setColor(fondo | 0xFF000000);
-        cv.drawCircle(cx, cy, radio + Math.max(1.5f, 1.5f * dp), lleno);
-        lleno.setColor(insignia);
-        cv.drawCircle(cx, cy, radio, lleno);
-        String veinte = String.valueOf(JuegoPartida.OBJETIVO);
-        if (ayuda) {
-            letra.setTypeface(negrita);
-            letra.setTextAlign(Paint.Align.CENTER);
-            letra.setTextSize(radio * 1.05f);
-            letra.setColor(sobreInsignia);
-            Paint.FontMetrics fm = letra.getFontMetrics();
-            cv.drawText(veinte, cx, cy - (fm.ascent + fm.descent) / 2f, letra);
-        } else {
-            numeroCentrado(cv, veinte, cx, cy, radio * 0.78f, radio * 1.45f, sobreInsignia);
+    void brilloPista(Canvas cv, RectF r, int tipo, float fuerza) {
+        if (fuerza <= 0f) return;
+        float radio = radioCarta(r), g = anchoBrillo(r.width());
+        int pasos = 5;
+        float paso = g / pasos;
+        trazo.setStrokeWidth(paso + 0.6f);               // un pelo de solape: sin rendijas entre vueltas
+        for (int i = 0; i < pasos; i++) {
+            float dentro = (i + 0.5f) * paso;
+            double cae = Math.pow(1.0 - i / (double) pasos, 1.6);
+            trazo.setColor(AppPalette.alpha(BLANCO, Math.min(255, (int) Math.round(0x6B * cae * fuerza))));
+            caja.set(r.left + dentro, r.top + dentro, r.right - dentro, r.bottom - dentro);
+            cv.drawRoundRect(caja, Math.max(0f, radio - dentro), Math.max(0f, radio - dentro), trazo);
+        }
+        // Por fuera: un halo de luz sobre fondo oscuro; sobre fondo claro la luz blanca no se veria, y es el propio
+        // color de la carta el que se derrama un poco
+        int luz = oscuro || contraste ? BLANCO
+                : tipo == JuegoCarta.NEGATIVA ? rojo : tipo == JuegoCarta.DOBLE ? AppPalette.blend(azul, rojo, 0.5f) : azul;
+        for (int i = 0; i < 3; i++) {
+            float fuera = (i + 0.5f) * 0.9f * dp;
+            trazo.setStrokeWidth(0.9f * dp + 0.6f);
+            trazo.setColor(AppPalette.alpha(luz, Math.min(255, Math.round(((oscuro || contraste ? 0x57 : 0x80) - 0x1C * i) * fuerza))));
+            caja.set(r.left - fuera, r.top - fuera, r.right + fuera, r.bottom + fuera);
+            cv.drawRoundRect(caja, radio + fuera, radio + fuera, trazo);
         }
     }
 
@@ -1061,7 +1105,7 @@ final class JuegoCristal {
 
     // ------------------------------------------------------------------ fondos de vistas
 
-    /** El fondo de la pagina del juego: el del tema con sus tres manchas, pintado una vez y guardado. */
+    /** El fondo de la pagina del juego: la malla de degradados del tema, calculada una vez por tamano y guardada. */
     Drawable fondoPagina() {
         return new Fondo(this);
     }
@@ -1098,42 +1142,98 @@ final class JuegoCristal {
         return new Vidrio(this, radioPx, capa, conSombra);
     }
 
-    /** Fondo de la pagina: color del tema y manchas difuminadas, en un mapa de bits a un sexto de tamano. */
-    private static final class Fondo extends Drawable {
-        private static final int REDUCCION = 6;
+    /**
+     * Fondo de la pagina: una malla de degradados con los colores del tema ({@link #malla}). Unos puntos repartidos
+     * por la pagina tiran cada uno hacia su color, con mas o menos fuerza y alcance, y entre ellos el color pasa de
+     * uno a otro sin costuras; lejos de todos queda el fondo del tema. Debajo del cristal de paneles, cartas y
+     * botones, es lo que los une.
+     *
+     * <p>Cada punto de la pagina es una media de esos colores hecha en luz (no en los valores del color), asi que su
+     * luminancia cae siempre entre la del mas oscuro y la del mas claro: nada de lo escrito encima pierde el
+     * contraste con el que se corrigio. Se calcula una vez por tamano, en un mapa de bits a un octavo, y se amplia;
+     * un grano minimo encima evita que el degradado haga escalones en una pantalla.
+     */
+    static final class Fondo extends Drawable {
+        private static final int REDUCCION = 8;
+        /** Los puntos de la malla: x, y (en fraccion de la pagina), color (indice de {@link #malla}), fuerza y alcance (en diagonales). */
+        static final float[][] PUNTOS = {
+                {0.96f, 0.03f, 6, 5.0f, 0.28f},      // el acento, arriba a la derecha
+                {0.04f, 0.10f, 4, 4.0f, 0.25f},      // un vecino del acento, arriba a la izquierda
+                {0.50f, 0.30f, 3, 1.6f, 0.18f},      // acento y glifo (la tercera mancha), en el centro alto
+                {-0.04f, 0.48f, 2, 4.5f, 0.24f},     // el tono de tecla (la segunda mancha), a media altura a la izquierda
+                {1.04f, 0.56f, 5, 4.5f, 0.25f},      // el otro vecino, a media altura a la derecha
+                {0.44f, 0.76f, 1, 2.6f, 0.20f},      // el acento de la primera mancha, en el centro bajo
+                {0.96f, 1.00f, 4, 4.0f, 0.25f},      // el primer vecino otra vez, abajo a la derecha
+                {0.02f, 1.00f, 6, 4.5f, 0.26f},      // y el acento, abajo a la izquierda
+        };
         private final JuegoCristal k;
         private final Paint p = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+        private final Paint grano = new Paint();
         private Bitmap guardado;
 
-        Fondo(JuegoCristal k) { this.k = k; }
+        Fondo(JuegoCristal k) {
+            this.k = k;
+            if (k.malla.length > 1) grano.setShader(granoFino(k.oscuro ? 0x06 : 0x0A, k.oscuro ? 0x0A : 0x05));
+        }
+
+        private static double aLuz(int v) {
+            double c = v / 255.0;
+            return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+        }
+
+        private static int deLuz(double l) {
+            double c = l <= 0.0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - 0.055;
+            return Math.max(0, Math.min(255, (int) Math.round(c * 255.0)));
+        }
 
         private void pintar(int w, int h) {
             int bw = Math.max(1, w / REDUCCION), bh = Math.max(1, h / REDUCCION);
-            guardado = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
-            Canvas cv = new Canvas(guardado);
-            cv.drawColor(k.fondo);
-            float d = (float) Math.hypot(bw, bh);
-            float[][] donde = {{0.98f, 0.04f, 0.56f}, {-0.05f, 0.50f, 0.50f}, {0.92f, 1.00f, 0.46f}};
-            Paint m = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
-            for (int i = 0; i < 3; i++) {
-                int color = k.manchas[i];
-                if ((color >>> 24) == 0) continue;
-                int a = color >>> 24;
-                float cx = donde[i][0] * bw, cy = donde[i][1] * bh, r = donde[i][2] * d;
-                m.setShader(new RadialGradient(cx, cy, r,
-                        new int[]{color, AppPalette.alpha(color, Math.round(a * 0.62f)), AppPalette.alpha(color, Math.round(a * 0.22f)), AppPalette.alpha(color, 0)},
-                        new float[]{0f, 0.35f, 0.7f, 1f}, Shader.TileMode.CLAMP));
-                cv.drawCircle(cx, cy, r, m);
+            int[] malla = k.malla;
+            if (malla.length == 1) {
+                guardado = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+                guardado.eraseColor(malla[0]);
+                return;
             }
+            double[][] luz = new double[malla.length][3];
+            for (int i = 0; i < malla.length; i++) {
+                luz[i][0] = aLuz((malla[i] >> 16) & 0xFF);
+                luz[i][1] = aLuz((malla[i] >> 8) & 0xFF);
+                luz[i][2] = aLuz(malla[i] & 0xFF);
+            }
+            double diagonal2 = (double) bw * bw + (double) bh * bh;
+            int[] px = new int[bw * bh];
+            for (int y = 0; y < bh; y++) {
+                for (int x = 0; x < bw; x++) {
+                    // El fondo del tema pesa siempre 1; cada punto, su fuerza apagandose con la distancia
+                    double suma = 1, r = luz[0][0], g = luz[0][1], b = luz[0][2];
+                    for (int i = 0; i < PUNTOS.length; i++) {
+                        float[] q = PUNTOS[i];
+                        double dx = x + 0.5 - q[0] * bw, dy = y + 0.5 - q[1] * bh;
+                        double peso = q[3] * Math.exp(-(dx * dx + dy * dy) / diagonal2 / (2.0 * q[4] * q[4]));
+                        double[] c = luz[(int) q[2]];
+                        suma += peso;
+                        r += peso * c[0];
+                        g += peso * c[1];
+                        b += peso * c[2];
+                    }
+                    px[y * bw + x] = 0xFF000000 | deLuz(r / suma) << 16 | deLuz(g / suma) << 8 | deLuz(b / suma);
+                }
+            }
+            guardado = Bitmap.createBitmap(px, bw, bh, Bitmap.Config.ARGB_8888);
         }
 
         @Override public void draw(Canvas cv) {
             Rect b = getBounds();
             if (b.isEmpty()) return;
-            if (guardado == null || guardado.getWidth() != Math.max(1, b.width() / REDUCCION)
-                    || guardado.getHeight() != Math.max(1, b.height() / REDUCCION)) pintar(b.width(), b.height());
+            boolean lisa = k.malla.length == 1;
+            if (guardado == null || (!lisa && (guardado.getWidth() != Math.max(1, b.width() / REDUCCION)
+                    || guardado.getHeight() != Math.max(1, b.height() / REDUCCION)))) pintar(b.width(), b.height());
             cv.drawBitmap(guardado, null, b, p);
+            if (!lisa) cv.drawRect(b, grano);
         }
+
+        /** El mapa de bits pequeno de la malla ya calculada (para las pruebas); null si aun no se ha pintado. */
+        Bitmap guardado() { return guardado; }
 
         @Override public void setAlpha(int alpha) {}
         @Override public void setColorFilter(ColorFilter cf) {}
