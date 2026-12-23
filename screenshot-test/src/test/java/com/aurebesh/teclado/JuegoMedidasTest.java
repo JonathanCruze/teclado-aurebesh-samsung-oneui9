@@ -129,8 +129,14 @@ public class JuegoMedidasTest {
                 if (m.cartas[i].gastada()) continue;
                 assertEquals("carta de mano apagada = ahora no se puede jugar. " + d, !mio || p.cartaJugada(), m.cartas[i].apagada());
                 String nombre = JuegoPantalla.nombre(app, m.cartas[i].carta());
+                // La pista: la carta que ahora deja en 20 justos lo dice (contado aqui a mano, no con la cuenta de la mesa)
+                JuegoCarta carta = m.cartas[i].carta();
+                int t = p.total(JuegoPartida.HUMANO);
+                boolean clava = !m.cartas[i].apagada() && (t + carta.efecto(true) == JuegoPartida.OBJETIVO || t + carta.efecto(false) == JuegoPartida.OBJETIVO);
+                assertEquals("la pista del 20 solo en la carta que lo clava. " + d, clava, m.cartas[i].senalada());
                 assertEquals("la descripcion de la carta sigue a su estado. " + d,
-                        m.cartas[i].apagada() ? app.getString(R.string.juego_a11y_apagada, nombre) : nombre, m.cartas[i].getContentDescription().toString());
+                        m.cartas[i].apagada() ? app.getString(R.string.juego_a11y_apagada, nombre)
+                                : clava ? app.getString(R.string.juego_a11y_clava, nombre) : nombre, m.cartas[i].getContentDescription().toString());
             }
             assertEquals("botones encendidos solo en el turno del jugador. " + d, mio, m.terminar.isEnabled());
             assertEquals(d, mio, m.plantar.isEnabled());
