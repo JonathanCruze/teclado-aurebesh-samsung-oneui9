@@ -91,8 +91,6 @@ final class JuegoCristal {
     final int[] interiores, interioresCarta;
     /** El velo de una carta de la fila de quien ya se planto o se paso: va bajo la cifra. */
     final int veloCarta;
-    /** Las tintas del panel, corregidas contra el panel CON velo (4,5:1; el trazo, 3:1). */
-    final int tintaVelo, tenueVelo, acentoVelo, malVelo, trazoVelo;
 
     // Tintas (opacas, ya corregidas)
     final int tinta;             // texto principal
@@ -236,10 +234,19 @@ final class JuegoCristal {
             float[] hsv = new float[3];
             android.graphics.Color.colorToHSV(t.accent, hsv);
             float tinte = hsv[0], viveza = hsv[1];
-            int tono1 = android.graphics.Color.HSVToColor(new float[]{tinte, Math.max(oscuro ? 0.70f : 0.45f, Math.min(viveza, 0.85f)), oscuro ? 0.66f : 0.82f});
+            int tono1 = android.graphics.Color.HSVToColor(new float[]{tinte, Math.max(oscuro ? 0.80f : 0.45f, Math.min(viveza, 0.90f)), oscuro ? 0.66f : 0.82f});
             int tono2 = android.graphics.Color.HSVToColor(new float[]{(tinte + (oscuro ? 22f : 340f)) % 360f,
-                    Math.max(oscuro ? 0.60f : 0.40f, Math.min(viveza, 0.80f)), oscuro ? 0.44f : 0.66f});
-            int alfa1 = oscuro ? 0x66 : 0x40, alfa2 = oscuro ? 0x59 : 0x33;
+                    Math.max(oscuro ? 0.75f : 0.40f, Math.min(viveza, 0.85f)), oscuro ? 0.44f : 0.66f});
+            int alfa1 = oscuro ? 0x8C : 0x40, alfa2 = oscuro ? 0x80 : 0x33;
+            if (oscuro) {
+                // Sobre fondo oscuro lo escrito es claro y ya va justo: el liquido no puede ACLARAR lo que tiene
+                // debajo. Se le baja la luz hasta que no pase de la del cristal del panel con el turno sobre la
+                // pagina (el mas claro de los dos paneles sin velo): al mezclarse solo puede dejar igual u
+                // oscurecer, y se ve como color mas hondo, no como claridad
+                double tope = AppPalette.luminance(sobre(panelVivo, fondo));
+                tono1 = hondo(tono1, tope);
+                tono2 = hondo(tono2, tope * 0.8);
+            }
             int[] rellenos = {panel, panelVivo};
             int[] dentro = new int[bases.length * rellenos.length * 4 * 2];
             int[] dentroCarta = new int[dentro.length];
@@ -296,16 +303,6 @@ final class JuegoCristal {
             acentoTrazo = AppPalette.toward(pal.accent, tinta, 3.0, sinCartasTodo);
             mal = AppPalette.toward(oscuro ? 0xFFFF8A80 : 0xFFC62828, tinta, 4.5, sinCartasTodo);
         }
-
-        // Las mismas tintas sobre el panel de quien no tiene el turno, que lleva el velo encima del cristal
-        int[] veladas = new int[bases.length];
-        for (int i = 0; i < bases.length; i++) veladas[i] = sobre(veloPanel, sobre(panel, bases[i]));
-        int haciaVelo = AppPalette.isLight(veladas[0]) ? NEGRO : BLANCO;
-        tintaVelo = AppPalette.toward(tinta, haciaVelo, 4.5, veladas);
-        tenueVelo = AppPalette.toward(tenue, tintaVelo, 4.5, veladas);
-        acentoVelo = AppPalette.toward(acento, tintaVelo, 4.5, veladas);
-        malVelo = AppPalette.toward(mal, tintaVelo, 4.5, veladas);
-        trazoVelo = AppPalette.toward(acentoTrazo, tintaVelo, 3.0, veladas);
 
         // Azul y rojo: un punto de la tinta del tema para que combinen y, despues, tan oscuros como haga falta para
         // que el blanco se lea encima sobre cualquier fondo
@@ -403,6 +400,18 @@ final class JuegoCristal {
             min = Math.min(min, AppPalette.contrast(texto, sobre(capa, superficies[i])));
         }
         return min;
+    }
+
+    /** Ese color con la misma tinta y viveza pero la luz rebajada hasta no pasar de esa luminancia. */
+    private static int hondo(int color, double tope) {
+        float[] hsv = new float[3];
+        android.graphics.Color.colorToHSV(color, hsv);
+        int c = color;
+        while (AppPalette.luminance(c) > tope && hsv[2] > 0.06f) {
+            hsv[2] -= 0.01f;
+            c = android.graphics.Color.HSVToColor(hsv);
+        }
+        return c;
     }
 
     private static int[] junta(int[] a, int[] b) {

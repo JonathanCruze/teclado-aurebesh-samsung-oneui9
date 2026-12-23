@@ -12,12 +12,12 @@
 
 <p align="center">
   <a href="https://github.com/JonathanCruze/teclado-aurebesh-samsung-oneui9/raw/main/releases/TecladoAurebesh.apk">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20%20DESCARGAR%20APK%20%E2%80%94%20Teclado%20Aurebesh%202.9.2-1B2838?style=for-the-badge&logoColor=white&labelColor=1B2838&color=7FD3F0" alt="Descargar APK">
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20%20DESCARGAR%20APK%20%E2%80%94%20Teclado%20Aurebesh%203.0-1B2838?style=for-the-badge&logoColor=white&labelColor=1B2838&color=7FD3F0" alt="Descargar APK">
   </a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-2.9.2-7FD3F0?style=flat-square" alt="versión 2.9.2">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-3.0-7FD3F0?style=flat-square" alt="versión 3.0">
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square" alt="Android 8+">
   <img src="https://img.shields.io/badge/Samsung-One%20UI%209.0-1428A0?style=flat-square" alt="Samsung One UI 9.0">
   <img src="https://img.shields.io/badge/sin%20anuncios-%E2%9C%93-2E7D32?style=flat-square" alt="sin anuncios">
@@ -62,6 +62,37 @@ Para actualizar, descarga el nuevo APK e instálalo encima: conserva tus ajustes
 > nada, el código está en este repositorio, el APK va firmado con la clave del proyecto (nueva desde la 2.9) y su huella SHA-256 está en
 > [releases/README.md](releases/README.md) para comprobar que el archivo es el publicado aquí. Instálala solo si la
 > descargaste de esta página.
+
+### Novedades de la 3.0
+- **La app, fácil de recorrer.** El buscador va arriba y entiende lo que uno escribe («corrector», «vibrar»,
+  «respaldo», «desactivar sonido», «swipe»; sin tildes, en singular o plural y con una errata de margen). Cada
+  resultado dice dónde está el ajuste y cómo está ahora, y al tocarlo abre su página, baja hasta el control y lo
+  resalta. Debajo, ocho accesos rápidos (Tema, Tamaño, Idiomas, Corrector, Sonido y vibración, Deslizar,
+  Portapapeles, Asistente IA) y la lista de páginas con su estado real («Corrector sí · sugerencias sí»).
+- **Páginas con orientación.** Barra fija con atrás, título y lupa; índice de secciones en las páginas largas;
+  Atrás vuelve por donde llegaste y al mismo punto, también después de girar el teléfono. Nombres que dicen lo que
+  hay dentro: *Tema y colores*, *Sonido, vibración y gestos*, *Respaldo y privacidad*, *Modo a una mano*.
+- **El teclado de prueba viene recogido** en una barra inferior que se abre al tocarla: abierto tapaba casi media
+  pantalla. La ayuda cabe en una pantalla (preguntas plegadas) y en un plegable desplegado la app usa dos columnas.
+- **El asistente de IA, también en Instagram.** Los mensajes y comentarios de Instagram piden al teclado «sin
+  sugerencias» y el asistente se apagaba con la misma condición que el corrector. Ahora solo se apaga en
+  contraseñas, direcciones web y correos.
+- **Una segunda pantalla con un juego de cartas: «Veinte».** Desliza a la izquierda desde la pantalla principal (o
+  toca el marcador de dos puntos de arriba a la derecha, que avisa con un pequeño rebote hasta tu primera visita).
+  Se trata de acercarse a 20 sin pasarse, a tres rondas, contra un rival que sube de nivel con la apuesta.
+  - Empiezas con 100 créditos y apuestas 5, 10, 25, 50 o 100 por partida.
+  - Tienes de fábrica diez cartas que suman; las que restan y las dobles (tú eliges el signo al jugarlas) se compran
+    en la tienda a 120 créditos, y con ellas armas tu mazo de diez. Solo se juega una carta de mano por turno.
+  - La mesa enseña un contador grande por jugador y nada más; lo que ahora no se puede usar y quien no tiene el
+    turno se oscurecen. Los números van en Aurebesh (con las letras de ayuda del teclado en *Nunca*, solo en
+    Aurebesh), las cartas que suman son azules y las que restan, rojas, con aspecto de cristal esmerilado sobre los
+    colores de tu tema.
+  - Dentro del cristal de cada panel se mueve despacio un líquido del color de acento del tema, más vivo en el
+    panel de quien tiene el turno. Se detiene fuera de la mesa, con las animaciones del sistema apagadas y en
+    ahorro de batería.
+  - La partida se guarda paso a paso: si sales de la app, la retomas donde estaba.
+  - Sin créditos para la apuesta mínima, hay un botón escondido en los ajustes de la app que devuelve el contador
+    a 100.
 
 ### Novedades de la 2.9.2
 - **«Servidor propio» también con servicios en la nube.** El asistente de IA ya hablaba con Ollama, LM Studio o

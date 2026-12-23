@@ -1,6 +1,10 @@
 package com.aurebesh.teclado;
 
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.PowerManager;
 import android.graphics.Rect;
 import android.os.Handler;
 import android.os.Looper;
@@ -271,9 +275,41 @@ final class JuegoMesa extends ViewGroup {
     /** True si la eleccion de signo de una carta doble esta abierta. */
     boolean eligiendoSigno() { return signoDe >= 0; }
 
+    /** El telefono entra o sale del ahorro de bateria con la mesa puesta: el liquido se para o vuelve a moverse. */
+    private final BroadcastReceiver ahorro = new BroadcastReceiver() {
+        @Override public void onReceive(Context ctx, Intent i) {
+            for (int j = 0; j < panel.length; j++) panel[j].mover(activa);
+        }
+    };
+    private boolean escuchando;
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (!escuchando) {
+            // Es un aviso del sistema; aun asi se pide "no exportado", que es lo que Android 14 quiere oir
+            IntentFilter filtro = new IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 33) getContext().registerReceiver(ahorro, filtro, Context.RECEIVER_NOT_EXPORTED);
+                else getContext().registerReceiver(ahorro, filtro);
+                escuchando = true;
+            } catch (RuntimeException e) {
+                escuchando = false;                      // sin aviso, el liquido lo vuelve a mirar el solo cada dos segundos
+            }
+        }
+    }
+
     @Override
     protected void onDetachedFromWindow() {
         reloj.removeCallbacks(paso);
+        if (escuchando) {
+            try {
+                getContext().unregisterReceiver(ahorro);
+            } catch (RuntimeException e) {
+                // ya no estaba registrado: nada que quitar
+            }
+            escuchando = false;
+        }
         super.onDetachedFromWindow();
     }
 

@@ -301,7 +301,13 @@ public class JuegoLiquidoTest {
             assertEquals("pagina y tres manchas x panel con turno o sin el x liquido (nada, uno, otro, los dos) x con velo o sin el",
                     4 * 2 * 4 * 2, k.interiores.length);
             assertTrue(t + "hay liquido y es translucido: " + Integer.toHexString(k.liquido1),
-                    (k.liquido1 >>> 24) >= 0x14 && (k.liquido1 >>> 24) < 0x80 && (k.liquido2 >>> 24) < 0x80);
+                    (k.liquido1 >>> 24) >= 0x14 && (k.liquido1 >>> 24) < 0xA0 && (k.liquido2 >>> 24) < 0xA0);
+            if (k.oscuro) {
+                // Sobre fondo oscuro el liquido es hondo: nunca mas claro que el cristal del panel con el turno
+                double tope = AppPalette.luminance(JuegoCristal.sobre(k.panelVivo, k.fondo));
+                assertTrue(t + "el liquido no aclara el panel", AppPalette.luminance(k.liquido1 | 0xFF000000) <= tope + 1e-9
+                        && AppPalette.luminance(k.liquido2 | 0xFF000000) <= tope + 1e-9);
+            }
             for (int s : k.interiores) {
                 assertTrue(t + "texto principal " + AppPalette.contrast(k.tinta, s), AppPalette.contrast(k.tinta, s) >= 4.5);
                 assertTrue(t + "texto secundario " + AppPalette.contrast(k.tenue, s), AppPalette.contrast(k.tenue, s) >= 4.5);

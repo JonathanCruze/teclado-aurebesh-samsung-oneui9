@@ -425,10 +425,9 @@ final class JuegoTablero extends View {
         int ensenado = llegando ? Math.round(desde + (total - desde) * e) : total;
         String cifras = String.valueOf(ensenado);
         float pulso = llegando ? 1f + (fuerte ? 0.26f : 0.14f) * (float) Math.sin(Math.PI * t) : 1f;
-        // Sobre el panel con velo, las tintas corregidas contra el (las normales solo dan 4,5:1 sin velo)
-        boolean velado = oscurecido();
-        int tMal = velado ? k.malVelo : k.mal, tAcento = velado ? k.acentoVelo : k.acento, tTinta = velado ? k.tintaVelo : k.tinta;
-        int tTenue = velado ? k.tenueVelo : k.tenue, tTrazo = velado ? k.trazoVelo : k.acentoTrazo;
+        // Las tintas del juego ya estan corregidas contra el interior de los paneles, con el velo y con el liquido
+        int tMal = k.mal, tAcento = k.acento, tTinta = k.tinta;
+        int tTenue = k.tenue, tTrazo = k.acentoTrazo;
         int colorCifra = total > JuegoPartida.OBJETIVO && !llegando ? tMal
                 : total > JuegoPartida.OBJETIVO && e >= 1f ? tMal
                 : (p.plantado(jugador) || total == JuegoPartida.OBJETIVO) && !llegando ? tAcento : tTinta;
@@ -555,7 +554,7 @@ final class JuegoTablero extends View {
             encima = k.sobreRelleno;
         } else if (marcaTipo == PASADO) {
             // Sin relleno: el aviso va escrito directamente sobre el panel, dentro de un aro de su color
-            int aviso = oscurecido() ? k.malVelo : k.mal;
+            int aviso = k.mal;
             k.anillo(cv, r, alto / 2f, aviso, Math.max(1.5f, 1.5f * ui.dp));
             encima = aviso;
         } else {
