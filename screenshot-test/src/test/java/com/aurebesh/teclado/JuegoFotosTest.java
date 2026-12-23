@@ -124,7 +124,7 @@ public class JuegoFotosTest {
 
         // Tienda (con saldo para comprar) y mazo con cartas compradas
         JuegoBanco.borrarTodo(app);
-        app.getSharedPreferences(JuegoBanco.ARCHIVO, 0).edit().putInt("creditos", 400).apply();
+        app.getSharedPreferences(JuegoBanco.ARCHIVO, 0).edit().putInt("creditos", 455).apply();
         assertTrue(JuegoBanco.comprar(app, JuegoCarta.negativa(2)));
         assertTrue(JuegoBanco.comprar(app, JuegoCarta.doble(4)));
         juego.mostrar(JuegoPantalla.TIENDA);

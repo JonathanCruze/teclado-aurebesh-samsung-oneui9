@@ -44,7 +44,7 @@
         <item quantity="other">Tus 10 cartas de mano · %d compradas</item>
     </plurals>
     <string name="juego_tienda">Tienda</string>
-    <string name="juego_tienda_resumen">Cartas que restan y dobles, a %1$d créditos</string>
+    <string name="juego_tienda_resumen">Cartas que restan a %1$d y dobles a %2$d</string>
     <string name="juego_reglas">Cómo se juega</string>
     <string name="juego_reglas_resumen">Las reglas, en un minuto</string>
 
@@ -153,7 +153,7 @@
     <string name="juego_reglas_5_t">Cartas de mano</string>
     <string name="juego_reglas_5">Tu mazo lateral tiene 10 cartas. Al empezar la partida recibes 4 al azar: valen para toda la partida y cada una se usa una sola vez. Unas suman (+), otras restan (−) y las dobles (±) hacen lo que elijas al jugarlas.</string>
     <string name="juego_reglas_6_t">La tienda</string>
-    <string name="juego_reglas_6">Empiezas con diez cartas que suman. Las que restan y las dobles se compran en la tienda, a %1$d créditos cada una, y después se ponen en el mazo.</string>
+    <string name="juego_reglas_6">Empiezas con diez cartas que suman. Las que restan y las dobles se compran en la tienda (las que restan, a %1$d créditos; las dobles, a %2$d) y después se ponen en el mazo.</string>
     <string name="juego_reglas_7_t">Apuestas y rivales</string>
     <string name="juego_reglas_7">Empiezas con %1$d créditos. Antes de cada partida apuestas 5, 10, 25, 50 o 100: si ganas te llevas otro tanto, y si pierdes o abandonas pierdes la apuesta. Con 5 y 10 juegas contra un aprendiz; con 25 y 50, contra un veterano; con 100, contra un maestro.</string>
 
@@ -176,7 +176,7 @@
     <string name="juego_tienda_restan_sub">Para bajar tu total cuando te pasas de 20.</string>
     <string name="juego_tienda_dobles_t">Dobles</string>
     <string name="juego_tienda_dobles_sub">Suman o restan: lo eliges al jugarlas.</string>
-    <string name="juego_tienda_precio_linea">Cada carta cuesta %1$d créditos y es tuya para siempre.</string>
+    <string name="juego_tienda_precio_linea">Las que restan cuestan %1$d créditos y las dobles, %2$d. Son tuyas para siempre.</string>
     <string name="juego_tienda_hace_resta">Resta %1$d a tu total.</string>
     <string name="juego_tienda_hace_doble">Suma o resta %1$d: tú eliges al jugarla.</string>
     <string name="juego_tienda_precio">Precio</string>
@@ -190,4 +190,13 @@
     <string name="juego_tienda_titulo_doble">Doble %1$d</string>
     <string name="juego_tienda_tope">Ya tienes %1$d cartas compradas: no caben más.</string>
     <string name="juego_a11y_apagada">%1$s, ahora no se puede jugar</string>
+
+    <!-- Precios distintos: las dobles cuestan mas que las que restan -->
+    <string name="juego_tienda_faltan_doble">Te faltan %1$d créditos para una carta doble.</string>
+
+    <!-- Sonido del juego: el interruptor del vestibulo -->
+    <string name="juego_sonido">Sonido</string>
+    <string name="juego_sonido_resumen">Efectos al jugar, sin música</string>
+    <string name="juego_sonido_si">Sonido encendido</string>
+    <string name="juego_sonido_no">Sonido apagado</string>
 </resources>

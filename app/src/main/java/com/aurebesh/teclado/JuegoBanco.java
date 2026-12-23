@@ -10,6 +10,7 @@ import java.util.Random;
 /**
  * La economia del juego de cartas: creditos, cartas compradas, mazo lateral elegido, estadisticas y la partida en curso con
  * su apuesta. Todo vive en su propio archivo de preferencias ({@link #ARCHIVO}), aparte de los ajustes del teclado.
+ * En el mismo archivo se guarda el interruptor de sonido del juego ({@link #sonido}), encendido de fabrica.
  *
  * <p><b>Creditos.</b> Se empieza con {@link #CREDITOS_INICIALES}. Antes de cada partida se apuesta una de
  * {@link #APUESTAS} (nunca mas de lo que se tiene): la apuesta se descuenta al empezar ({@link #apostar},
@@ -18,8 +19,10 @@ import java.util.Random;
  * juego no se puede hacer otra.
  *
  * <p><b>Cartas.</b> La coleccion son las diez positivas de fabrica ({@link JuegoCarta#deFabrica}), que no se pueden
- * perder, mas las compradas: negativas y dobles a {@link #PRECIO_CARTA} creditos cada una, repetidas si se quiere.
- * El mazo lateral son exactamente diez cartas de la coleccion, sin usar mas copias de las que se tienen.
+ * perder, mas las compradas, repetidas si se quiere: las que restan a {@link #PRECIO_RESTA} creditos y las dobles a
+ * {@link #PRECIO_DOBLE} ({@link #precio}). Lo ya comprado se conserva tal cual aunque el precio cambie: ni se
+ * devuelve ni se cobra nada despues. El mazo lateral son exactamente diez cartas de la coleccion, sin usar mas
+ * copias de las que se tienen.
  *
  * <p><b>Rescate.</b> Con menos de {@link #APUESTA_MINIMA} creditos y sin apuesta en juego no se puede jugar:
  * {@link #rescate} (el boton escondido de los ajustes) devuelve el contador a {@link #CREDITOS_INICIALES}. En
@@ -36,7 +39,8 @@ final class JuegoBanco {
     static final String ARCHIVO = "juego";
 
     static final int CREDITOS_INICIALES = 100;
-    static final int PRECIO_CARTA = 120;
+    /** Lo que cuesta en la tienda una carta que resta y lo que cuesta una doble (que vale por dos: suma o resta). */
+    static final int PRECIO_RESTA = 120, PRECIO_DOBLE = 175;
     static final int APUESTA_MINIMA = 5;
     /** Tope del contador, para que no desborde ni la cuenta ni el rotulo; lo que pase de aqui se pierde. */
     static final int CREDITOS_MAX = 999999;
@@ -52,6 +56,7 @@ final class JuegoBanco {
     private static final String K_PERDIDAS = "perdidas";
     private static final String K_APUESTA = "apuesta";       // apuesta de la partida en curso; 0 o ausente = no hay
     private static final String K_PARTIDA = "partida";       // la partida en curso (JuegoPartida.guardar)
+    private static final String K_SONIDO = "sonido";         // el interruptor de sonido; ausente = encendido
 
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE);
@@ -262,13 +267,27 @@ final class JuegoBanco {
         return JuegoCarta.copias(coleccion(c), carta);
     }
 
-    /** Si esa carta se puede comprar ahora: es negativa o doble, hay saldo y queda sitio. */
+    /**
+     * Lo que cuesta esa carta en la tienda: {@link #PRECIO_RESTA} si resta y {@link #PRECIO_DOBLE} si es doble.
+     * Las que suman no se venden (ni null): 0.
+     */
+    static int precio(JuegoCarta carta) {
+        if (carta == null || !carta.seCompra()) return 0;
+        return carta.eligeSigno() ? PRECIO_DOBLE : PRECIO_RESTA;
+    }
+
+    /** Lo que cuesta la carta mas barata de la tienda: con menos creditos no se puede comprar ninguna. */
+    static int precioMinimo() {
+        return Math.min(PRECIO_RESTA, PRECIO_DOBLE);
+    }
+
+    /** Si esa carta se puede comprar ahora: es negativa o doble, hay saldo para su precio y queda sitio. */
     static synchronized boolean puedeComprar(Context c, JuegoCarta carta) {
-        return carta != null && carta.seCompra() && creditos(c) >= PRECIO_CARTA && compradas(c).size() < COMPRADAS_MAX;
+        return carta != null && carta.seCompra() && creditos(c) >= precio(carta) && compradas(c).size() < COMPRADAS_MAX;
     }
 
     /**
-     * Compra una carta por {@link #PRECIO_CARTA} creditos y la anade a la coleccion (no al mazo lateral).
+     * Compra una carta por lo que cuesta ({@link #precio}) y la anade a la coleccion (no al mazo lateral).
      * Devuelve false, sin tocar nada, si no se puede ({@link #puedeComprar}).
      */
     static synchronized boolean comprar(Context c, JuegoCarta carta) {
@@ -276,7 +295,7 @@ final class JuegoBanco {
         List<JuegoCarta> l = compradas(c);
         l.add(carta);
         prefs(c).edit()
-                .putInt(K_CREDITOS, creditos(c) - PRECIO_CARTA)
+                .putInt(K_CREDITOS, creditos(c) - precio(carta))
                 .putString(K_COMPRADAS, JuegoCarta.codigoLista(l))
                 .apply();
         return true;
@@ -322,6 +341,22 @@ final class JuegoBanco {
     /** Partidas perdidas (las abandonadas tambien cuentan). */
     static synchronized int perdidas(Context c) {
         return leerInt(prefs(c), K_PERDIDAS, 0, 0, Integer.MAX_VALUE - 1);
+    }
+
+    // ------------------------------------------------------------------ sonido
+
+    /** Si el sonido del juego esta encendido. De fabrica lo esta; un valor guardado que no se entiende, tambien. */
+    static synchronized boolean sonido(Context c) {
+        try {
+            return prefs(c).getBoolean(K_SONIDO, true);
+        } catch (ClassCastException e) {   // guardado con otro tipo
+            return true;
+        }
+    }
+
+    /** Enciende o apaga el sonido del juego. */
+    static synchronized void ponerSonido(Context c, boolean encendido) {
+        prefs(c).edit().putBoolean(K_SONIDO, encendido).apply();
     }
 
     /** Borra todo lo del juego: vuelve a los datos de fabrica. */

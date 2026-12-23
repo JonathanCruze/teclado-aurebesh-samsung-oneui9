@@ -14,7 +14,9 @@ import java.util.List;
  * El editor del mazo lateral, en dos paneles de cristal: arriba las cartas elegidas (diez huecos, con el contador
  * "n/10" en cifras Aurebesh) y debajo el resto de la coleccion. Las cartas son las mismas fichas de la mesa. Tocar una carta del mazo la saca; tocar una de fuera la mete, si queda hueco. Cada vez que el mazo
  * vuelve a tener diez cartas se guarda solo ({@link JuegoBanco#ponerMazo}); mientras le falten, el contador y un
- * aviso lo dicen, y al intentar salir se pregunta: si se sale asi, se queda el ultimo mazo completo.
+ * aviso lo dicen, y al intentar salir se pregunta: si se sale asi, se queda el ultimo mazo completo. Quitar o meter
+ * una carta suena con un toque; intentar meter una con el mazo lleno, con el golpe sordo de "no se puede"
+ * ({@link JuegoSonido}).
  */
 final class JuegoMazo {
 
@@ -115,15 +117,18 @@ final class JuegoMazo {
 
     private void quitar(JuegoCarta carta) {
         if (!dentro.remove(carta)) return;
+        JuegoSonido.tocar(c, JuegoSonido.TOQUE);
         tocado = true;
         pintar(null);
     }
 
     private void meter(JuegoCarta carta) {
         if (dentro.size() >= JuegoPartida.MAZO_LATERAL) {
+            JuegoSonido.tocar(c, JuegoSonido.NO);         // no cabe: el mismo golpe sordo que en la mesa
             pintar(c.getString(R.string.juego_mazo_lleno, JuegoPartida.MAZO_LATERAL));
             return;
         }
+        JuegoSonido.tocar(c, JuegoSonido.TOQUE);
         tocado = true;
         dentro.add(carta);
         List<JuegoCarta> orden = JuegoCarta.ordenadas(dentro);
@@ -177,7 +182,11 @@ final class JuegoMazo {
             tienda.setGravity(Gravity.CENTER_VERTICAL);
             tienda.setPadding(ui.px(4), 0, ui.px(12), 0);
             tienda.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View x) { if (puedeSalir()) casa.mostrar(JuegoPantalla.TIENDA); }
+                @Override public void onClick(View x) {
+                    if (!puedeSalir()) return;
+                    JuegoSonido.tocar(c, JuegoSonido.TOQUE);
+                    casa.mostrar(JuegoPantalla.TIENDA);
+                }
             });
             zonaFuera.addView(tienda, new LinearLayout.LayoutParams(JuegoUi.WRAP, JuegoUi.WRAP));
         } else {

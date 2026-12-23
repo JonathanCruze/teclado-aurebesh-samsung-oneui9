@@ -44,7 +44,7 @@
         <item quantity="other">Deine 10 Handkarten · %d gekauft</item>
     </plurals>
     <string name="juego_tienda">Laden</string>
-    <string name="juego_tienda_resumen">Minus- und Wendekarten für je %1$d Credits</string>
+    <string name="juego_tienda_resumen">Minuskarten für %1$d, Wendekarten für %2$d</string>
     <string name="juego_reglas">So wird gespielt</string>
     <string name="juego_reglas_resumen">Die Regeln in einer Minute</string>
 
@@ -153,7 +153,7 @@
     <string name="juego_reglas_5_t">Handkarten</string>
     <string name="juego_reglas_5">Dein Seitendeck hat 10 Karten. Zu Beginn der Partie bekommst du 4 zufällige: Sie gelten für die ganze Partie, und jede lässt sich nur einmal spielen. Manche addieren (+), manche ziehen ab (−), und Wendekarten (±) tun, was du beim Ausspielen wählst.</string>
     <string name="juego_reglas_6_t">Der Laden</string>
-    <string name="juego_reglas_6">Du beginnst mit zehn Pluskarten. Minus- und Wendekarten kaufst du im Laden für je %1$d Credits und legst sie danach ins Deck.</string>
+    <string name="juego_reglas_6">Du beginnst mit zehn Pluskarten. Minus- und Wendekarten kaufst du im Laden (Minuskarten für %1$d Credits, Wendekarten für %2$d) und legst sie danach ins Deck.</string>
     <string name="juego_reglas_7_t">Einsätze und Gegner</string>
     <string name="juego_reglas_7">Du beginnst mit %1$d Credits. Vor jeder Partie setzt du 5, 10, 25, 50 oder 100: Gewinnst du, bekommst du noch einmal so viel; verlierst du oder gibst du auf, ist der Einsatz weg. Mit 5 und 10 spielst du gegen einen Lehrling, mit 25 und 50 gegen einen Veteranen, mit 100 gegen einen Meister.</string>
 
@@ -176,7 +176,7 @@
     <string name="juego_tienda_restan_sub">Senken deine Summe, wenn du über 20 kommst.</string>
     <string name="juego_tienda_dobles_t">Wendekarten</string>
     <string name="juego_tienda_dobles_sub">Addieren oder ziehen ab: Du wählst beim Ausspielen.</string>
-    <string name="juego_tienda_precio_linea">Jede Karte kostet %1$d Credits und gehört dir für immer.</string>
+    <string name="juego_tienda_precio_linea">Minuskarten kosten %1$d Credits, Wendekarten %2$d. Sie gehören dir für immer.</string>
     <string name="juego_tienda_hace_resta">Zieht %1$d von deiner Summe ab.</string>
     <string name="juego_tienda_hace_doble">Addiert %1$d oder zieht %1$d ab: Du wählst beim Ausspielen.</string>
     <string name="juego_tienda_precio">Preis</string>
@@ -190,4 +190,13 @@
     <string name="juego_tienda_titulo_doble">Wendekarte %1$d</string>
     <string name="juego_tienda_tope">Du hast schon %1$d gekaufte Karten: Mehr passen nicht.</string>
     <string name="juego_a11y_apagada">%1$s, jetzt nicht spielbar</string>
+
+    <!-- Precios distintos: las dobles cuestan mas que las que restan -->
+    <string name="juego_tienda_faltan_doble">Dir fehlen %1$d Credits für eine Wendekarte.</string>
+
+    <!-- Sonido del juego: el interruptor del vestibulo -->
+    <string name="juego_sonido">Ton</string>
+    <string name="juego_sonido_resumen">Soundeffekte beim Spielen, keine Musik</string>
+    <string name="juego_sonido_si">Ton an</string>
+    <string name="juego_sonido_no">Ton aus</string>
 </resources>

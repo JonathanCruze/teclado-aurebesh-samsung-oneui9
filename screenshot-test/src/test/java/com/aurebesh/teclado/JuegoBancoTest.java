@@ -29,7 +29,8 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * La economia del juego de cartas ({@link JuegoBanco}): 100 creditos de salida, apuestas de 5, 10, 25, 50 y 100 segun el
- * saldo, ganar da la apuesta y perder o abandonar la quita; las negativas y las dobles se compran a 120; el mazo
+ * saldo, ganar da la apuesta y perder o abandonar la quita; las negativas se compran a 120 y las dobles a 175 (lo ya comprado
+ * se conserva, sin reembolsos ni cobros); el mazo
  * lateral son diez cartas de la coleccion; el rescate devuelve el contador a 100 solo con menos de 5; la partida en
  * curso se guarda con su apuesta, y nada revienta con datos guardados estropeados.
  */
@@ -235,18 +236,28 @@ public class JuegoBancoTest {
     // ------------------------------------------------------------------ tienda
 
     @Test
-    public void unaCartaCuestaCientoVeinte() {
-        assertEquals(120, JuegoBanco.PRECIO_CARTA);
+    public void lasQueRestanCuestanCientoVeinteYLasDoblesCientoSetentaYCinco() {
+        assertEquals(120, JuegoBanco.PRECIO_RESTA);
+        assertEquals(175, JuegoBanco.PRECIO_DOBLE);
+        assertEquals(120, JuegoBanco.precioMinimo());
+        for (int v = JuegoCarta.VALOR_MIN; v <= JuegoCarta.VALOR_MAX; v++) {
+            assertEquals("resta " + v, 120, JuegoBanco.precio(JuegoCarta.negativa(v)));
+            assertEquals("doble " + v, 175, JuegoBanco.precio(JuegoCarta.doble(v)));
+            assertEquals("las que suman no se venden", 0, JuegoBanco.precio(JuegoCarta.positiva(v)));
+        }
+        assertEquals(0, JuegoBanco.precio(null));
+
         assertFalse("con 100 no llega", JuegoBanco.puedeComprar(app, JuegoCarta.negativa(3)));
         assertFalse(JuegoBanco.comprar(app, JuegoCarta.negativa(3)));
         assertEquals(100, JuegoBanco.creditos(app));
         assertEquals(10, JuegoBanco.coleccion(app).size());
 
         saldo(119);
+        assertFalse(JuegoBanco.comprar(app, JuegoCarta.negativa(1)));
         assertFalse(JuegoBanco.comprar(app, JuegoCarta.doble(1)));
-        saldo(250);
+        saldo(305);
         assertTrue(JuegoBanco.comprar(app, JuegoCarta.negativa(3)));
-        assertEquals(130, JuegoBanco.creditos(app));
+        assertEquals(185, JuegoBanco.creditos(app));
         assertTrue(JuegoBanco.comprar(app, JuegoCarta.doble(6)));
         assertEquals(10, JuegoBanco.creditos(app));
         assertFalse("sin saldo no compra", JuegoBanco.comprar(app, JuegoCarta.doble(2)));
@@ -258,9 +269,55 @@ public class JuegoBancoTest {
         assertEquals("comprar no cambia el mazo lateral", "p1,p1,p2,p2,p3,p3,p4,p4,p5,p6", JuegoCarta.codigoLista(JuegoBanco.mazo(app)));
     }
 
+    /** Con 130 creditos alcanza una que resta y no una doble; con 174 falta uno para la doble y con 175 justos se compra. */
+    @Test
+    public void conCientoTreintaAlcanzaUnaQueRestaYNoUnaDoble() {
+        saldo(130);
+        for (int v = JuegoCarta.VALOR_MIN; v <= JuegoCarta.VALOR_MAX; v++) {
+            assertTrue(JuegoBanco.puedeComprar(app, JuegoCarta.negativa(v)));
+            assertFalse(JuegoBanco.puedeComprar(app, JuegoCarta.doble(v)));
+        }
+        assertFalse(JuegoBanco.comprar(app, JuegoCarta.doble(5)));
+        assertEquals("una compra que no se puede no cobra nada", 130, JuegoBanco.creditos(app));
+        assertTrue(JuegoBanco.compradas(app).isEmpty());
+        assertTrue(JuegoBanco.comprar(app, JuegoCarta.negativa(5)));
+        assertEquals(10, JuegoBanco.creditos(app));
+
+        saldo(174);
+        assertFalse(JuegoBanco.puedeComprar(app, JuegoCarta.doble(1)));
+        assertFalse(JuegoBanco.comprar(app, JuegoCarta.doble(1)));
+        assertEquals(174, JuegoBanco.creditos(app));
+        saldo(175);
+        assertTrue(JuegoBanco.puedeComprar(app, JuegoCarta.doble(1)));
+        assertTrue(JuegoBanco.comprar(app, JuegoCarta.doble(1)));
+        assertEquals(0, JuegoBanco.creditos(app));
+        assertEquals("n5,d1", JuegoCarta.codigoLista(JuegoBanco.compradas(app)));
+    }
+
+    /** Las cartas compradas cuando todas costaban 120 se conservan tal cual: ni reembolso ni cobro de la diferencia. */
+    @Test
+    public void lasCartasYaCompradasSeConservanSinReembolsosNiCobros() {
+        prefs().edit()
+                .putInt("creditos", 37)
+                .putString("compradas", "d4,n2,d4,d6")          // tres dobles compradas a 120 cada una
+                .putString("mazo", "p1,p1,p2,p2,p3,p3,n2,d4,d4,d6")
+                .putInt("ganadas", 9)
+                .apply();
+        assertEquals("el saldo no cambia por el precio nuevo", 37, JuegoBanco.creditos(app));
+        assertEquals("d4,n2,d4,d6", JuegoCarta.codigoLista(JuegoBanco.compradas(app)));
+        assertEquals(2, JuegoBanco.copias(app, JuegoCarta.doble(4)));
+        assertEquals(14, JuegoBanco.coleccion(app).size());
+        assertEquals("y el mazo elegido sigue valiendo", "p1,p1,p2,p2,p3,p3,n2,d4,d4,d6", JuegoCarta.codigoLista(JuegoBanco.mazo(app)));
+        JuegoPartida p = JuegoBanco.empezar(app, 25, new Random(4));
+        assertNotNull(p);
+        assertEquals(12, JuegoBanco.creditos(app));
+        assertEquals("leer y jugar no toca lo guardado", "d4,n2,d4,d6", prefs().getString("compradas", null));
+        assertEquals(9, JuegoBanco.ganadas(app));
+    }
+
     @Test
     public void soloSeCompranNegativasYDoblesDeCualquierValorYRepetidas() {
-        saldo(120 * 13);
+        saldo(120 * 6 + 175 * 7);
         for (int v = 1; v <= 6; v++) {
             assertFalse("las positivas no se venden", JuegoBanco.comprar(app, JuegoCarta.positiva(v)));
             assertTrue(JuegoBanco.comprar(app, JuegoCarta.negativa(v)));
@@ -277,7 +334,7 @@ public class JuegoBancoTest {
 
     @Test
     public void elMazoLateralSonDiezCartasDeLaColeccion() {
-        saldo(360);
+        saldo(120 + 175 * 2);
         JuegoBanco.comprar(app, JuegoCarta.negativa(2));
         JuegoBanco.comprar(app, JuegoCarta.doble(4));
         JuegoBanco.comprar(app, JuegoCarta.doble(4));
@@ -310,7 +367,7 @@ public class JuegoBancoTest {
 
     @Test
     public void laPartidaReparteLaManoDelMazoElegido() {
-        saldo(120 * 10 + 5);
+        saldo((120 + 175) * 5 + 5);
         for (int v = 1; v <= 5; v++) {
             JuegoBanco.comprar(app, JuegoCarta.doble(v));
             JuegoBanco.comprar(app, JuegoCarta.negativa(v));
@@ -349,7 +406,7 @@ public class JuegoBancoTest {
 
     @Test
     public void elRescateNoTocaCartasNiEstadisticasNiActuaConUnaApuestaEnJuego() {
-        saldo(220);
+        saldo(275);
         JuegoBanco.comprar(app, JuegoCarta.doble(3));           // quedan 100
         JuegoPartida p = JuegoBanco.empezar(app, 100, new Random(2));
         assertEquals(0, JuegoBanco.creditos(app));
@@ -463,7 +520,7 @@ public class JuegoBancoTest {
 
     @Test
     public void unMazoGuardadoQueYaNoValeVuelveAlDeFabrica() {
-        saldo(240);
+        saldo(120 + 175);
         JuegoBanco.comprar(app, JuegoCarta.negativa(2));
         JuegoBanco.comprar(app, JuegoCarta.doble(4));
         assertTrue(JuegoBanco.ponerMazo(app, JuegoCarta.leerLista("p1,p1,p2,p2,p3,p3,p4,p4,n2,d4")));

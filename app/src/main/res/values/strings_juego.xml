@@ -44,7 +44,7 @@
         <item quantity="other">Your 10 hand cards · %d bought</item>
     </plurals>
     <string name="juego_tienda">Shop</string>
-    <string name="juego_tienda_resumen">Minus and flip cards, %1$d credits each</string>
+    <string name="juego_tienda_resumen">Minus cards for %1$d, flip cards for %2$d</string>
     <string name="juego_reglas">How to play</string>
     <string name="juego_reglas_resumen">The rules in one minute</string>
 
@@ -153,7 +153,7 @@
     <string name="juego_reglas_5_t">Hand cards</string>
     <string name="juego_reglas_5">Your side deck has 10 cards. At the start of a match you are dealt 4 at random: they last the whole match and each can be used once. Some add (+), some subtract (−), and flip cards (±) do whichever you choose when you play them.</string>
     <string name="juego_reglas_6_t">The shop</string>
-    <string name="juego_reglas_6">You start with ten plus cards. Minus and flip cards are bought in the shop for %1$d credits each, and then go into your deck.</string>
+    <string name="juego_reglas_6">You start with ten plus cards. Minus and flip cards are bought in the shop (minus cards for %1$d credits, flip cards for %2$d) and then go into your deck.</string>
     <string name="juego_reglas_7_t">Bets and opponents</string>
     <string name="juego_reglas_7">You start with %1$d credits. Before each match you bet 5, 10, 25, 50 or 100: win and you get as much again; lose or forfeit and the bet is gone. With 5 and 10 you face an apprentice; with 25 and 50, a veteran; with 100, a master.</string>
 
@@ -176,7 +176,7 @@
     <string name="juego_tienda_restan_sub">To bring your total down when you go over 20.</string>
     <string name="juego_tienda_dobles_t">Flip cards</string>
     <string name="juego_tienda_dobles_sub">They add or subtract: you choose when you play them.</string>
-    <string name="juego_tienda_precio_linea">Each card costs %1$d credits and is yours for good.</string>
+    <string name="juego_tienda_precio_linea">Minus cards cost %1$d credits and flip cards %2$d. They are yours for good.</string>
     <string name="juego_tienda_hace_resta">Subtracts %1$d from your total.</string>
     <string name="juego_tienda_hace_doble">Adds or subtracts %1$d: you choose when you play it.</string>
     <string name="juego_tienda_precio">Price</string>
@@ -190,4 +190,13 @@
     <string name="juego_tienda_titulo_doble">Flip %1$d</string>
     <string name="juego_tienda_tope">You already own %1$d bought cards: there is no room for more.</string>
     <string name="juego_a11y_apagada">%1$s, not playable right now</string>
+
+    <!-- Precios distintos: las dobles cuestan mas que las que restan -->
+    <string name="juego_tienda_faltan_doble">You are %1$d credits short of a flip card.</string>
+
+    <!-- Sonido del juego: el interruptor del vestibulo -->
+    <string name="juego_sonido">Sound</string>
+    <string name="juego_sonido_resumen">Sound effects while you play, no music</string>
+    <string name="juego_sonido_si">Sound on</string>
+    <string name="juego_sonido_no">Sound off</string>
 </resources>

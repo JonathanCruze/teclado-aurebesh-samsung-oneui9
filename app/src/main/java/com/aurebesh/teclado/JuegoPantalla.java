@@ -17,6 +17,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -29,8 +30,9 @@ import java.util.Random;
  * puesta cada vez:
  * <ul>
  * <li>el <b>vestibulo</b> (lo primero que se ve): nombre, creditos, partidas ganadas y perdidas, la apuesta con el
- * rival que le toca, "Jugar" (o "Continuar partida" si hay una a medias) y las entradas al mazo, la tienda y las
- * reglas. Sin creditos para la apuesta minima lo dice claro y deja caer que en los ajustes hay un boton escondido;</li>
+ * rival que le toca, "Jugar" (o "Continuar partida" si hay una a medias), las entradas al mazo, la tienda y las
+ * reglas, y el interruptor del sonido del juego ({@link JuegoSonido}). Sin creditos para la apuesta minima lo dice
+ * claro y deja caer que en los ajustes hay un boton escondido;</li>
  * <li>la <b>mesa</b> ({@link JuegoMesa});</li>
  * <li>la <b>tienda</b> ({@link JuegoTienda}) y el <b>mazo</b> ({@link JuegoMazo});</li>
  * <li><b>como se juega</b>: las reglas en una pantalla.</li>
@@ -74,6 +76,9 @@ final class JuegoPantalla extends FrameLayout {
     TextView abandonar;
     TextView sinCreditos, pista;
     View filaMazo, filaTienda, filaReglas;
+    /** El interruptor del sonido: la fila entera es lo que se toca (y lo que lee un lector de pantalla). */
+    View filaSonido;
+    Switch sonido;
 
     JuegoPantalla(Activity a, AppPalette pal, Bundle estado) {
         super(a);
@@ -115,6 +120,7 @@ final class JuegoPantalla extends FrameLayout {
         if (ui.leerAyuda()) repintar(this);              // las letras de ayuda del teclado han cambiado: las cartas, tambien
         if (pantalla == VESTIBULO && !antes) mostrar(VESTIBULO);   // el saldo pudo cambiar fuera (el boton escondido)
         if (tienda != null && !antes) tienda.alVolver();           // y la tienda, si era lo que estaba abierto
+        JuegoSonido.aLaVista(actividad, true);
         if (mesa != null) mesa.arrancar();
     }
 
@@ -122,6 +128,7 @@ final class JuegoPantalla extends FrameLayout {
     void alOcultar() {
         visible = false;
         if (mesa != null) mesa.parar();
+        JuegoSonido.aLaVista(actividad, false);          // y el sonido calla: nada sonando ni programado
     }
 
     private static void repintar(View v) {
@@ -168,6 +175,7 @@ final class JuegoPantalla extends FrameLayout {
     /** Pone esa pantalla, recien construida. La mesa sin partida en curso se queda en el vestibulo. */
     void mostrar(int cual) {
         if (mesa != null) mesa.parar();
+        JuegoSonido.callar();                            // al cambiar de pantalla no queda ningun sonido esperando turno
         removeAllViews();
         mesa = null;
         tienda = null;
@@ -418,7 +426,10 @@ final class JuegoPantalla extends FrameLayout {
                     enCurso.rondasGanadas(JuegoPartida.HUMANO), enCurso.rondasGanadas(JuegoPartida.RIVAL)), 14, k.tenue, false), ui.bloque(4));
             continuar = ui.boton(c.getString(R.string.juego_continuar_partida), true);
             continuar.setOnClickListener(new OnClickListener() {
-                @Override public void onClick(View v) { mostrar(MESA); }
+                @Override public void onClick(View v) {
+                    JuegoSonido.tocar(c, JuegoSonido.TOQUE);
+                    mostrar(MESA);
+                }
             });
             juego.addView(continuar, ui.bloque(14));
             abandonar = ui.enlace(c.getString(R.string.juego_abandonar));
@@ -460,6 +471,7 @@ final class JuegoPantalla extends FrameLayout {
                 ficha.setOnClickListener(new OnClickListener() {
                     @Override public void onClick(View v) {
                         if (!v.isEnabled()) return;      // no alcanza (un lector de pantalla puede activarla igual)
+                        if (apuesta != cantidad) JuegoSonido.tocar(c, JuegoSonido.TOQUE);
                         apuesta = cantidad;
                         pintarApuesta();
                     }
@@ -477,7 +489,10 @@ final class JuegoPantalla extends FrameLayout {
             juego.addView(lineaPremio, ui.bloque(2));
             jugar = ui.boton(c.getString(R.string.juego_jugar), true);
             jugar.setOnClickListener(new OnClickListener() {
-                @Override public void onClick(View v) { empezar(apuesta); }
+                @Override public void onClick(View v) {
+                    JuegoSonido.tocar(c, JuegoSonido.TOQUE);
+                    empezar(apuesta);
+                }
             });
             juego.addView(jugar, ui.bloque(14));
             pintarApuesta();
@@ -491,9 +506,11 @@ final class JuegoPantalla extends FrameLayout {
         filaMazo = enlace(lista, c.getString(R.string.juego_mazo),
                 c.getResources().getQuantityString(R.plurals.juego_mazo_resumen, compradas, compradas), MAZO);
         separador(lista);
-        filaTienda = enlace(lista, c.getString(R.string.juego_tienda), c.getString(R.string.juego_tienda_resumen, JuegoBanco.PRECIO_CARTA), TIENDA);
+        filaTienda = enlace(lista, c.getString(R.string.juego_tienda), c.getString(R.string.juego_tienda_resumen, JuegoBanco.PRECIO_RESTA, JuegoBanco.PRECIO_DOBLE), TIENDA);
         separador(lista);
         filaReglas = enlace(lista, c.getString(R.string.juego_reglas), c.getString(R.string.juego_reglas_resumen), REGLAS);
+        separador(lista);
+        filaSonido = interruptorSonido(lista);
         col.addView(lista, ui.bloque(12));
 
         ScrollView sv = desplazable(col);
@@ -535,7 +552,59 @@ final class JuegoPantalla extends FrameLayout {
         fila.setContentDescription(titulo + ". " + resumen);
         JuegoUi.comoBoton(fila);
         fila.setOnClickListener(new OnClickListener() {
-            @Override public void onClick(View v) { mostrar(destino); }
+            @Override public void onClick(View v) {
+                JuegoSonido.tocar(c, JuegoSonido.TOQUE);
+                mostrar(destino);
+            }
+        });
+        parent.addView(fila, ui.bloque(0));
+        return fila;
+    }
+
+    /**
+     * La fila del sonido del juego: titulo, resumen y un interruptor con los colores del tema. Se toca la fila
+     * entera; el interruptor solo ensena el estado. Para un lector de pantalla la fila es un interruptor con nombre
+     * ("Sonido. Efectos al jugar, sin musica") y estado, y al cambiarlo se anuncia como queda.
+     */
+    private View interruptorSonido(LinearLayout parent) {
+        final String titulo = c.getString(R.string.juego_sonido);
+        String resumen = c.getString(R.string.juego_sonido_resumen);
+        final LinearLayout fila = ui.fila();
+        fila.setMinimumHeight(ui.px(64));
+        fila.setPadding(ui.px(20), ui.px(10), ui.px(14), ui.px(10));
+        fila.setBackground(ui.onda(0x00000000, ui.px(16)));
+        LinearLayout textos = ui.columna();
+        textos.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        textos.addView(ui.texto(titulo, 16, ui.k.tinta, false), ui.bloque(0));
+        textos.addView(ui.texto(resumen, 14, ui.k.tenue, false), ui.bloque(1));
+        fila.addView(textos, new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f));
+        final Switch sw = new Switch(c);
+        sw.setThumbTintList(ui.pal.switchThumb());       // el acento del tema, como los interruptores de los ajustes
+        sw.setTrackTintList(ui.pal.switchTrack());
+        sw.setChecked(JuegoSonido.encendido(c));
+        sw.setClickable(false);                          // lo que se toca es la fila
+        sw.setFocusable(false);
+        sw.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(JuegoUi.WRAP, JuegoUi.WRAP);
+        sp.leftMargin = ui.px(12);
+        fila.addView(sw, sp);
+        sonido = sw;
+        fila.setContentDescription(titulo + ". " + resumen);
+        fila.setAccessibilityDelegate(new AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName(Switch.class.getName());
+                info.setCheckable(true);
+                info.setChecked(sw.isChecked());
+            }
+        });
+        fila.setOnClickListener(new OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean si = !sw.isChecked();
+                sw.setChecked(si);
+                JuegoSonido.encender(actividad, si);     // al encender suena un toque: se oye que funciona
+                fila.announceForAccessibility(c.getString(si ? R.string.juego_sonido_si : R.string.juego_sonido_no));
+            }
         });
         parent.addView(fila, ui.bloque(0));
         return fila;
@@ -577,7 +646,7 @@ final class JuegoPantalla extends FrameLayout {
             ui.dentro(t, 20, 16, 20, 18);
             TextView titulo = ui.texto(c.getString(REGLAS_TITULOS[i]), 17, ui.k.tinta, true);
             t.addView(titulo, ui.bloque(0));
-            String cuerpo = i == 5 ? c.getString(REGLAS_TEXTOS[i], JuegoBanco.PRECIO_CARTA)
+            String cuerpo = i == 5 ? c.getString(REGLAS_TEXTOS[i], JuegoBanco.PRECIO_RESTA, JuegoBanco.PRECIO_DOBLE)
                     : i == 6 ? c.getString(REGLAS_TEXTOS[i], JuegoBanco.CREDITOS_INICIALES) : c.getString(REGLAS_TEXTOS[i]);
             TextView texto = ui.texto(cuerpo, 15, ui.k.tinta, false);
             texto.setLineSpacing(0, 1.3f);

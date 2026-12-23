@@ -13,19 +13,23 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * La tienda del juego: las cartas que restan y las dobles, del 1 al 6, a {@link JuegoBanco#PRECIO_CARTA} creditos
- * cada una.
+ * La tienda del juego: las cartas que restan y las dobles, del 1 al 6, cada una a su precio
+ * ({@link JuegoBanco#precio}: las dobles cuestan mas que las que restan).
  *
- * <p><b>La pagina.</b> Una cabecera de cristal con el saldo en grande (cifras Aurebesh) y, pequeno, lo que cuesta
- * una carta; debajo, dos secciones claras, "Restan" y "Dobles", cada una con sus seis cartas en rejilla (nunca en
+ * <p><b>La pagina.</b> Una cabecera de cristal con el saldo en grande (cifras Aurebesh) y, pequeno, lo que cuestan
+ * las cartas; debajo, dos secciones claras, "Restan" y "Dobles", cada una con sus seis cartas en rejilla (nunca en
  * una lista horizontal: deslizar de lado cambia de pagina). Cada carta lleva su precio en una pastilla y, si ya se
- * tiene, una insignia "×2" con cuantas. Lo que no alcanza se ve apagado y la cabecera dice cuanto falta; sin saldo
- * para ninguna, ademas, invita a jugar.
+ * tiene, una insignia "×2" con cuantas. Lo que no alcanza se ve apagado, carta a carta (con saldo para una que
+ * resta y no para una doble, las dobles se apagan y las otras no). Sin saldo para ninguna, la cabecera dice cuanto
+ * falta para la mas barata e invita a jugar; tocar una carta que no alcanza dice cuanto falta para esa.
  *
  * <p><b>La compra.</b> Tocar una carta abre una hoja inferior de cristal con la carta en grande, lo que hace en
  * una linea, el precio, el saldo que quedaria y los botones Comprar y Cancelar (Atras tambien la cierra). Al
  * comprar, la hoja se cierra, el saldo baja contando, la insignia de la carta sube y aparece el acceso a "Mi
  * mazo": la carta comprada entra en la coleccion y hay que ponerla en el mazo para usarla.
+ *
+ * <p><b>El sonido</b> ({@link JuegoSonido}): un toque al abrir la hoja de una carta, dos notas agudas al comprarla
+ * y un golpe sordo, con el temblor de la carta, cuando no se puede.
  */
 final class JuegoTienda {
 
@@ -64,6 +68,8 @@ final class JuegoTienda {
     /** Que cuenta ahora el aviso de la cabecera. */
     private static final int NOTA_NADA = 0, NOTA_FALTAN = 1, NOTA_COMPRADA = 2, NOTA_TOPE = 3;
     private int notaTipo = NOTA_NADA;
+    /** La carta que se toco sin saldo para ella: el aviso de "te faltan" habla de esa; null = de la mas barata. */
+    private JuegoCarta faltaDe;
     private int saldoPintado = -1;
 
     JuegoTienda(JuegoPantalla casa) {
@@ -74,13 +80,13 @@ final class JuegoTienda {
         LinearLayout[] col = new LinearLayout[1];
         pagina = casa.pagina(c.getString(R.string.juego_tienda), col);
 
-        // Cabecera: el saldo en grande y lo que cuesta una carta
+        // Cabecera: el saldo en grande y lo que cuestan las cartas
         LinearLayout cabecera = ui.panel();
         ui.dentro(cabecera, 20, 16, 20, 16);
         saldo = ui.cifra(28, k.tinta);
         LinearLayout dato = ui.dato(c.getString(R.string.juego_creditos), saldo, Gravity.LEFT);
         cabecera.addView(dato, ui.bloque(0));
-        TextView linea = ui.texto(c.getString(R.string.juego_tienda_precio_linea, JuegoBanco.PRECIO_CARTA), 13.5f, k.tenue, false);
+        TextView linea = ui.texto(c.getString(R.string.juego_tienda_precio_linea, JuegoBanco.PRECIO_RESTA, JuegoBanco.PRECIO_DOBLE), 13.5f, k.tenue, false);
         cabecera.addView(linea, ui.bloque(10));
         nota = ui.texto("", 14.5f, k.tinta, true);
         nota.setVisibility(View.GONE);
@@ -90,7 +96,10 @@ final class JuegoTienda {
         cabecera.addView(invitacion, ui.bloque(2));
         aJugar = ui.boton(c.getString(R.string.juego_jugar), true);
         aJugar.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { JuegoTienda.this.casa.mostrar(JuegoPantalla.VESTIBULO); }
+            @Override public void onClick(View v) {
+                JuegoSonido.tocar(c, JuegoSonido.TOQUE);
+                JuegoTienda.this.casa.mostrar(JuegoPantalla.VESTIBULO);
+            }
         });
         aJugar.setVisibility(View.GONE);
         cabecera.addView(aJugar, ui.bloque(12));
@@ -101,7 +110,10 @@ final class JuegoTienda {
         irMazo.setCompoundDrawablePadding(ui.px(6));
         irMazo.setPadding(ui.px(20), 0, ui.px(12), ui.sombraPx);
         irMazo.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { JuegoTienda.this.casa.mostrar(JuegoPantalla.MAZO); }
+            @Override public void onClick(View v) {
+                JuegoSonido.tocar(c, JuegoSonido.TOQUE);
+                JuegoTienda.this.casa.mostrar(JuegoPantalla.MAZO);
+            }
         });
         irMazo.setVisibility(View.GONE);
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(JuegoUi.WRAP, JuegoUi.WRAP);
@@ -228,7 +240,7 @@ final class JuegoTienda {
             celda.addView(marco, ui.bloque(0));
             // Precio en una pastilla
             JuegoCifra precio = ui.cifra(10, k.tintaCarta(JuegoCristal.NEUTRA));
-            precio.poner(JuegoBanco.PRECIO_CARTA);
+            precio.poner(JuegoBanco.precio(carta));
             precio.setBackground(ui.pastilla(k.cartaNeutra));
             precio.alinear(Gravity.CENTER_HORIZONTAL);
             precio.setPadding(ui.px(11), ui.px(4), ui.px(11), ui.px(4));
@@ -253,26 +265,27 @@ final class JuegoTienda {
         if (contando) saldo.contarHasta(creditos);
         else saldo.poner(creditos);
         ((View) saldo.getParent()).setContentDescription(c.getResources().getQuantityString(R.plurals.juego_a11y_creditos, creditos, creditos));
-        boolean alcanza = creditos >= JuegoBanco.PRECIO_CARTA;
+        boolean alcanza = creditos >= JuegoBanco.precioMinimo();                      // hay saldo para alguna carta
         boolean llena = JuegoBanco.compradas(c).size() >= JuegoBanco.COMPRADAS_MAX;   // el tope de la coleccion
-        boolean sePuede = alcanza && !llena;
         for (int i = 0; i < enVenta.size(); i++) {
             JuegoCarta carta = enVenta.get(i);
             int n = JuegoBanco.copias(c, carta);
             JuegoCifra insignia = insignias.get(i);
             insignia.poner("\u00d7" + n);
             insignia.setVisibility(n > 0 ? View.VISIBLE : View.GONE);
+            boolean sePuede = !llena && creditos >= JuegoBanco.precio(carta);         // cada carta, segun su precio
             cartas.get(i).apagar(!sePuede);
             precios.get(i).setEnabled(sePuede);
-            cartas.get(i).setContentDescription(c.getString(R.string.juego_tienda_carta_a11y, JuegoPantalla.nombre(c, carta), JuegoBanco.PRECIO_CARTA, n));
+            cartas.get(i).setContentDescription(c.getString(R.string.juego_tienda_carta_a11y, JuegoPantalla.nombre(c, carta), JuegoBanco.precio(carta), n));
         }
+        if (faltaDe != null && creditos >= JuegoBanco.precio(faltaDe)) faltaDe = null;   // ya alcanza para la que se toco
         // El aviso de por que no se puede comprar sigue al saldo; el de la carta recien comprada no se pisa
         boolean libre = notaTipo == NOTA_NADA || notaTipo == NOTA_FALTAN || notaTipo == NOTA_TOPE;
-        if (!alcanza && libre) {
-            avisar(c.getString(R.string.juego_tienda_faltan, JuegoBanco.PRECIO_CARTA - creditos), NOTA_FALTAN);
-        } else if (alcanza && llena && libre) {
+        if (libre && (!alcanza || faltaDe != null)) {
+            avisar(faltan(creditos), NOTA_FALTAN);
+        } else if (libre && llena) {
             avisar(c.getString(R.string.juego_tienda_tope, JuegoBanco.COMPRADAS_MAX), NOTA_TOPE);
-        } else if (sePuede && notaTipo != NOTA_COMPRADA) {
+        } else if (notaTipo != NOTA_COMPRADA) {
             nota.setVisibility(View.GONE);
             notaTipo = NOTA_NADA;
         }
@@ -280,6 +293,17 @@ final class JuegoTienda {
         boolean invitar = !alcanza && irMazo.getVisibility() != View.VISIBLE;
         invitacion.setVisibility(invitar ? View.VISIBLE : View.GONE);
         aJugar.setVisibility(invitar ? View.VISIBLE : View.GONE);
+    }
+
+    /**
+     * Cuanto falta con ese saldo: para la carta doble que se toco sin que alcanzara ({@link #faltaDe}) o, si no,
+     * para la carta mas barata de la tienda (una de las que restan).
+     */
+    private String faltan(int creditos) {
+        if (faltaDe != null && faltaDe.eligeSigno() && creditos < JuegoBanco.precio(faltaDe)) {
+            return c.getString(R.string.juego_tienda_faltan_doble, JuegoBanco.precio(faltaDe) - creditos);
+        }
+        return c.getString(R.string.juego_tienda_faltan, JuegoBanco.precioMinimo() - creditos);
     }
 
     // ------------------------------------------------------------------ la hoja de compra
@@ -318,27 +342,35 @@ final class JuegoTienda {
     /** Toque en una carta: la hoja de compra, o por que no se puede (cuanto falta, o que la coleccion esta llena). */
     private void pedir(JuegoCarta carta, JuegoCartaView dibujo) {
         int creditos = JuegoBanco.creditos(c);
+        int cuesta = JuegoBanco.precio(carta);
         if (!JuegoBanco.puedeComprar(c, carta)) {
             dibujo.temblar();
-            boolean falta = creditos < JuegoBanco.PRECIO_CARTA;
-            decir(falta ? c.getString(R.string.juego_tienda_faltan, JuegoBanco.PRECIO_CARTA - creditos)
-                    : c.getString(R.string.juego_tienda_tope, JuegoBanco.COMPRADAS_MAX), false, true);
+            JuegoSonido.tocar(c, JuegoSonido.NO);
+            boolean falta = creditos < cuesta;
+            faltaDe = falta ? carta : null;
+            decir(falta ? faltan(creditos) : c.getString(R.string.juego_tienda_tope, JuegoBanco.COMPRADAS_MAX), false, true);
             notaTipo = falta ? NOTA_FALTAN : NOTA_TOPE;
             pintar(false);
             return;
+        }
+        JuegoSonido.tocar(c, JuegoSonido.TOQUE);
+        faltaDe = null;
+        if (notaTipo == NOTA_FALTAN) {                   // el aviso de la carta que no alcanzaba ya no viene a cuento
+            nota.setVisibility(View.GONE);
+            notaTipo = NOTA_NADA;
         }
         hojaDe = carta;
         int n = JuegoBanco.copias(c, carta);
         hojaCarta.poner(carta, false);
         hojaTitulo.setText(c.getString(carta.tipo == JuegoCarta.NEGATIVA ? R.string.juego_tienda_titulo_resta : R.string.juego_tienda_titulo_doble, carta.valor));
         hojaHace.setText(c.getString(carta.tipo == JuegoCarta.NEGATIVA ? R.string.juego_tienda_hace_resta : R.string.juego_tienda_hace_doble, carta.valor));
-        hojaPrecio.poner(JuegoBanco.PRECIO_CARTA);
-        ((View) hojaPrecio.getParent()).setContentDescription(c.getString(R.string.juego_tienda_precio) + ": " + JuegoBanco.PRECIO_CARTA);
-        hojaQueda.poner(creditos - JuegoBanco.PRECIO_CARTA);
-        ((View) hojaQueda.getParent()).setContentDescription(c.getString(R.string.juego_tienda_te_queda) + ": " + (creditos - JuegoBanco.PRECIO_CARTA));
+        hojaPrecio.poner(cuesta);
+        ((View) hojaPrecio.getParent()).setContentDescription(c.getString(R.string.juego_tienda_precio) + ": " + cuesta);
+        hojaQueda.poner(creditos - cuesta);
+        ((View) hojaQueda.getParent()).setContentDescription(c.getString(R.string.juego_tienda_te_queda) + ": " + (creditos - cuesta));
         hojaTienes.poner("\u00d7" + n);
         ((View) hojaTienes.getParent()).setContentDescription(c.getString(R.string.juego_tienda_tienes, n));
-        String todo = c.getString(R.string.juego_tienda_hoja_a11y, JuegoPantalla.nombre(c, carta), JuegoBanco.PRECIO_CARTA, creditos - JuegoBanco.PRECIO_CARTA);
+        String todo = c.getString(R.string.juego_tienda_hoja_a11y, JuegoPantalla.nombre(c, carta), cuesta, creditos - cuesta);
         hojaComprar.setContentDescription(todo);
         velo.setVisibility(View.VISIBLE);
         pagina.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
@@ -368,6 +400,7 @@ final class JuegoTienda {
         boolean hecha = JuegoBanco.comprar(c, carta);
         cerrarHoja();
         if (hecha) {
+            JuegoSonido.tocar(c, JuegoSonido.COMPRA);
             decir(c.getString(R.string.juego_tienda_comprada, JuegoUi.rotulo(carta)), true, false);
             notaTipo = NOTA_COMPRADA;
             pintar(true);

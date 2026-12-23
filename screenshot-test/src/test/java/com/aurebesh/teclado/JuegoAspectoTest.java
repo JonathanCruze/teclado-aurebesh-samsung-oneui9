@@ -396,7 +396,7 @@ public class JuegoAspectoTest {
         assertEquals("40", t.hojaQueda.getText().toString());
         assertEquals("\u00d70", t.hojaTienes.getText().toString());
         sinNumerosSueltosEnLetraNormal(juego);
-        assertTrue("los numeros dentro de una frase siguen en letra normal", JuegoVistaArnes.hayTexto(juego, app.getString(R.string.juego_tienda_precio_linea, 120)));
+        assertTrue("los numeros dentro de una frase siguen en letra normal", JuegoVistaArnes.hayTexto(juego, app.getString(R.string.juego_tienda_precio_linea, 120, 175)));
         juego.atras();
 
         // Mazo: el contador "10/10"
@@ -642,7 +642,7 @@ public class JuegoAspectoTest {
         juego.mostrar(JuegoPantalla.TIENDA);
         JuegoVistaArnes.disponer(a);
         assertTrue("doce cartas y la flecha", pulsables(juego, dp) >= 13);
-        assertEquals(app.getString(R.string.juego_tienda_carta_a11y, "Doble 4: suma o resta", 120, 1), juego.tienda.cartas.get(9).getContentDescription().toString());
+        assertEquals(app.getString(R.string.juego_tienda_carta_a11y, "Doble 4: suma o resta", 175, 1), juego.tienda.cartas.get(9).getContentDescription().toString());
         juego.tienda.cartas.get(9).performClick();
         JuegoVistaArnes.pasar(400);
         JuegoVistaArnes.disponer(a);

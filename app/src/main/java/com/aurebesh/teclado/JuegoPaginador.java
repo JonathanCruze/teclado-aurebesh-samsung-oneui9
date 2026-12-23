@@ -104,7 +104,9 @@ final class JuegoPaginador extends ViewGroup {
         @Override public void onActivityStopped(Activity a) {}
         @Override public void onActivitySaveInstanceState(Activity a, Bundle b) {}
         @Override public void onActivityDestroyed(Activity a) {
-            if (a == actividad) a.getApplication().unregisterActivityLifecycleCallbacks(this);
+            if (a != actividad) return;
+            a.getApplication().unregisterActivityLifecycleCallbacks(this);
+            JuegoSonido.liberar(a);                 // los efectos del juego se sueltan con la actividad
         }
     };
 
