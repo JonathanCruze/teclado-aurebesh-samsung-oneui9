@@ -57,6 +57,7 @@ final class JuegoBanco {
     private static final String K_APUESTA = "apuesta";       // apuesta de la partida en curso; 0 o ausente = no hay
     private static final String K_PARTIDA = "partida";       // la partida en curso (JuegoPartida.guardar)
     private static final String K_SONIDO = "sonido";         // el interruptor de sonido; ausente = encendido
+    private static final String K_SONIDO_POCO = "sonido_poco";   // "solo lo importante"; ausente = suena todo
 
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE);
@@ -357,6 +358,19 @@ final class JuegoBanco {
     /** Enciende o apaga el sonido del juego. */
     static synchronized void ponerSonido(Context c, boolean encendido) {
         prefs(c).edit().putBoolean(K_SONIDO, encendido).apply();
+    }
+
+    /** Si del sonido se quiere "solo lo importante" (sin el de cada carta ni el de los botones). De fabrica, no. */
+    static synchronized boolean sonidoDiscreto(Context c) {
+        try {
+            return prefs(c).getBoolean(K_SONIDO_POCO, false);
+        } catch (ClassCastException e) {   // guardado con otro tipo
+            return false;
+        }
+    }
+
+    static synchronized void ponerSonidoDiscreto(Context c, boolean si) {
+        prefs(c).edit().putBoolean(K_SONIDO_POCO, si).apply();
     }
 
     /** Borra todo lo del juego: vuelve a los datos de fabrica. */

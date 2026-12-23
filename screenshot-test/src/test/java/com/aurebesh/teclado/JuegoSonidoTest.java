@@ -721,7 +721,8 @@ public class JuegoSonidoTest {
         sp.notifyResourceLoaded(R.raw.juego_compra, true);
         JuegoVistaArnes.idle();
         assertFalse(sp.wasResourcePlayed(R.raw.juego_compra));
-        // Ya cargados todos, cada uno suena por su archivo, a volumen entero y sin repetirse
+        // Ya cargados todos, cada uno suena por su archivo y sin repetirse: a volumen entero y a su tono, salvo lo
+        // que mas se repite en una partida, que cambia un poco cada vez
         for (int i = 0; i < JuegoSonido.CUANTOS; i++) sp.notifyResourceLoaded(JuegoSonido.recurso(i), true);
         JuegoVistaArnes.idle();
         sp.clearPlayed();
@@ -730,11 +731,30 @@ public class JuegoSonidoTest {
             JuegoSonido.tocar(a, i);
             assertTrue(JuegoSonido.nombre(i), sp.wasResourcePlayed(JuegoSonido.recurso(i)));
             ShadowSoundPool.Playback p = sp.getResourcePlaybacks(JuegoSonido.recurso(i)).get(0);
-            assertEquals(1f, p.leftVolume, 0f);
-            assertEquals(1f, p.rightVolume, 0f);
+            assertEquals(p.leftVolume, p.rightVolume, 0f);
             assertEquals(0, p.loop);
-            assertEquals(1f, p.rate, 0f);
+            if (JuegoSonido.frecuente(i) || i == MANO) {
+                assertTrue(JuegoSonido.nombre(i) + " a " + p.leftVolume, p.leftVolume >= JuegoSonido.FUERZA_MIN && p.leftVolume <= 1f);
+                assertTrue(JuegoSonido.nombre(i) + " a " + p.rate, p.rate >= JuegoSonido.RITMO_MIN && p.rate <= JuegoSonido.RITMO_MAX);
+            } else {
+                assertEquals(JuegoSonido.nombre(i), 1f, p.leftVolume, 0f);
+                assertEquals(JuegoSonido.nombre(i), 1f, p.rate, 0f);
+            }
         }
+        // La carta de cada turno no suena dos veces igual: ni siempre igual de fuerte ni siempre al mismo tono
+        sp.clearPlayed();
+        java.util.Set<Float> fuerzas = new java.util.HashSet<>(), ritmos = new java.util.HashSet<>();
+        for (int k = 0; k < 40; k++) JuegoSonido.tocar(a, CARTA);
+        List<ShadowSoundPool.Playback> veces = sp.getResourcePlaybacks(R.raw.juego_carta);
+        assertEquals(40, veces.size());
+        for (ShadowSoundPool.Playback p : veces) {
+            assertTrue(p.leftVolume >= JuegoSonido.FUERZA_MIN && p.leftVolume <= 1f);
+            assertTrue(p.rate >= JuegoSonido.RITMO_MIN && p.rate <= JuegoSonido.RITMO_MAX);
+            fuerzas.add(p.leftVolume);
+            ritmos.add(p.rate);
+        }
+        assertTrue("cuarenta cartas, " + fuerzas.size() + " fuerzas distintas", fuerzas.size() >= 10);
+        assertTrue("cuarenta cartas, " + ritmos.size() + " tonos distintos", ritmos.size() >= 10);
         assertTrue("hasta cuatro a la vez", JuegoSonido.VOCES == 4);
         // Fuera de rango no revienta ni suena
         sonado();
@@ -744,6 +764,94 @@ public class JuegoSonidoTest {
     }
 
     // ------------------------------------------------------------------ vestibulo, tienda y mazo
+
+    /** "Solo lo importante": no suenan la carta de cada turno, los botones ni el "no se puede"; lo demas, si. */
+    @Test
+    public void soloLoImportanteCallaLoQueMasSeRepite() {
+        assertFalse("de fabrica suena todo", JuegoBanco.sonidoDiscreto(app));
+        assertFalse(JuegoSonido.discreto(app));
+        assertTrue(JuegoSonido.frecuente(CARTA) && JuegoSonido.frecuente(TOQUE) && JuegoSonido.frecuente(NO));
+        for (int i = 0; i < JuegoSonido.CUANTOS; i++) {
+            if (i != CARTA && i != TOQUE && i != NO) assertFalse(JuegoSonido.nombre(i), JuegoSonido.frecuente(i));
+        }
+        MainActivity a = abrir();
+        JuegoPantalla juego = JuegoVistaArnes.alJuego(a);
+        JuegoVistaArnes.disponer(a);
+        assertNotNull(juego.filaDiscreto);
+        assertTrue(JuegoVistaArnes.visible(juego.filaDiscreto));
+        assertFalse(juego.discreto.isChecked());
+        assertEquals("Solo lo importante", app.getString(R.string.juego_sonido_poco));
+        assertTrue(JuegoVistaArnes.hayTexto(juego, app.getString(R.string.juego_sonido_poco)));
+        assertEquals(app.getString(R.string.juego_sonido_poco) + ". " + app.getString(R.string.juego_sonido_poco_resumen),
+                juego.filaDiscreto.getContentDescription().toString());
+        AccessibilityNodeInfo info = juego.filaDiscreto.createAccessibilityNodeInfo();
+        assertEquals(Switch.class.getName(), info.getClassName().toString());
+        assertTrue(info.isCheckable() && !info.isChecked() && info.isClickable());
+        float dp = a.getResources().getDisplayMetrics().density;
+        assertTrue("la fila entera se toca", juego.filaDiscreto.getHeight() >= Math.round(48 * dp) && juego.filaDiscreto.getWidth() >= Math.round(200 * dp));
+        assertEquals(1f, juego.filaDiscreto.getAlpha(), 0f);
+
+        // Con todo: suenan
+        sonado();
+        JuegoSonido.tocar(a, TOQUE);
+        JuegoSonido.tocar(a, CARTA);
+        JuegoSonido.tocar(a, NO);
+        suena("con todos los sonidos", TOQUE, CARTA, NO);
+
+        // Encendido: se guarda con el juego y calla justo esos tres
+        juego.filaDiscreto.performClick();
+        assertTrue(juego.discreto.isChecked());
+        assertTrue(JuegoBanco.sonidoDiscreto(app));
+        assertTrue(app.getSharedPreferences(JuegoBanco.ARCHIVO, 0).getBoolean("sonido_poco", false));
+        assertTrue(juego.filaDiscreto.createAccessibilityNodeInfo().isChecked());
+        assertTrue("el sonido sigue encendido", JuegoBanco.sonido(app));
+        suena("cambiarlo no suena");
+        for (int i = 0; i < JuegoSonido.CUANTOS; i++) JuegoSonido.tocar(a, i);
+        suena("solo lo importante", MANO, PLANTARSE, VEINTE, PASADO, RONDA_GANADA, RONDA_PERDIDA, EMPATE, PARTIDA_GANADA, PARTIDA_PERDIDA, COMPRA);
+        // Y en la mesa: la carta que llega no suena; plantarse con 20 justos, si
+        JuegoSonido.eventos(a, Arrays.asList(ev(JuegoPartida.Evento.ROBO, H, 7)));
+        JuegoVistaArnes.pasar(2000);
+        suena("una carta que llega");
+        JuegoSonido.eventos(a, Arrays.asList(ev(JuegoPartida.Evento.ROBO, H, 10), ev(JuegoPartida.Evento.PLANTADO, H, 1)));
+        JuegoVistaArnes.pasar(2000);
+        suena("la carta y el 20", VEINTE);
+        JuegoSonido.eventos(a, Arrays.asList(ev(JuegoPartida.Evento.ROBO, RIVAL, 10), ev(JuegoPartida.Evento.PASADO, RIVAL, 0),
+                ev(JuegoPartida.Evento.FIN_RONDA, H, 0)));
+        JuegoVistaArnes.pasar(2000);
+        suena("la carta, pasarse y la ronda", PASADO, RONDA_GANADA);
+
+        // Sigue asi al reconstruir el vestibulo y al abrir la app otra vez
+        juego.mostrar(JuegoPantalla.REGLAS);
+        juego.mostrar(JuegoPantalla.VESTIBULO);
+        assertTrue(juego.discreto.isChecked());
+        MainActivity otra = abrir();
+        JuegoPantalla juego2 = JuegoVistaArnes.alJuego(otra);
+        assertTrue(juego2.discreto.isChecked());
+        // Sin sonido no cambia nada: su fila se apaga; y encender el sonido se sigue oyendo
+        sonado();
+        juego2.filaSonido.performClick();
+        assertFalse(JuegoBanco.sonido(app));
+        assertEquals(0.5f, juego2.filaDiscreto.getAlpha(), 0f);
+        assertTrue("apagar el sonido no toca lo otro", JuegoBanco.sonidoDiscreto(app));
+        suena("apagar no suena");
+        juego2.filaSonido.performClick();
+        assertEquals(1f, juego2.filaDiscreto.getAlpha(), 0f);
+        suena("encender suena aunque solo se quiera lo importante", TOQUE);
+        // Apagarlo devuelve todos los sonidos
+        juego2.filaDiscreto.performClick();
+        assertFalse(juego2.discreto.isChecked());
+        assertFalse(JuegoBanco.sonidoDiscreto(app));
+        sonado();
+        JuegoSonido.tocar(otra, CARTA);
+        suena("otra vez todos", CARTA);
+
+        // Vive con los datos del juego: borrarlos lo devuelve a fabrica, y un valor estropeado tambien
+        JuegoBanco.ponerSonidoDiscreto(app, true);
+        JuegoBanco.borrarTodo(app);
+        assertFalse(JuegoBanco.sonidoDiscreto(app));
+        app.getSharedPreferences(JuegoBanco.ARCHIVO, 0).edit().putString("sonido_poco", "quiza").apply();
+        assertFalse(JuegoBanco.sonidoDiscreto(app));
+    }
 
     @Test
     public void losBotonesDelVestibuloLaTiendaYElMazoSuenan() {
@@ -823,8 +931,8 @@ public class JuegoSonidoTest {
     private static final File RAW = new File("../app/src/main/res/raw");
     private static final File GUION = new File("../tools/build_sonidos_juego.py");
     /** Duracion minima y maxima de cada efecto, en ms, en el orden de las constantes de JuegoSonido. */
-    private static final int[][] DURACION = {{50, 100}, {120, 220}, {220, 360}, {280, 420}, {280, 380}, {280, 420}, {300, 460},
-            {180, 320}, {600, 720}, {600, 800}, {20, 30}, {200, 320}, {120, 200}};
+    private static final int[][] DURACION = {{50, 100}, {150, 250}, {280, 400}, {340, 460}, {300, 420}, {340, 460}, {380, 500},
+            {260, 360}, {620, 760}, {700, 800}, {20, 35}, {260, 360}, {150, 220}};
 
     private static File wav(int cual) {
         return new File(RAW, "juego_" + JuegoSonido.nombre(cual) + ".wav");
@@ -908,7 +1016,7 @@ public class JuegoSonidoTest {
                 assertEquals(quien + ": se abre por descriptor, entero", enDisco.length, afd.getLength());
             }
         }
-        assertTrue("todos juntos pesan " + total + " bytes: menos de 200 KB", total < 200 * 1000);
+        assertTrue("todos juntos pesan " + total + " bytes: menos de 220 KB", total < 220 * 1000);
         // Y no hay WAV del juego de sobra
         File[] todos = RAW.listFiles();
         assertNotNull(todos);

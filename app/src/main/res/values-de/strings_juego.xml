@@ -199,4 +199,8 @@
     <string name="juego_sonido_resumen">Soundeffekte beim Spielen, keine Musik</string>
     <string name="juego_sonido_si">Ton an</string>
     <string name="juego_sonido_no">Ton aus</string>
+    <string name="juego_sonido_poco">Nur das Wichtige</string>
+    <string name="juego_sonido_poco_resumen">Kein Ton für jede Karte und für Tasten</string>
+    <string name="juego_sonido_poco_si">Nur die wichtigen Töne</string>
+    <string name="juego_sonido_poco_no">Alle Töne</string>
 </resources>

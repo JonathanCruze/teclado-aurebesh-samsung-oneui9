@@ -19,7 +19,7 @@ import java.util.List;
  * <p>La mesa y la tienda solo llaman aqui; que suena, cuando y si esta apagado se decide en esta clase.
  *
  * <p><b>Los efectos.</b> Trece WAV cortos en {@code res/raw/juego_*.wav}, sintetizados por
- * {@code tools/build_sonidos_juego.py} (golpes blandos y notas de cristal, a juego con el aspecto de las cartas).
+ * {@code tools/build_sonidos_juego.py} (golpes sordos y notas graves y redondas: sobrios y flojos a proposito).
  * Suenan con un {@link SoundPool} de uso "juego", es decir, por el volumen multimedia, y hasta {@link #VOCES} a la
  * vez. No se cargan al abrir la app: se cargan la primera vez que la pagina del juego queda a la vista con el
  * sonido encendido (o, si no, al pedir el primer efecto), y se sueltan al destruirse la actividad
@@ -34,6 +34,11 @@ import java.util.List;
  * carta que llega, pasarse y el fin de la ronda), las separa {@link #ESPACIO} ms: la primera suena ya y las demas
  * esperan su turno. Un fin de partida hace callar al fin de ronda que llega con el. Si aun quedan sonidos esperando
  * cuando llega otra lista, se ponen detras y, de amontonarse mas de {@link #COLA_MAX}, se quedan los mas importantes.
+ *
+ * <p><b>Para que no cansen.</b> Lo que mas se repite en una partida ({@link #frecuente}: la carta de cada turno,
+ * los botones, el "no se puede") no suena dos veces igual: cada vez sale un pelo mas flojo o mas fuerte y un pelo
+ * mas grave o mas agudo ({@link #FUERZA_MIN}, {@link #RITMO_MIN}, {@link #RITMO_MAX}). Y con "Solo lo importante"
+ * ({@link #discreto}, el segundo interruptor del vestibulo) eso mismo no suena en absoluto.
  *
  * <p>Todo ocurre en el hilo principal. Lo ultimo que se ha mandado sonar queda apuntado en {@link #registro} (con
  * su hora), que es lo que miran las pruebas: asi no dependen de que haya un altavoz.
@@ -55,6 +60,8 @@ final class JuegoSonido {
     static final int VOCES = 4;
     /** Cuanto puede esperar, en ms, un efecto pedido mientras los sonidos aun se estaban cargando. */
     static final long ESPERA_MAX = 600;
+    /** Entre que valores cambia, cada vez, la fuerza y la velocidad (el tono) de lo que mas se repite. */
+    static final float FUERZA_MIN = 0.80f, RITMO_MIN = 0.97f, RITMO_MAX = 1.03f;
     /** Cuantos sonidos recuerda {@link #registro}. */
     static final int REGISTRO_MAX = 64;
 
@@ -78,6 +85,7 @@ final class JuegoSonido {
         @Override public String toString() { return nombre(cual) + "@" + cuando; }
     }
 
+    private static final java.util.Random azar = new java.util.Random();
     private static SoundPool pool;
     private static boolean sinPool;                          // no se pudo crear: no se reintenta hasta liberar()
     private static final int[] muestra = new int[CUANTOS];   // el id de SoundPool de cada efecto
@@ -100,13 +108,36 @@ final class JuegoSonido {
     /** Hace sonar ese efecto ahora (si el sonido del juego esta encendido y el juego a la vista). */
     static void tocar(Context c, int cual) {
         if (cual < 0 || cual >= CUANTOS || !puede(c)) return;
+        if (frecuente(cual) && discreto(c)) return;
         sonar(c, cual);
+    }
+
+    /**
+     * Los efectos que mas se repiten en una partida (la carta que llega en cada turno, los botones, el "no se
+     * puede"). Con "solo lo importante" no suenan: es lo que acaba cansando en una sesion larga.
+     */
+    static boolean frecuente(int cual) {
+        return cual == CARTA || cual == TOQUE || cual == NO;
+    }
+
+    /** Si se ha pedido "solo lo importante" (el segundo interruptor del vestibulo; de fabrica, no). */
+    static boolean discreto(Context c) {
+        return JuegoBanco.sonidoDiscreto(c);
+    }
+
+    static void ponerDiscreto(Context c, boolean si) {
+        JuegoBanco.ponerSonidoDiscreto(c, si);
     }
 
     /** Lo que acaba de pasar en la mesa, en orden: suena lo que corresponda a cada cosa, sin pisarse. */
     static void eventos(Context c, List<JuegoPartida.Evento> ev) {
         if (ev == null || ev.isEmpty() || !puede(c)) return;
         int[] tanda = traducir(ev);
+        if (discreto(c)) {                                   // solo lo importante: fuera lo que mas se repite
+            int n = 0;
+            for (int i = 0; i < tanda.length; i++) if (!frecuente(tanda[i])) tanda[n++] = tanda[i];
+            tanda = java.util.Arrays.copyOf(tanda, n);
+        }
         if (tanda.length == 0) return;
         app = c.getApplicationContext();
         long ahora = SystemClock.uptimeMillis();
@@ -181,7 +212,7 @@ final class JuegoSonido {
             cargar(a);
         }
         volumen(a, si && aLaVista);
-        if (si) tocar(a, TOQUE);
+        if (si && puede(a)) sonar(a, TOQUE);                 // se oye que funciona, tambien con "solo lo importante"
     }
 
     /**
@@ -306,7 +337,14 @@ final class JuegoSonido {
     }
 
     private static void lanzar(int cual) {
-        int s = pool.play(muestra[cual], 1f, 1f, PESO[cual] + 1, 0, 1f);
+        // Lo que se repite no suena dos veces igual: un pelo mas flojo o mas fuerte, un pelo mas grave o mas agudo.
+        // El mismo golpe identico cien veces seguidas es lo que mas cansa
+        float fuerza = 1f, ritmo = 1f;
+        if (frecuente(cual) || cual == MANO) {
+            fuerza = FUERZA_MIN + (1f - FUERZA_MIN) * azar.nextFloat();
+            ritmo = RITMO_MIN + (RITMO_MAX - RITMO_MIN) * azar.nextFloat();
+        }
+        int s = pool.play(muestra[cual], fuerza, fuerza, PESO[cual] + 1, 0, ritmo);
         if (s != 0) {
             voces[voz] = s;
             voz = (voz + 1) % VOCES;

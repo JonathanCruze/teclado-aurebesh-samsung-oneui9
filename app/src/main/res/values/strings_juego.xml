@@ -199,4 +199,8 @@
     <string name="juego_sonido_resumen">Sound effects while you play, no music</string>
     <string name="juego_sonido_si">Sound on</string>
     <string name="juego_sonido_no">Sound off</string>
+    <string name="juego_sonido_poco">Only what matters</string>
+    <string name="juego_sonido_poco_resumen">No sound for each card or for buttons</string>
+    <string name="juego_sonido_poco_si">Only the important sounds</string>
+    <string name="juego_sonido_poco_no">All sounds</string>
 </resources>

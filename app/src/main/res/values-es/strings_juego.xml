@@ -199,4 +199,8 @@
     <string name="juego_sonido_resumen">Efectos al jugar, sin música</string>
     <string name="juego_sonido_si">Sonido encendido</string>
     <string name="juego_sonido_no">Sonido apagado</string>
+    <string name="juego_sonido_poco">Solo lo importante</string>
+    <string name="juego_sonido_poco_resumen">Sin el sonido de cada carta ni de los botones</string>
+    <string name="juego_sonido_poco_si">Solo los sonidos importantes</string>
+    <string name="juego_sonido_poco_no">Todos los sonidos</string>
 </resources>

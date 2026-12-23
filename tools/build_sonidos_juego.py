@@ -4,26 +4,27 @@
 Nada esta grabado, bajado ni copiado: cada efecto sale de senos, ruido filtrado y envolventes calculados aqui, con
 la biblioteca estandar de Python (wave, math, random con semilla fija). Ejecutarlo dos veces da los mismos bytes.
 
-El aire es el de la ciencia ficcion de sintetizador: pitidos y chirridos que suben o bajan de tono, zumbidos de
-consola y motores que se apagan. Cortos y discretos. Nada de musica.
+Sobrios a proposito: un solo timbre (una nota grave y redonda, de entrada lenta y pocos armonicos), un golpe sordo
+de fieltro y nunca melodias: como mucho dos notas a la vez que entran y se van. Flojos, sin nada agudo ni aspero,
+para que no cansen en una sesion larga.
 
-  carta            una carta del mazo entra en su ranura: chasquido, golpe sordo y un pitido minimo
-  mano             una carta de mano jugada: dos chirridos que suben
-  plantarse        un mecanismo que baja y encaja
-  veinte           clavar 20: tres silbidos que suben, el ultimo trinando
-  pasado           pasarse de 20: un lamento que cae temblando
-  ronda_ganada     dos silbidos que suben
-  ronda_perdida    dos tonos roncos que bajan
-  empate           dos pitidos iguales
-  partida_ganada   una frase de chirridos que sube y acaba en un silbido largo
-  partida_perdida  una maquina que se apaga
-  toque            un pitido de consola minimo para los botones
-  compra           cuatro pitidos metalicos muy seguidos que suben
-  no               no se puede: dos zumbidos graves
+  carta            una carta del mazo llega a la mesa: un golpe de fieltro
+  mano             una carta de mano jugada: el golpe y una nota corta
+  plantarse        una nota grave que se asienta
+  veinte           clavar 20: una quinta abierta con una nota fina encima
+  pasado           pasarse de 20: el golpe y una nota muy grave
+  ronda_ganada     una quinta abierta
+  ronda_perdida    una nota grave, oscurecida
+  empate           una nota media, sola
+  partida_ganada   la quinta abierta y, despues, su octava
+  partida_perdida  una nota grave que se apaga despacio
+  toque            un golpe minimo para los botones
+  compra           el golpe y una nota fina
+  no               no se puede: dos golpes sordos
 
 Formato: WAV PCM de 16 bits, mono, 22050 Hz. Cada efecto empieza y acaba en cero (ataque de 3 a 5 ms y un fundido
-final) para que no chasquee, su pico no pasa de -9 dBFS y ninguno dura mas de 0,8 s; todos juntos, menos de 200 KB.
-Los sonidos graves llevan algunos armonicos: el altavoz de un telefono casi no da nada por debajo de 300 Hz.
+final) para que no chasquee, su pico no pasa de -9 dBFS y ninguno dura mas de 0,8 s; todos juntos, menos de 220 KB.
+Las notas graves llevan algunos armonicos: el altavoz de un telefono casi no da nada por debajo de 300 Hz.
 
 Como estos efectos no se pueden oir al generarlos, el guion los MIDE: duracion, pico, RMS, que empiezan y acaban
 en silencio, que no saturan, que su centroide espectral cae en el rango que le toca a cada uno, que las notas suben
@@ -49,17 +50,11 @@ SR = 22050                    # muestras por segundo
 SEMILLA = 20                  # la del ruido; cada efecto usa SEMILLA * 1000 + su numero
 PICO_MAX_DB = -9.0            # ningun efecto pasa de aqui
 DURACION_MAX = 0.8            # segundos
-TOTAL_MAX = 200 * 1000        # bytes, todos los WAV juntos
+TOTAL_MAX = 220 * 1000        # bytes, todos los WAV juntos
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SALIDA = os.path.join(RAIZ, "app", "src", "main", "res", "raw")
 
-# Parciales de una nota de cristal (los de una barra libre, como una campanilla): razon con la fundamental,
-# amplitud y cuanto dura respecto a la fundamental. Los agudos se apagan antes: asi suena a golpe sobre vidrio.
-CRISTAL = ((1.0, 1.00, 1.00), (1.0047, 0.30, 1.00), (2.756, 0.40, 0.55), (5.404, 0.18, 0.35), (8.933, 0.06, 0.22))
-# La misma nota "apagada": sobre todo la fundamental, con unos armonicos suaves para que se oiga en un altavoz pequeno.
-APAGADA = ((1.0, 1.00, 1.00), (2.0, 0.36, 0.65), (3.0, 0.16, 0.45), (4.0, 0.06, 0.30), (2.756, 0.08, 0.40))
-# Una nota de cristal mas redonda (menos brillo): para la derrota y el empate.
-SUAVE = ((1.0, 1.00, 1.00), (1.0047, 0.22, 1.00), (2.0, 0.10, 0.60), (2.756, 0.20, 0.50), (5.404, 0.05, 0.30))
+PI2 = 2.0 * math.pi
 
 
 def silencio(segundos):
@@ -73,74 +68,11 @@ def rampa(i, n):
     return 0.5 - 0.5 * math.cos(math.pi * i / n)
 
 
-def cola(x, ms=6.0):
-    """Fundido corto al final de un ingrediente: nada se corta en seco en mitad de un efecto (seria un chasquido)."""
-    n = len(x)
-    nf = min(n // 2, int(round(ms * SR / 1000.0)))
-    for i in range(nf):
-        x[n - 1 - i] *= rampa(i, nf)
-    return x
-
-
-def nota(f, segundos, tau, parciales, ataque_ms=3.0):
-    """Una nota percutida: suma de parciales que se apagan solos, con un ataque corto."""
-    n = int(round(segundos * SR))
-    na = max(1, int(round(ataque_ms * SR / 1000.0)))
-    out = [0.0] * n
-    for razon, amp, dura in parciales:
-        fp = f * razon
-        if fp > 0.42 * SR:                       # nada cerca del limite de Nyquist
-            continue
-        w = 2.0 * math.pi * fp / SR
-        k = 1.0 / (tau * dura * SR)
-        for i in range(n):
-            out[i] += amp * math.sin(w * i) * math.exp(-k * i)
-    for i in range(min(na, n)):
-        out[i] *= rampa(i, na)
-    return cola(out)
-
-
-def barrido(f0, f1, segundos, tau, armonicos, ataque_ms=4.0):
-    """Un tono que se desliza de f0 a f1 (en proporcion constante) mientras se apaga, con sus armonicos."""
-    n = int(round(segundos * SR))
-    na = max(1, int(round(ataque_ms * SR / 1000.0)))
-    out = [0.0] * n
-    fase = 0.0
-    razon = f1 / f0
-    for i in range(n):
-        f = f0 * razon ** (i / float(n))
-        fase += 2.0 * math.pi * f / SR
-        v = 0.0
-        for orden, amp in armonicos:
-            if f * orden < 0.42 * SR:
-                v += amp * math.sin(orden * fase)
-        out[i] = v * math.exp(-i / (tau * SR)) * rampa(i, na)
-    return cola(out)
-
-
-def ruido(rng, segundos, tau, corte, ataque_ms=3.0, grave=120.0):
-    """Un soplo de ruido sordo: blanco, pasado tres veces por un paso bajo en `corte` Hz y sin lo de debajo de `grave`."""
-    n = int(round(segundos * SR))
-    na = max(1, int(round(ataque_ms * SR / 1000.0)))
-    a = 1.0 - math.exp(-2.0 * math.pi * corte / SR)
-    b = 1.0 - math.exp(-2.0 * math.pi * grave / SR)
-    y1 = y2 = y3 = lento = 0.0
-    out = [0.0] * n
-    for i in range(n):
-        x = rng.random() * 2.0 - 1.0
-        y1 += a * (x - y1)
-        y2 += a * (y1 - y2)
-        y3 += a * (y2 - y3)
-        lento += b * (y3 - lento)                # lo mas grave (y la continua), que se resta
-        out[i] = (y3 - lento) * math.exp(-i / (tau * SR)) * rampa(i, na)
-    return cola(out)
-
-
 def mezclar(destino, trozo, en_segundos=0.0, ganancia=1.0):
     k = int(round(en_segundos * SR))
+    if k + len(trozo) > len(destino):
+        destino.extend([0.0] * (k + len(trozo) - len(destino)))
     for i, v in enumerate(trozo):
-        if k + i >= len(destino):
-            break
         destino[k + i] += v * ganancia
     return destino
 
@@ -149,6 +81,97 @@ def normalizar(x):
     """Deja el trozo con pico 1 (para mezclar ingredientes de naturaleza distinta en proporciones conocidas)."""
     m = max(abs(v) for v in x) or 1.0
     return [v / m for v in x]
+
+
+def timbre(f, segundos, tau=0.24, brillo=0.30, entra_ms=20.0, sale_ms=90.0):
+    """
+    La nota del juego: tres voces apenas desafinadas (da cuerpo, no temblor), pocos armonicos que se apagan antes
+    que la fundamental, una entrada lenta (sin golpe) y una salida larga. Grave y redonda.
+    """
+    n = int(round(segundos * SR))
+    out = [0.0] * n
+    parciales = ((1, 1.00), (2, 0.40 * brillo), (3, 0.20 * brillo), (4, 0.09 * brillo), (5, 0.045 * brillo), (6, 0.02 * brillo))
+    for cents, fase in ((-6.0, 0.0), (0.0, 1.3), (5.0, 2.1)):
+        w = PI2 * f * 2.0 ** (cents / 1200.0) / SR
+        for i in range(n):
+            t = i / float(SR)
+            fase += w
+            v = 0.0
+            for k, a in parciales:
+                v += a * math.sin(k * fase) * math.exp(-t * (k ** 0.6) / tau)
+            out[i] += v / 3.0
+    na, ns = int(entra_ms * SR / 1000.0), int(sale_ms * SR / 1000.0)
+    for i in range(n):
+        out[i] *= rampa(i, na) * rampa(n - 1 - i, ns)
+    return out
+
+
+def golpe(rng, modos, grave, aire, segundos):
+    """
+    Un golpe sordo, como de fieltro: unos modos que suenan milesimas (frecuencia, fuerza, cuanto duran), el cuerpo
+    grave que cae de tono (de, a, cuanto dura, fuerza) y, si se pide, un soplo de aire (desde, hasta, cuanto dura, fuerza).
+    """
+    n = int(round(segundos * SR))
+    out = [0.0] * n
+    for f, a, d in modos:
+        fase = rng.random() * PI2
+        w = PI2 * f / SR
+        for i in range(n):
+            out[i] += a * math.sin(fase + w * i) * math.exp(-(i / float(SR)) / d)
+    if aire:
+        lo, hi, d, a = aire
+        ka, kb = 1.0 - math.exp(-PI2 * hi / SR), 1.0 - math.exp(-PI2 * lo / SR)
+        y = z = 0.0
+        for i in range(n):
+            x = rng.random() * 2.0 - 1.0
+            y += ka * (x - y)
+            z += kb * (y - z)
+            out[i] += a * (y - z) * math.exp(-(i / float(SR)) / d) * 2.2
+    f0, f1, d, a = grave
+    fase = 0.0
+    for i in range(n):
+        t = i / float(SR)
+        fase += PI2 * (f1 + (f0 - f1) * math.exp(-t / 0.018)) / SR
+        out[i] += a * math.sin(fase) * math.exp(-t / d)
+    na = int(0.0025 * SR)
+    for i in range(min(na, n)):
+        out[i] *= rampa(i, na)
+    nf = int(0.010 * SR)
+    for i in range(nf):
+        out[n - 1 - i] *= rampa(i, nf)
+    return out
+
+
+def sala(x, rt60, mezcla, cola):
+    """Una sala pequena alrededor del sonido (cuatro peines con el agudo apagado y dos pasatodo): le da sitio."""
+    x = x + [0.0] * int(cola * SR)
+    n = len(x)
+    pre = int(0.007 * SR)
+    humedo = [0.0] * n
+    for ms in (25.31, 26.94, 28.96, 30.75):
+        d = int(ms * SR / 1000.0)
+        g = 10.0 ** (-3.0 * (ms / 1000.0) / rt60)
+        buf = [0.0] * d
+        pos = 0
+        filtro = 0.0
+        for i in range(n):
+            ent = x[i - pre] if i >= pre else 0.0
+            sal = buf[pos]
+            filtro = sal * 0.70 + filtro * 0.30
+            buf[pos] = ent + filtro * g
+            pos = (pos + 1) % d
+            humedo[i] += sal * 0.25
+    for ms in (5.10, 1.68):
+        d = int(ms * SR / 1000.0)
+        buf = [0.0] * d
+        pos = 0
+        for i in range(n):
+            b = buf[pos]
+            sal = -humedo[i] * 0.5 + b
+            buf[pos] = humedo[i] + b * 0.5
+            humedo[i] = sal
+            pos = (pos + 1) % d
+    return [x[i] + mezcla * humedo[i] for i in range(n)]
 
 
 def acabar(x, pico_db, fundido_ms=8.0):
@@ -166,199 +189,149 @@ def acabar(x, pico_db, fundido_ms=8.0):
 
 # ---------------------------------------------------------------------------------------------- los trece efectos
 #
-# El aire es el de la ciencia ficcion de sintetizador: pitidos y chirridos que suben o bajan de tono (el "habla"
-# de una maquina), zumbidos de consola y motores que se apagan. Todo sale de osciladores que se deslizan.
+# Sobrios: un solo timbre (la nota de `timbre`), un golpe sordo de fieltro, y nunca melodias: como mucho dos notas a
+# la vez, una quinta, que entran y se van. Graves, flojos y con un poco de sala. Lo que mas se repite en una
+# partida (la carta, el boton) es lo mas discreto de todo.
 
-def oscilador(fase, forma, f):
-    """Una muestra de esa forma de onda, sin armonicos por encima de lo que el formato puede dar."""
-    if forma == "seno":
-        return math.sin(fase)
-    tope = int(0.42 * SR / max(f, 1.0))
-    v = 0.0
-    if forma == "cuadrada":                      # armonicos impares, 1/k: hueca, de consola
-        for k in range(1, tope + 1, 2):
-            v += math.sin(k * fase) / k
-        return v * 1.05
-    if forma == "triangulo":                     # impares, 1/k^2 con signo alterno: redonda, con algo de cuerpo
-        signo = 1.0
-        for k in range(1, tope + 1, 2):
-            v += signo * math.sin(k * fase) / (k * k)
-            signo = -signo
-        return v * 1.2
-    for k in range(1, tope + 1):                 # sierra: todos, 1/k: aspera, de motor
-        v += math.sin(k * fase) / k
-    return v * 0.6
+FIELTRO = ((420.0, 0.45, 0.014), (640.0, 0.18, 0.009))
 
 
-def pio(f0, f1, segundos, forma="seno", vib_hz=0.0, vib=0.0, tau=0.0, ataque_ms=3.0, fm=0.0, fm_razon=2.0, temblor=None):
-    """
-    Un pitido que se desliza de f0 a f1 (en proporcion constante). Puede vibrar (`vib_hz` veces por segundo, con
-    esa anchura relativa), apagarse solo (`tau` s), llevar una segunda voz que lo vuelve metalico (`fm`: cuanto;
-    `fm_razon`: a que distancia) y temblar de volumen (`temblor`: (veces por segundo al empezar, al acabar, hondura)).
-    """
-    n = int(round(segundos * SR))
-    na = max(1, int(round(ataque_ms * SR / 1000.0)))
-    out = [0.0] * n
-    fase = fase_t = 0.0
-    razon = f1 / f0
-    for i in range(n):
-        t = i / float(SR)
-        f = f0 * razon ** (i / float(n))
-        if vib:
-            f *= 1.0 + vib * math.sin(2.0 * math.pi * vib_hz * t)
-        fase += 2.0 * math.pi * f / SR
-        fa = fase + (fm * math.sin(fm_razon * fase) if fm else 0.0)
-        v = oscilador(fa, forma, f)
-        if tau:
-            v *= math.exp(-i / (tau * SR))
-        if temblor:
-            hz = temblor[0] + (temblor[1] - temblor[0]) * (i / float(n))
-            fase_t += 2.0 * math.pi * hz / SR
-            v *= 1.0 - temblor[2] * (0.5 + 0.5 * math.sin(fase_t))
-        out[i] = v * rampa(i, na)
-    return cola(out, 8.0)
+def toc(rng, fuerza=1.0, grave=(230.0, 165.0, 0.038, 1.0)):
+    return [v * fuerza for v in normalizar(golpe(rng, FIELTRO, grave, (250.0, 1100.0, 0.005, 0.16), 0.080))]
 
 
-def eco(x, segundos, ganancia):
-    """Una sola repeticion mas floja: da sitio, como si sonara dentro de algo."""
-    k = int(round(segundos * SR))
-    for i in range(len(x) - 1, k - 1, -1):
-        x[i] += x[i - k] * ganancia
-    return x
+def nota(f, segundos, tau=0.24, brillo=0.30, entra=20.0, sale=90.0):
+    return normalizar(timbre(f, segundos, tau, brillo, entra, sale))
 
 
 def s_carta(rng):
-    # Una carta entra en su ranura: un chasquido de aire, un golpe sordo y un pitido minimo de "leida"
-    x = silencio(0.085)
-    mezclar(x, normalizar(ruido(rng, 0.030, 0.008, 3200.0, 3.0, 700.0)), 0.000, 0.70)
-    mezclar(x, normalizar(pio(240.0, 125.0, 0.066, "triangulo", tau=0.020)), 0.004, 1.00)
-    mezclar(x, normalizar(pio(1500.0, 2100.0, 0.022)), 0.056, 0.32)
-    return acabar(x, -9.5, 6.0)
-
-
-def s_mano(rng):
-    # Juegas una carta: dos chirridos que suben, el segundo con un trino
-    x = silencio(0.200)
-    mezclar(x, normalizar(pio(780.0, 1650.0, 0.075, fm=0.5)), 0.000, 0.85)
-    mezclar(x, normalizar(pio(1350.0, 2300.0, 0.100, vib_hz=38.0, vib=0.03)), 0.095, 1.00)
-    return acabar(x, -15.0)
-
-
-def s_plantarse(rng):
-    # Plantarse: un mecanismo que baja y encaja (zumbido que cae y un golpe al final)
-    x = silencio(0.320)
-    mezclar(x, normalizar(pio(560.0, 250.0, 0.200, "triangulo", fm=1.1, fm_razon=0.5, temblor=(34.0, 22.0, 0.35))), 0.000, 0.90)
-    mezclar(x, normalizar(pio(170.0, 95.0, 0.090, "triangulo", tau=0.028)), 0.205, 1.00)
-    mezclar(x, normalizar(ruido(rng, 0.045, 0.012, 1800.0, 3.0, 300.0)), 0.205, 0.45)
-    return acabar(x, -9.5)
-
-
-def s_veinte(rng):
-    # Clavar 20: tres silbidos que suben, el ultimo se queda trinando
-    x = silencio(0.380)
-    mezclar(x, normalizar(pio(900.0, 1500.0, 0.060)), 0.000, 0.80)
-    mezclar(x, normalizar(pio(1200.0, 2000.0, 0.060)), 0.085, 0.90)
-    mezclar(x, normalizar(pio(1600.0, 2500.0, 0.200, vib_hz=30.0, vib=0.04, tau=0.110)), 0.170, 1.00)
-    return acabar(eco(x, 0.070, 0.16), -14.5, 10.0)
-
-
-def s_pasado(rng):
-    # Pasarse: un lamento que cae temblando, con un zumbido por debajo
-    x = silencio(0.360)
-    mezclar(x, normalizar(pio(950.0, 260.0, 0.345, vib_hz=13.0, vib=0.06)), 0.000, 1.00)
-    mezclar(x, normalizar(pio(475.0, 130.0, 0.345, "cuadrada")), 0.000, 0.22)
-    return acabar(x, -13.5, 14.0)
-
-
-def s_ronda_ganada(rng):
-    # Ronda ganada: dos silbidos que suben, contentos
-    x = silencio(0.340)
-    mezclar(x, normalizar(pio(700.0, 1150.0, 0.090)), 0.000, 0.85)
-    mezclar(x, normalizar(pio(1000.0, 1750.0, 0.210, vib_hz=26.0, vib=0.03, tau=0.120)), 0.120, 1.00)
-    return acabar(eco(x, 0.065, 0.14), -13.5, 10.0)
-
-
-def s_ronda_perdida(rng):
-    # Ronda perdida: dos tonos que bajan, algo roncos
-    x = silencio(0.400)
-    mezclar(x, normalizar(pio(640.0, 430.0, 0.160, "triangulo", fm=0.7, fm_razon=0.5)), 0.000, 1.00)
-    mezclar(x, normalizar(pio(430.0, 250.0, 0.220, "triangulo", fm=0.9, fm_razon=0.5, tau=0.130)), 0.170, 0.95)
-    return acabar(x, -10.5, 12.0)
-
-
-def s_empate(rng):
-    # Empate: dos pitidos iguales, ni arriba ni abajo
-    x = silencio(0.240)
-    for cuando in (0.000, 0.125):
-        mezclar(x, normalizar(pio(820.0, 820.0, 0.080, "triangulo", fm=0.35)), cuando, 1.00)
+    # Una carta del mazo llega a la mesa: un golpe de fieltro y nada mas
+    x = silencio(0.080)
+    mezclar(x, toc(rng))
     return acabar(x, -15.0, 8.0)
 
 
+def s_mano(rng):
+    # Juegas una carta de mano: el golpe y una nota corta
+    x = silencio(0.210)
+    mezclar(x, toc(rng, 0.9))
+    mezclar(x, nota(329.6, 0.150, 0.16, 0.25, entra=14.0), 0.045, 0.50)
+    return acabar(sala(x, 0.30, 0.10, 0.01), -16.0, 14.0)
+
+
+def s_plantarse(rng):
+    # Plantarse: una nota grave que se asienta
+    x = silencio(0.340)
+    mezclar(x, toc(rng, 0.8))
+    mezclar(x, nota(196.0, 0.300, 0.22, 0.45), 0.020, 0.90)
+    return acabar(sala(x, 0.32, 0.10, 0.02), -14.0, 20.0)
+
+
+def s_veinte(rng):
+    # Clavar 20: una quinta abierta con una nota fina encima
+    x = silencio(0.400)
+    mezclar(x, nota(293.7, 0.380, 0.26, 0.28, entra=24.0, sale=120.0), 0.000, 1.00)
+    mezclar(x, nota(440.0, 0.380, 0.26, 0.28, entra=24.0, sale=120.0), 0.000, 0.80)
+    mezclar(x, nota(587.3, 0.300, 0.20, 0.20, entra=30.0), 0.060, 0.35)
+    return acabar(sala(x, 0.36, 0.12, 0.02), -16.0, 30.0)
+
+
+def s_pasado(rng):
+    # Pasarse: el golpe y una nota muy grave
+    x = silencio(0.360)
+    mezclar(x, toc(rng, 0.7, (200.0, 140.0, 0.050, 1.0)))
+    mezclar(x, nota(174.6, 0.330, 0.24, 0.55), 0.010, 1.00)
+    return acabar(sala(x, 0.32, 0.10, 0.02), -14.0, 24.0)
+
+
+def s_ronda_ganada(rng):
+    # Ronda ganada: una quinta abierta
+    x = silencio(0.400)
+    mezclar(x, nota(220.0, 0.390, 0.28, 0.28, entra=24.0, sale=120.0), 0.000, 1.00)
+    mezclar(x, nota(329.6, 0.390, 0.28, 0.28, entra=24.0, sale=120.0), 0.000, 0.85)
+    return acabar(sala(x, 0.36, 0.12, 0.02), -16.0, 30.0)
+
+
+def s_ronda_perdida(rng):
+    # Ronda perdida: una nota grave, con otra muy cerca que la oscurece
+    x = silencio(0.440)
+    mezclar(x, nota(174.6, 0.420, 0.30, 0.50), 0.000, 1.00)
+    mezclar(x, nota(207.7, 0.380, 0.26, 0.35), 0.000, 0.30)
+    return acabar(sala(x, 0.34, 0.10, 0.02), -14.5, 30.0)
+
+
+def s_empate(rng):
+    # Empate: una nota media, sola
+    x = silencio(0.300)
+    mezclar(x, nota(261.6, 0.290, 0.22, 0.35))
+    return acabar(sala(x, 0.30, 0.10, 0.02), -16.0, 24.0)
+
+
 def s_partida_ganada(rng):
-    # Partida ganada: una frase de chirridos que va subiendo y acaba en un silbido largo
+    # Partida ganada: la quinta abierta y, despues, su octava
     x = silencio(0.700)
-    desde = (650.0, 900.0, 800.0, 1250.0, 1100.0)
-    hasta = (1000.0, 1300.0, 1500.0, 1700.0, 2000.0)
-    for k in range(5):
-        metal = 0.4 if k % 2 else 0.0
-        mezclar(x, normalizar(pio(desde[k], hasta[k], 0.055, fm=metal)), k * 0.075, 0.80)
-    mezclar(x, normalizar(pio(1500.0, 2600.0, 0.290, vib_hz=28.0, vib=0.04, tau=0.150)), 0.385, 1.00)
-    return acabar(eco(x, 0.080, 0.15), -14.5, 14.0)
+    mezclar(x, nota(220.0, 0.690, 0.42, 0.28, entra=24.0, sale=200.0), 0.000, 1.00)
+    mezclar(x, nota(329.6, 0.690, 0.42, 0.28, entra=24.0, sale=200.0), 0.000, 0.85)
+    mezclar(x, nota(440.0, 0.480, 0.34, 0.25, entra=40.0, sale=200.0), 0.200, 0.60)
+    return acabar(sala(x, 0.40, 0.12, 0.01), -16.0, 40.0)
 
 
 def s_partida_perdida(rng):
-    # Partida perdida: una maquina que se apaga (el tono cae y el temblor se va frenando)
+    # Partida perdida: una nota grave que se apaga despacio
     x = silencio(0.780)
-    mezclar(x, normalizar(pio(440.0, 72.0, 0.760, "sierra", temblor=(20.0, 4.0, 0.55))), 0.000, 1.00)
-    mezclar(x, normalizar(pio(880.0, 144.0, 0.760, "seno", tau=0.300)), 0.000, 0.35)
-    mezclar(x, normalizar(ruido(rng, 0.500, 0.200, 1400.0, 12.0, 300.0)), 0.000, 0.10)
-    return acabar(x, -9.5, 30.0)
+    mezclar(x, nota(146.8, 0.770, 0.42, 0.60, sale=240.0), 0.000, 1.00)
+    mezclar(x, nota(174.6, 0.700, 0.36, 0.40, entra=40.0, sale=240.0), 0.000, 0.35)
+    return acabar(x, -14.0, 50.0)
 
 
 def s_toque(rng):
-    # Un boton: pitido de consola minimo
-    x = silencio(0.028)
-    mezclar(x, pio(1700.0, 1250.0, 0.028, "triangulo", ataque_ms=3.0))
-    return acabar(x, -14.0, 5.0)
+    # Un boton: un golpe minimo
+    x = silencio(0.030)
+    mezclar(x, normalizar(golpe(rng, ((640.0, 1.0, 0.005),), (360.0, 300.0, 0.008, 0.7), None, 0.030)))
+    entra = int(0.005 * SR)                      # entra en 5 ms: un boton no debe chascar
+    for i in range(entra):
+        x[i] *= rampa(i, entra)
+    return acabar(x, -19.5, 6.0)
 
 
 def s_compra(rng):
-    # Comprar: cuatro pitidos metalicos muy seguidos que suben (la cuenta que se cobra)
-    x = silencio(0.290)
-    for k, f in enumerate((1250.0, 1570.0, 1880.0, 2500.0)):
-        mezclar(x, normalizar(pio(f, f * 1.03, 0.110, fm=0.8, fm_razon=3.0, tau=0.030)), k * 0.045, 0.80 + 0.07 * k)
-    return acabar(eco(x, 0.060, 0.12), -12.5)
+    # Comprar: el golpe y una nota fina
+    x = silencio(0.300)
+    mezclar(x, toc(rng, 0.55))
+    mezclar(x, nota(659.3, 0.270, 0.16, 0.22, entra=10.0), 0.035, 0.90)
+    return acabar(sala(x, 0.34, 0.12, 0.01), -19.0, 20.0)      # la nota mas aguda de todas: la mas floja
 
 
 def s_no(rng):
-    # No se puede: dos zumbidos graves de "denegado"
+    # No se puede: dos golpes sordos
     x = silencio(0.190)
-    for cuando, f in ((0.000, 165.0), (0.100, 140.0)):
-        mezclar(x, normalizar(pio(f, f * 0.94, 0.078, "cuadrada", ataque_ms=4.0)), cuando, 1.00)
-    return acabar(x, -13.5, 6.0)
+    mezclar(x, toc(rng, 1.0, (200.0, 150.0, 0.040, 1.0)), 0.000)
+    mezclar(x, toc(rng, 0.8, (180.0, 135.0, 0.040, 1.0)), 0.100)
+    return acabar(x, -15.0, 10.0)
 
 
 # De cada efecto: nombre, funcion, duracion en s (min, max), centroide espectral esperado en Hz (min, max), los
 # tramos de sus notas en s (inicio, fin) y el sentido en que debe moverse el tono de un tramo al siguiente
-# (+1 sube, -1 baja, 0 no se mira).
+# (+1 sube, -1 baja, 0 no se mira: aqui no hay melodias).
 EFECTOS = (
-    ("carta", s_carta, (0.05, 0.10), (200, 2600), ((0.0, 0.085),), 0),
-    ("mano", s_mano, (0.12, 0.22), (900, 2800), ((0.0, 0.085), (0.095, 0.20)), +1),
-    ("plantarse", s_plantarse, (0.22, 0.36), (200, 1400), ((0.0, 0.10), (0.10, 0.20)), -1),
-    ("veinte", s_veinte, (0.28, 0.42), (1000, 3200), ((0.0, 0.07), (0.085, 0.155), (0.17, 0.38)), +1),
-    ("pasado", s_pasado, (0.28, 0.38), (250, 1400), ((0.0, 0.11), (0.11, 0.22), (0.22, 0.36)), -1),
-    ("ronda_ganada", s_ronda_ganada, (0.28, 0.42), (800, 2600), ((0.0, 0.10), (0.12, 0.34)), +1),
-    ("ronda_perdida", s_ronda_perdida, (0.30, 0.46), (300, 1500), ((0.0, 0.16), (0.17, 0.40)), -1),
-    ("empate", s_empate, (0.18, 0.32), (600, 2000), ((0.0, 0.24),), 0),
-    ("partida_ganada", s_partida_ganada, (0.60, 0.72), (900, 3200), ((0.0, 0.14), (0.15, 0.37), (0.385, 0.70)), +1),
-    ("partida_perdida", s_partida_perdida, (0.60, 0.80), (150, 2600), ((0.0, 0.25), (0.25, 0.50), (0.50, 0.78)), -1),
-    ("toque", s_toque, (0.020, 0.030), (1000, 3200), ((0.0, 0.028),), 0),
-    ("compra", s_compra, (0.20, 0.32), (1200, 5000), ((0.0, 0.09), (0.135, 0.29)), +1),
-    ("no", s_no, (0.12, 0.20), (150, 2800), ((0.0, 0.09), (0.10, 0.19)), -1),
+    ("carta", s_carta, (0.05, 0.10), (150, 900), ((0.0, 0.08),), 0),
+    ("mano", s_mano, (0.15, 0.25), (150, 900), ((0.0, 0.21),), 0),
+    ("plantarse", s_plantarse, (0.28, 0.40), (120, 700), ((0.0, 0.34),), 0),
+    ("veinte", s_veinte, (0.34, 0.46), (200, 900), ((0.0, 0.40),), 0),
+    ("pasado", s_pasado, (0.30, 0.42), (120, 700), ((0.0, 0.36),), 0),
+    ("ronda_ganada", s_ronda_ganada, (0.34, 0.46), (150, 800), ((0.0, 0.40),), 0),
+    ("ronda_perdida", s_ronda_perdida, (0.38, 0.50), (120, 700), ((0.0, 0.44),), 0),
+    ("empate", s_empate, (0.26, 0.36), (150, 800), ((0.0, 0.30),), 0),
+    ("partida_ganada", s_partida_ganada, (0.62, 0.76), (150, 900), ((0.0, 0.20), (0.25, 0.70)), 0),
+    ("partida_perdida", s_partida_perdida, (0.70, 0.80), (100, 600), ((0.0, 0.78),), 0),
+    ("toque", s_toque, (0.020, 0.035), (250, 1400), ((0.0, 0.03),), 0),
+    ("compra", s_compra, (0.26, 0.36), (300, 1300), ((0.0, 0.30),), 0),
+    ("no", s_no, (0.15, 0.22), (120, 800), ((0.0, 0.19),), 0),
 )
 # Sonoridad aproximada (ver `sonoridad`): entre que valores debe caer cada efecto para que ninguno tape a los demas
-# ni se pierda. Los golpes cortos (carta, no) y el clic quedan a proposito por debajo de las notas.
-SONORIDAD = (-33.0, -16.0)
+# ni se pierda. Este juego de efectos es flojo y grave a proposito (no debe cansar en una sesion larga), asi que por
+# el altavoz de un telefono las notas mas graves (ronda y partida perdidas) son las que menos se oyen.
+SONORIDAD = (-48.0, -24.0)
 
 
 def nombre_archivo(nombre):
