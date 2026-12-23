@@ -115,16 +115,16 @@ final class Themes {
             0xFF000000, 0xFF000000, 0xFF000000, KEY_RADIUS, false, 2f);
 
     /**
-     * El del modo chill del juego: a la luz de una vela. Casi negro, con tinta ambar y acento ambar algo mas hondo, y
-     * sin azul: todos sus colores van del rojo al amarillo, con el azul muy por debajo del rojo (la luz azul es la
-     * que mas despierta y la que mas retrasa el sueno; la roja y la ambar, la que menos) y con poca luz en total. No
-     * es un tema del teclado (no esta en {@link #ALL} ni se puede elegir): solo lo usa la pagina del juego mientras
-     * ese modo esta encendido.
+     * El del modo chill del juego: a la luz de unas brasas. Casi negro, con tinta naranja y acento ambar hondo, y sin
+     * azul ninguno: el canal azul de todos sus colores es cero, y el verde va muy por debajo del rojo. La luz azul
+     * es la que mas despierta y la que mas retrasa el sueno, y la verde la sigue de lejos; la roja, casi nada. No es
+     * un tema del teclado (no esta en {@link #ALL} ni se puede elegir): solo lo usa la pagina del juego mientras ese
+     * modo esta encendido.
      */
     static final Theme CHILL = new Theme("chill", R.string.juego_chill,
-            0xFF0D0805, 0xFF1D120A, 0, 0xFFE2A862, 0, 0xFFB88A52,
-            0xFFC0823E, 0xFF170D05, 0xFF170E08, 0xFF1D120A, 0xFF3A2412, 0xFF2A1A0E,
-            0xFFF0C688, 0xFFA57C4A, 0xFF9A7446, KEY_RADIUS, false);
+            0xFF0A0400, 0xFF180900, 0, 0xFFE88600, 0, 0xFFB46400,
+            0xFFDC5400, 0xFF0A0400, 0xFF120700, 0xFF180900, 0xFF2E1200, 0xFF220D00,
+            0xFFF2A600, 0xFFA05A00, 0xFF965000, KEY_RADIUS, false);
 
     static final Theme[] ALL = {ESTELAR, NOCHE, DATAPAD, IMPERIAL, ARENA, SANTUARIO, SITH, CONTRASTE};   // Contraste siempre el ultimo (accesibilidad)
     static final Theme DEFAULT = ESTELAR;

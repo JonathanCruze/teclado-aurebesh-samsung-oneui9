@@ -578,10 +578,9 @@ public class JuegoChillTest {
         return r >= g && g >= b;
     }
 
-    /** Sin azul que cuente: el azul, muy por debajo del rojo. */
+    /** Sin azul: su canal azul es cero. */
     private static boolean sinAzul(int c) {
-        int r = (c >> 16) & 255, b = c & 255;
-        return b <= 0.6 * r + 8 && b <= 140;
+        return (c & 255) == 0;
     }
 
     private static float tono(int c) {
@@ -595,27 +594,34 @@ public class JuegoChillTest {
         return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
     }
 
-    /** De una captura: la luz media, la luz azul media (las dos en luz lineal, de 0 a 1) y el peor cociente azul/rojo de sus puntos con algo de luz. */
+    /**
+     * De una captura, en luz lineal de 0 a 1: la luz media, la luz azul media, el mayor canal azul de sus puntos (de
+     * 0 a 255) y una estimacion de lo que estimula al reloj interno (la melanopsina del ojo responde sobre todo al
+     * azul, bastante menos al verde y casi nada al rojo: aqui, con pesos tipicos de los tres colores de una pantalla,
+     * 0,69 el azul, 0,30 el verde y 0,01 el rojo). Es una estimacion para comparar paletas entre si, no una medida
+     * de la luz que da un telefono.
+     */
     private static double[] luzAzul(Bitmap b) {
-        double luzMedia = 0, azul = 0, peor = 0;
-        int n = 0;
+        double luzMedia = 0, azul = 0, reloj = 0;
+        int n = 0, mayor = 0;
         for (int y = 0; y < b.getHeight(); y += 3) for (int x = 0; x < b.getWidth(); x += 3) {
             int c = b.getPixel(x, y), r = (c >> 16) & 255, g = (c >> 8) & 255, bl = c & 255;
             luzMedia += 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(bl);
             azul += lin(bl);
-            if (r > 40) peor = Math.max(peor, bl / (double) r);
+            reloj += 0.01 * lin(r) + 0.30 * lin(g) + 0.69 * lin(bl);
+            mayor = Math.max(mayor, bl);
             n++;
         }
-        return new double[]{luzMedia / n, azul / n, peor};
+        return new double[]{luzMedia / n, azul / n, mayor, reloj / n};
     }
 
     /**
-     * La paleta del modo chill esta hecha para la ultima hora del dia: poca luz y, sobre todo, sin azul. La luz azul
-     * es la que mas despierta; la roja y la ambar, la que menos. Todos sus colores van del rojo al amarillo y nada es
-     * blanco: ni lo escrito ni los brillos del cristal.
+     * La paleta del modo chill esta hecha para la ultima hora del dia: poca luz y ni un punto de azul. La luz azul
+     * es la que mas despierta y la verde la sigue de lejos; la roja, casi nada. Todos sus colores van del rojo al
+     * amarillo con el canal azul a cero, y nada es blanco: ni lo escrito ni los brillos del cristal.
      */
     @Test
-    public void suPaletaVaALaLuzDeUnaVelaSinAzulYConPocaLuz() {
+    public void suPaletaVaALaLuzDeUnasBrasasSinNadaDeAzulYConPocaLuz() {
         JuegoCristal k = new JuegoCristal(new AppPalette(Themes.CHILL), 2.625f);
         JuegoCristal noche = new JuegoCristal(new AppPalette(Themes.NOCHE), 2.625f);
         assertTrue(k.calma);
@@ -634,8 +640,8 @@ public class JuegoChillTest {
         assertEquals(k.claro, k.sobreTinte);
         // Las cartas que suman y las que restan ya no son azul y rojo: bronce y vino, que se distinguen (y llevan su signo)
         float bronce = tono(k.azul), vino = tono(k.rojo);
-        assertTrue("las que suman, en bronce: tono " + bronce, bronce >= 22f && bronce <= 48f);
-        assertTrue("las que restan, en vino: tono " + vino, vino <= 16f || vino >= 350f);
+        assertTrue("las que suman, en ambar tostado: tono " + bronce, bronce >= 22f && bronce <= 48f);
+        assertTrue("las que restan, en rojo hondo: tono " + vino, vino <= 16f || vino >= 350f);
         assertTrue("y no se confunden: " + bronce + " y " + vino, Math.abs(bronce - (vino > 180f ? vino - 360f : vino)) >= 15f);
         assertTrue("la cifra se lee sobre las dos", AppPalette.contrast(k.claro, JuegoCristal.sobre(k.azul, k.fondo)) >= 4.5
                 && AppPalette.contrast(k.claro, JuegoCristal.sobre(k.rojo, k.fondo)) >= 4.5);
@@ -646,7 +652,10 @@ public class JuegoChillTest {
         assertTrue("perder, mas oscuro que el turno: " + f(luz(pierde)) + " y " + f(luz(turno)), luz(pierde) < luz(turno) * 0.5);
         assertTrue(AppPalette.contrast(k.sobreBien, k.bienLleno) >= 4.5);
         assertTrue(AppPalette.contrast(k.sobreMal, k.malLleno) >= 4.5);
-        assertTrue("el canto de la pastilla de perder la recorta del panel", AppPalette.contrast(k.mal, JuegoCristal.sobre(k.panel, k.fondo)) >= 3.0);
+        assertTrue("el canto de la pastilla de perder la recorta del panel", AppPalette.contrast(k.malTrazo, JuegoCristal.sobre(k.panel, k.fondo)) >= 3.0);
+        assertTrue(calido(k.malTrazo) && sinAzul(k.malTrazo));
+        float aviso = tono(k.malTrazo), turnoTono = tono(k.acentoTrazo);
+        assertTrue("y el anillo de quien pierde es rojo, no del naranja del turno: tonos " + aviso + " y " + turnoTono, aviso <= turnoTono - 6f);
         assertTrue(AppPalette.contrast(k.tinta, k.fondo) >= 7);
         assertTrue(AppPalette.contrast(k.tenue, k.fondo) >= 4.5);
 
@@ -685,13 +694,16 @@ public class JuegoChillTest {
             for (int n = 0; n < fotos.size(); n++) {
                 double[] l = luzAzul(fotos.get(n));
                 String donde = tema.id + ", " + nombres.get(n);
-                System.out.println("MEDIDA chill " + donde + ": luz media " + f(l[0]) + ", azul medio " + String.format(Locale.ROOT, "%.4f", l[1]) + ", peor azul/rojo " + f(l[2]));
-                assertTrue(donde + ": poca luz: " + f(l[0]), l[0] < 0.09);
-                assertTrue(donde + ": casi nada de azul: " + l[1], l[1] < 0.025);
-                assertTrue(donde + ": ningun punto azulado: el peor da " + f(l[2]) + " de azul por rojo", l[2] <= 0.66);
+                System.out.println(String.format(Locale.ROOT, "MEDIDA chill %s: luz media %.4f, azul medio %.5f, mayor canal azul %.0f, reloj (est.) %.4f; Noche: luz %.4f, azul %.4f, reloj %.4f",
+                        donde, l[0], l[1], l[2], l[3], deNoche[0], deNoche[1], deNoche[3]));
+                assertTrue(donde + ": poca luz: " + f(l[0]), l[0] < 0.07);
+                assertTrue(donde + ": ni un punto de azul: el mayor canal azul da " + l[2] + " de 255", l[2] <= 6);
+                assertTrue(donde + ": azul medio " + l[1], l[1] < 0.0005);
                 if (n == 0) {
-                    assertTrue(donde + ": menos de la quinta parte del azul que el tema Noche (" + l[1] + " frente a " + deNoche[1] + ")", l[1] < deNoche[1] / 5);
-                    assertTrue(donde + ": y menos luz", l[0] < deNoche[0]);
+                    assertTrue(donde + ": cientos de veces menos azul que el tema Noche (" + l[1] + " frente a " + deNoche[1] + ")", l[1] < deNoche[1] / 300);
+                    assertTrue(donde + ": y, contando tambien el verde, mas de doce veces menos de lo que despierta (" + l[3] + " frente a " + deNoche[3] + ")",
+                            l[3] < deNoche[3] / 12);
+                    assertTrue(donde + ": con menos de la mitad de luz", l[0] < deNoche[0] / 2);
                 }
             }
         }

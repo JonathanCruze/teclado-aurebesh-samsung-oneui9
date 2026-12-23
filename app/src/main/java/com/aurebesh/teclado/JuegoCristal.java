@@ -82,9 +82,10 @@ final class JuegoCristal {
     final int hoja;              // hojas y carteles que tapan lo de debajo: casi opaca
     final int cartaNeutra;       // cartas del mazo principal, fichas y botones secundarios
     /**
-     * True con el tema del modo chill: todo va a la luz de una vela, sin azul. Las cartas que suman van en bronce
-     * y las que restan en vino, ganar en oro palido y perder en vino con su canto, la malla del fondo en pardos
-     * calidos, y nada es blanco: ni lo escrito ({@link #claro}) ni los brillos del cristal ({@link #lumbre}).
+     * True con el tema del modo chill: todo va a la luz de unas brasas, sin azul ninguno y con poco verde. Las
+     * cartas que suman van en ambar tostado y las que restan en rojo hondo, ganar en ambar claro y perder en rojo
+     * hondo con su canto, la malla del fondo en pardos rojizos, y nada es blanco: ni lo escrito ({@link #claro}) ni
+     * los brillos del cristal ({@link #lumbre}), que ademas brillan menos.
      */
     final boolean calma;
     /** Lo mas claro que se escribe sobre un color (las cifras de las cartas): blanco, o ambar claro en calma. */
@@ -151,6 +152,7 @@ final class JuegoCristal {
     final int acentoBrillo, malBrillo;
     final int sobreTinte;        // texto sobre las cartas azules y rojas
     final int sobreRelleno;      // texto sobre el boton principal
+    final int malTrazo;          // el aviso como trazo: el anillo del panel de quien pierde y el canto de su pastilla (>= 3:1)
     final int malLleno;          // el aviso como relleno de una marca (se paso): opaco
     final int sobreMal;          // lo escrito sobre ese relleno (>= 4,5:1)
     final int bienLleno;         // lo que sale bien como relleno de una marca (20, ganaste): opaco
@@ -185,8 +187,8 @@ final class JuegoCristal {
         oscuro = pal.dark;
         contraste = Themes.CONTRASTE.id.equals(pal.themeId);
         calma = Themes.CHILL.id.equals(pal.themeId);
-        claro = calma ? 0xFFF2C27A : BLANCO;
-        lumbre = calma ? 0xFFFFBE70 : BLANCO;
+        claro = calma ? 0xFFF2A200 : BLANCO;
+        lumbre = calma ? 0xFFFF7800 : BLANCO;
         fondo = pal.bg;
         medio = Typeface.create("sans-serif-medium", Typeface.NORMAL);
         negrita = Typeface.create("sans-serif", Typeface.BOLD);
@@ -223,7 +225,7 @@ final class JuegoCristal {
             // ajusta despues a la de los cuatro de arriba: dan color a la pagina sin cambiarle la claridad
             float[] hsv = new float[3];
             android.graphics.Color.colorToHSV(t.accent, hsv);
-            float viveza = calma ? 0.72f
+            float viveza = calma ? 1f
                     : oscuro ? Math.max(0.68f, Math.min(hsv[1] + 0.28f, 0.95f)) : Math.max(0.28f, Math.min(hsv[1] * 0.60f, 0.40f));
             float[] giros = calma ? new float[]{14f, 360f - 14f, 0f} : new float[]{MALLA_GIRO, 360f - MALLA_GIRO, 0f};
             for (int i = 0; i < 3; i++) {
@@ -369,7 +371,7 @@ final class JuegoCristal {
         }
 
         // (en calma, lo mas claro a lo que puede llegar una tinta no es el blanco: es un ambar muy claro)
-        int extremo = contraste ? (AppPalette.isLight(sobre(cartaNeutra, fondo)) ? NEGRO : BLANCO) : calma ? 0xFFFFDDAA : oscuro ? BLANCO : NEGRO;
+        int extremo = contraste ? (AppPalette.isLight(sobre(cartaNeutra, fondo)) ? NEGRO : BLANCO) : calma ? 0xFFFFC000 : oscuro ? BLANCO : NEGRO;
         if (contraste) {
             // Paneles negros con texto blanco y cartas blancas con cifra negra: cada tinta, contra lo suyo
             tinta = BLANCO;
@@ -377,6 +379,7 @@ final class JuegoCristal {
             acento = pal.accent;
             acentoTrazo = pal.accent;
             mal = 0xFFFF8A80;
+            malTrazo = mal;
             bien = 0xFF7BE0A0;
         } else {
             // El texto principal y el secundario pueden ir sobre cualquier cosa (tambien sobre una carta neutra); el
@@ -390,8 +393,11 @@ final class JuegoCristal {
             tenue = AppPalette.toward(pal.onBgSecondary, tinta, 4.5, todo);
             acento = AppPalette.toward(pal.accent, tinta, 4.5, sinCartasTodo);
             acentoTrazo = AppPalette.toward(pal.accent, tinta, 3.0, sinCartasTodo);
-            mal = AppPalette.toward(calma ? 0xFFD06A4C : oscuro ? 0xFFFF8A80 : 0xFFC62828, tinta, 4.5, sinCartasTodo);
-            bien = AppPalette.toward(calma ? 0xFFE6C25A : oscuro ? 0xFF7BE0A0 : 0xFF1B7A43, tinta, 4.5, sinCartasTodo);
+            mal = AppPalette.toward(calma ? 0xFFD84A00 : oscuro ? 0xFFFF8A80 : 0xFFC62828, tinta, 4.5, sinCartasTodo);
+            bien = AppPalette.toward(calma ? 0xFFFFB800 : oscuro ? 0xFF7BE0A0 : 0xFF1B7A43, tinta, 4.5, sinCartasTodo);
+            // Como trazo le basta con 3:1. En calma, donde todo es naranja, asi se queda rojo: el anillo de quien
+            // pierde no se confunde con el del turno
+            malTrazo = calma ? AppPalette.toward(0xFFE63000, tinta, 3.0, sinCartasTodo) : mal;
         }
         // El acento y el aviso escritos en un panel sin velo, que ensena todo su brillo: bajo un texto claro (fondo
         // oscuro) el brillo quita contraste, y se corrigen tambien contra el cristal con el. Hacia el blanco, que les
@@ -412,9 +418,9 @@ final class JuegoCristal {
             ro = 0xFFC5221F;
             alfa = 0xFF;
         } else {
-            // (en calma no hay azul: las que suman van en bronce y las que restan en vino; su signo las distingue igual)
-            az = AppPalette.blend(calma ? 0xFFA06A22 : oscuro ? 0xFF2F74E8 : 0xFF2866D8, pal.onBg, 0.10f);
-            ro = AppPalette.blend(calma ? 0xFF8C3328 : oscuro ? 0xFFDB3B43 : 0xFFD2333B, pal.onBg, 0.10f);
+            // (en calma no hay azul: las que suman van en ambar tostado y las que restan en rojo hondo; su signo las distingue igual)
+            az = AppPalette.blend(calma ? 0xFF965600 : oscuro ? 0xFF2F74E8 : 0xFF2866D8, pal.onBg, 0.10f);
+            ro = AppPalette.blend(calma ? 0xFF8E1400 : oscuro ? 0xFFDB3B43 : 0xFFD2333B, pal.onBg, 0.10f);
             // Casi opacas: la carta tiene que recortarse 3:1 de la pagina y a la vez dejar leer el blanco de encima,
             // y entre las dos cosas no queda margen para que ademas su color dependa de lo que tenga debajo. El
             // esmerilado (bruma y resplandor) va encima del color
@@ -473,7 +479,7 @@ final class JuegoCristal {
         relleno = capa;
         sobreRelleno = encima;
         // (en calma perder va en vino hondo, con lo escrito en claro: asi no se confunde con el ambar del turno ni con el oro de ganar)
-        malLleno = calma ? 0xFF7A2E24 : mal | 0xFF000000;
+        malLleno = calma ? 0xFF6E1600 : mal | 0xFF000000;
         sobreMal = AppPalette.contrast(claro, malLleno) >= 4.5 ? claro
                 : AppPalette.contrast(NEGRO, malLleno) >= AppPalette.contrast(claro, malLleno) ? NEGRO : claro;
         bienLleno = bien | 0xFF000000;
@@ -743,8 +749,14 @@ final class JuegoCristal {
 
     /** Ese blanco con su opacidad tal cual o, en calma, la lumbre con esa misma opacidad: el cristal no brilla en blanco. */
     private int luz(int blancoConAlfa) {
-        return calma ? (blancoConAlfa & 0xFF000000) | (lumbre & 0x00FFFFFF) : blancoConAlfa;
+        if (!calma) return blancoConAlfa;
+        // ... y con menos fuerza: lo que mas luz da en la mesa son sus cristales
+        int alfa = Math.round((blancoConAlfa >>> 24) * LUMBRE_FUERZA);
+        return (alfa << 24) | (lumbre & 0x00FFFFFF);
     }
+
+    /** En calma, lo que queda de la opacidad de cada brillo y cada lamina de cristal. */
+    static final float LUMBRE_FUERZA = 0.66f;
 
     /** Ese tinte con esa opacidad, oscurecido lo justo para que el blanco de 4,5:1 encima sobre cualquier fondo. */
     private int legible(int color, int alfa) {

@@ -164,7 +164,7 @@ final class JuegoTablero extends View {
         // El anillo del panel dice como esta su jugador: gana la ronda (el color de ganar, grueso), la pierde o se
         // paso (el color de aviso) o tiene el turno (el acento)
         boolean pierde = this.marcaTipo == PASADO || this.marcaTipo == PIERDE;
-        anilloColor = ganador ? k.bien : pierde ? k.mal : activo ? k.acentoTrazo : 0;
+        anilloColor = ganador ? k.bien : pierde ? k.malTrazo : activo ? k.acentoTrazo : 0;
         anilloGrosor = (ganador ? 3.5f : 2.5f) * ui.dp;
         vidrio.anillo(anilloColor, anilloGrosor);
         if (anim == null && p != null) ultimo = p.total(jugador);
@@ -1015,7 +1015,7 @@ final class JuegoTablero extends View {
                 cv.drawRoundRect(donde, radio, radio, lleno);
                 encima = k.sobreMal;
                 // (en el modo chill el relleno es vino hondo, casi como el panel: su canto, del color de aviso, lo recorta)
-                if (k.calma) k.anillo(cv, donde, radio, k.mal, Math.max(1f, 1.5f * ui.dp));
+                if (k.calma) k.anillo(cv, donde, radio, k.malTrazo, Math.max(1f, 1.5f * ui.dp));
                 break;
             case SOBRE:
                 // Mas de 20 pero aun puede salvarse: sin relleno, el aviso escrito dentro de un aro de su color
