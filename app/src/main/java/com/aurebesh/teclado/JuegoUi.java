@@ -219,7 +219,8 @@ final class JuegoUi {
         forma.setColor(0xFFFFFFFF);
         forma.setCornerRadius(radioPx);
         Drawable mascara = v.sombraPx() > 0 ? new InsetDrawable(forma, 0, 0, 0, v.sombraPx()) : forma;
-        return new RippleDrawable(ColorStateList.valueOf(pal.ripple), v, mascara);
+        // Sobre el cristal del acento, la onda que deja leer el rotulo mientras se pulsa
+        return new RippleDrawable(ColorStateList.valueOf(v.capa() == k.relleno ? k.ondaRelleno : pal.ripple), v, mascara);
     }
 
     /** Onda de pulsacion del tema sobre un fondo de ese color con esa esquina. */

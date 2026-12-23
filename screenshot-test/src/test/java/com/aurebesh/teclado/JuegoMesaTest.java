@@ -450,7 +450,8 @@ public class JuegoMesaTest {
         assertEquals(H, m.ventaja());
         assertTrue(m.panel[H].delante() && !m.panel[EL].delante());
         // Su descripcion para lectores de pantalla tambien lo dice
-        assertTrue(m.panel[H].getContentDescription().toString().contains(app.getString(R.string.juego_a11y_delante)));
+        assertTrue(m.panel[H].getContentDescription().toString().contains(app.getString(R.string.juego_a11y_delante_tu)));
+        assertFalse("al jugador se le habla de tu", m.panel[H].getContentDescription().toString().contains(app.getString(R.string.juego_a11y_delante)));
         assertFalse(m.panel[EL].getContentDescription().toString().contains(app.getString(R.string.juego_a11y_delante)));
 
         // Empate a 17: nadie lleva destello ni pierde luz
@@ -545,19 +546,37 @@ public class JuegoMesaTest {
     @Test
     public void laSenalDeTurnoEstaEnLosTresIdiomas() {
         String[][] esperado = {{"es-rMX", "Tu turno", "Su turno"}, {"en-rUS", "Your turn", "Their turn"}, {"de-rDE", "Du bist dran", "Am Zug"}};
-        for (String[] e : esperado) {
+        // El telefono en vertical y dos pantallas donde el panel sale estrecho: un telefono pequeno (paneles juntos) y uno pequeno apaisado
+        String[] pantallas = {"w411dp-h914dp-port-420dpi", "w320dp-h568dp-port-xhdpi", "w640dp-h360dp-land-xhdpi"};
+        StringBuilder informe = new StringBuilder();
+        for (String pantalla : pantallas) for (String[] e : esperado) {
             limpiar();
-            RuntimeEnvironment.setQualifiers(e[0] + "-w411dp-h914dp-port-420dpi");
+            RuntimeEnvironment.setQualifiers(e[0] + "-" + pantalla);
             JuegoMesa m = mesa(Themes.DEFAULT.id);
-            assertEquals(e[1], m.panel[H].turno());
-            assertNotNull(e[0] + ": cabe en su panel", m.panel[H].rectTurno());
-            assertTrue(m.panel[H].rectInfo().contains(m.panel[H].rectTurno()));
-            m.terminar.performClick();
-            assertEquals(e[2], m.panel[EL].turno());
-            assertNotNull(e[0] + ": cabe en el panel del oponente", m.panel[EL].rectTurno());
-            assertTrue(m.panel[EL].rectInfo().contains(m.panel[EL].rectTurno()));
-            assertFalse("y no pisa su nombre, que sale entero", RectF.intersects(m.panel[EL].rectTurno(), m.panel[EL].rectNombre()));
+            float dp = dp();
+            boolean holgado = pantalla.startsWith("w411dp");
+            for (int j = 0; j < 2; j++) {
+                if (j == EL) m.terminar.performClick();  // el turno pasa al oponente
+                JuegoTablero t = m.panel[j];
+                String caso = e[0] + " " + pantalla + (j == H ? ", turno del jugador" : ", turno del oponente");
+                assertEquals(caso, e[1 + j], t.turno());
+                assertTrue(caso + ": el anillo del panel lo marca siempre", t.activo() && !m.panel[1 - j].activo());
+                RectF info = t.rectInfo(), nombre = t.rectNombre(), senal = t.rectTurno();
+                // Donde hay sitio, la senal escrita cabe en su panel (la dice la pastilla de estado); en un panel estrecho puede faltar (queda el anillo)
+                if (holgado) assertNotNull(caso + ": cabe en su panel", senal);
+                if (senal != null) {
+                    assertTrue(caso + ": la senal, dentro de su mitad", senal.left >= info.left - 0.5f && senal.right <= info.right + 0.5f);
+                    assertFalse(caso + ": y no pisa el nombre", RectF.intersects(senal, nombre));
+                }
+                // El nombre va en Aurebesh: no se recorta ni lleva puntos suspensivos. Si no cabe a su tamano encoge
+                // entero; en un panel estrecho se queda pequeno (unos 6 dp de letra), pero no desaparece
+                float letra = nombre.height() / 1.24f / dp;
+                assertTrue(caso + ": el nombre sale entero dentro de su mitad", nombre.width() > 0 && nombre.left >= info.left - 0.5f && nombre.right <= info.right + 0.5f);
+                assertTrue(caso + ": letra del nombre de " + letra + " dp", letra >= (holgado ? 11f : 5.5f));
+                informe.append(String.format(Locale.ROOT, "MEDIDA nombre %-48s letra %.1f dp, senal %s%n", caso, letra, senal != null ? "si" : "no"));
+            }
         }
+        System.out.print(informe);
     }
 
     // ================================================================== 3) los botones
@@ -726,44 +745,81 @@ public class JuegoMesaTest {
         return a.getLeft() < b.getRight() && b.getLeft() < a.getRight() && a.getTop() < b.getBottom() && b.getTop() < a.getBottom();
     }
 
+    /** El turno del jugador con el oponente plantado, el turno del oponente y el cartel de fin de partida. */
+    private static final int TURNO_JUGADOR = 0, TURNO_OPONENTE = 1, CARTEL = 2;
+
     @Test
     public void enCualquierPantallaTodoCabeSinDesplazarYNadaSePisa() {
+        // Telefonos en vertical; la tapa de un plegable de concha, entera y con el alto que dejan las barras; pantallas
+        // casi cuadradas; una tableta; apaisados; y el plegable grande desplegado en sus dos posturas (la natural,
+        // mas alta que ancha, entera y con el alto que dejan las barras)
         String[] pantallas = {"w411dp-h914dp-port-420dpi", "w411dp-h960dp-port-420dpi", "w384dp-h800dp-port-420dpi", "w360dp-h740dp-port-420dpi", "w360dp-h640dp-port-xhdpi",
-                "w320dp-h568dp-port-xhdpi", "w360dp-h400dp-port-420dpi", "w480dp-h480dp-port-420dpi", "w600dp-h960dp-port-xhdpi", "w914dp-h411dp-land-420dpi", "w740dp-h360dp-land-420dpi",
-                "w640dp-h360dp-land-xhdpi", "w832dp-h750dp-land-420dpi", "w1280dp-h800dp-land-xhdpi"};
+                "w320dp-h568dp-port-xhdpi", "w360dp-h400dp-port-420dpi", "w360dp-h375dp-port-420dpi", "w360dp-h340dp-port-420dpi", "w480dp-h480dp-port-420dpi", "w600dp-h600dp-port-xhdpi", "w600dp-h960dp-port-xhdpi",
+                "w914dp-h411dp-land-420dpi", "w740dp-h360dp-land-420dpi", "w640dp-h360dp-land-xhdpi", "w832dp-h750dp-land-420dpi", "w750dp-h832dp-port-420dpi", "w750dp-h770dp-port-420dpi",
+                "w1280dp-h800dp-land-xhdpi"};
+        String[] idiomas = {"es-rMX", "en-rUS", "de-rDE"};
         StringBuilder informe = new StringBuilder();
-        for (String pantalla : pantallas) for (float letra : new float[]{1f, 1.3f}) {
+        List<String> tapados = new ArrayList<>();
+        int casos = 0;
+        for (String pantalla : pantallas) for (float letra : new float[]{1f, 1.3f}) for (String idioma : idiomas) for (int estado = TURNO_JUGADOR; estado <= CARTEL; estado++) {
             limpiar();
-            RuntimeEnvironment.setQualifiers("es-rMX-" + pantalla);
+            RuntimeEnvironment.setQualifiers(idioma + "-" + pantalla);
             RuntimeEnvironment.setFontScale(letra);
-            // El rival plantado con 19 y el jugador con cinco cartas y el turno: marcas, pastillas y rejilla a medio llenar
-            JuegoMesa m = estado(Themes.NOCHE.id, H, "3,2,4,1,2", "10,9", true, 1, 2);
-            String caso = pantalla + " letra " + letra;
+            JuegoMesa m;
+            if (estado == TURNO_OPONENTE) {
+                // Le toca al oponente, que lleva una carta; el jugador, tres
+                m = estado(Themes.NOCHE.id, EL, "3,2,4", "10", false, 1, 2);
+                assertTrue(m.partida().turno() == EL && !m.partida().esperaHumano());
+            } else {
+                // El rival plantado con 19 y el jugador con cinco cartas y el turno: marcas, pastillas y rejilla a medio llenar
+                m = estado(Themes.NOCHE.id, H, "3,2,4,1,2", "10,9", true, 1, 2);
+                if (estado == CARTEL) {
+                    m.plantar.performClick();            // 12 contra 19: pierde la ronda y, con ella, la partida
+                    JuegoVistaArnes.disponer(abierta.get());
+                    assertTrue(m.partida().terminada() && m.cartelVisible());
+                }
+            }
+            String caso = idioma + " " + pantalla + " letra " + letra + (estado == TURNO_JUGADOR ? ", turno del jugador" : estado == TURNO_OPONENTE ? ", turno del oponente" : ", cartel de fin de partida");
             float dp = dp();
-            List<View> zonas = new ArrayList<>(java.util.Arrays.asList((View) m.barra, m.panel[EL], m.panel[H], m.plantar, m.terminar));
-            for (JuegoCartaView c : m.cartas) zonas.add(c);
+            casos++;
+            List<View> zonas = new ArrayList<>(java.util.Arrays.asList((View) m.barra, m.panel[EL], m.panel[H]));
+            if (estado != CARTEL) {
+                zonas.add(m.plantar);
+                zonas.add(m.terminar);
+                for (JuegoCartaView c : m.cartas) zonas.add(c);
+            }
             boolean conTanteo = m.tanteo.getVisibility() == View.VISIBLE;
             if (conTanteo && m.tanteo.getTop() >= m.barra.getBottom()) zonas.add(m.tanteo);
             for (int i = 0; i < zonas.size(); i++) {
                 View v = zonas.get(i);
                 assertTrue(caso + ": " + v.getClass().getSimpleName() + " dentro de la pantalla", v.getLeft() >= 0 && v.getTop() >= 0 && v.getRight() <= m.getWidth() && v.getBottom() <= m.getHeight());
                 assertTrue(caso + ": " + v.getClass().getSimpleName() + " con tamano", v.getWidth() > 0 && v.getHeight() > 0);
+                assertEquals(caso + ": " + v.getClass().getSimpleName() + " a la vista", View.VISIBLE, v.getVisibility());
                 for (int j = i + 1; j < zonas.size(); j++) assertFalse(caso + ": " + v.getClass().getSimpleName() + " " + i + " pisa a " + zonas.get(j).getClass().getSimpleName() + " " + j, pisan(v, zonas.get(j)));
+            }
+            if (conTanteo && m.tanteo.getTop() < m.barra.getBottom()) {
+                // El tanteo en la barra: dentro de ella y con sus dos nombres legibles (si no, no se pone)
+                assertTrue(caso + ": el tanteo de la barra, dentro de ella", m.tanteo.getLeft() >= 0 && m.tanteo.getRight() <= m.getWidth() && m.tanteo.getBottom() <= m.barra.getBottom());
+                float nh = m.tanteo.rectNombre(H).height(), ne = m.tanteo.rectNombre(EL).height();
+                assertTrue(caso + ": los nombres del tanteo de la barra se leen: " + nh / dp + " y " + ne / dp + " dp", Math.min(nh, ne) >= JuegoTanteo.NOMBRE_MIN * Math.max(nh, ne) - 0.5f && Math.min(nh, ne) >= 8 * dp);
             }
             assertEquals(caso + ": los dos paneles, iguales", m.panel[EL].getWidth(), m.panel[H].getWidth());
             assertEquals(m.panel[EL].getHeight(), m.panel[H].getHeight());
             if (m.pareados()) assertTrue(caso + ": uno junto al otro, el jugador a la izquierda y el oponente a la derecha", m.panel[H].getRight() <= m.panel[EL].getLeft());
             else assertTrue(caso + ": el rival arriba y el jugador abajo", m.panel[EL].getBottom() <= m.panel[H].getTop());
+            // La tapa con menos alto del que tiene entera: la rejilla encoge mas (23 a 25 dp); se mide y se pide que no baje de ahi
+            boolean tapaBaja = pantalla.startsWith("w360dp-h375dp") || pantalla.startsWith("w360dp-h340dp");
             for (int j = 0; j < 2; j++) {
                 JuegoTablero t = m.panel[j];
                 RectF info = t.rectInfo(), contador = t.rectContador();
-                assertTrue(caso + ": huecos de la rejilla legibles: " + t.rectHueco(0).width() / dp + " dp", t.rectHueco(0).width() >= 26 * dp && t.rectHueco(0).height() >= t.rectHueco(0).width());
+                assertTrue(caso + ": huecos de la rejilla legibles: " + t.rectHueco(0).width() / dp + " dp", t.rectHueco(0).width() >= (tapaBaja ? 22 : 26) * dp && t.rectHueco(0).height() >= t.rectHueco(0).width());
                 assertTrue(caso + ": la rejilla, dentro del panel", t.rectHueco(0).left >= 0 && t.rectHueco(0).top >= 0 && t.rectHueco(8).right <= t.getWidth() + 0.5f && t.rectHueco(8).bottom <= t.getHeight());
                 assertTrue(caso + ": el contador, dentro de su mitad y de buen tamano (" + contador.height() / dp + " dp)", contador.left >= info.left - 0.5f && contador.right <= info.right + 0.5f
                         && contador.top >= info.top - 0.5f && contador.bottom <= info.bottom + 0.5f && contador.height() >= 20 * dp);
                 for (int i = 0; i < 9; i++) assertFalse(caso + ": el contador no pisa la rejilla", RectF.intersects(contador, t.rectHueco(i)));
                 RectF nombre = t.rectNombre();
                 assertFalse(caso + ": el contador no pisa el nombre", RectF.intersects(contador, nombre));
+                assertTrue(caso + ": el nombre, entero dentro de su mitad", nombre.width() > 0 && nombre.left >= info.left - 0.5f && nombre.right <= info.right + 0.5f);
                 assertEquals(caso + ": las rondas se dicen una sola vez: marcas en el panel solo donde no hay tanteo", !conTanteo, t.conRondas());
                 for (int i = 0; i < 3; i++) {
                     RectF r = t.rectRonda(i);
@@ -775,34 +831,73 @@ public class JuegoMesaTest {
                     assertFalse(caso + ": las marcas no pisan el contador", RectF.intersects(r, contador));
                     assertFalse(caso + ": ni el nombre", RectF.intersects(r, nombre));
                 }
+                // La marca escrita: el oponente plantado; con el cartel, ademas, «Gana» y la del jugador
                 RectF marca = t.rectMarca();
-                if (j == EL) {
-                    assertNotNull(caso + ": plantado lleva su marca escrita", marca);
+                if (estado == TURNO_OPONENTE || (estado == TURNO_JUGADOR && j == H)) assertNull(caso + ": sin marca escrita", marca);
+                else assertNotNull(caso + ": plantado o ganador llevan su marca escrita", marca);
+                if (marca != null) {
                     assertTrue(caso + ": la marca, dentro de su mitad", marca.left >= info.left - 0.5f && marca.right <= info.right + 0.5f && marca.top >= info.top - 0.5f && marca.bottom <= info.bottom + 0.5f);
                     assertFalse(caso + ": la marca no pisa el contador", RectF.intersects(marca, contador));
                     assertFalse(caso + ": ni el nombre", RectF.intersects(marca, nombre));
-                    if (t.rectDorso(0) != null) for (int i = 0; i < 4; i++) {
-                        assertFalse(caso + ": la mano boca abajo no pisa el contador", RectF.intersects(t.rectDorso(i), contador));
-                        assertFalse(caso + ": ni la marca", RectF.intersects(t.rectDorso(i), marca));
-                        if (t.conRondas()) assertFalse(caso + ": ni las marcas de rondas", RectF.intersects(t.rectDorso(i), t.rectRonda(2)));
-                    }
-                } else if (t.rectTurno() != null) {
+                }
+                if (t.rectDorso(0) != null) for (int i = 0; i < 4; i++) {
+                    assertEquals(caso + ": la mano boca abajo solo la ensena el panel del oponente", EL, j);
+                    assertFalse(caso + ": la mano boca abajo no pisa el contador", RectF.intersects(t.rectDorso(i), contador));
+                    if (marca != null) assertFalse(caso + ": ni la marca", RectF.intersects(t.rectDorso(i), marca));
+                    if (t.conRondas()) assertFalse(caso + ": ni las marcas de rondas", RectF.intersects(t.rectDorso(i), t.rectRonda(2)));
+                }
+                // La senal de turno: solo en el panel de quien lo tiene (y solo si cabe: si no, queda el anillo)
+                boolean suTurno = estado != CARTEL && j == (estado == TURNO_JUGADOR ? H : EL);
+                assertEquals(caso + ": el anillo del turno", suTurno, t.activo());
+                if (!suTurno) assertNull(caso + ": sin el turno no hay senal", t.rectTurno());
+                if (t.rectTurno() != null) {
                     assertFalse(caso + ": la senal de turno no pisa el contador", RectF.intersects(t.rectTurno(), contador));
                     assertFalse(caso + ": ni el nombre", RectF.intersects(t.rectTurno(), nombre));
                     assertTrue(caso + ": y cabe en su mitad", t.rectTurno().right <= info.right + 0.5f);
                 }
             }
+            if (estado == CARTEL) {
+                // El cartel: dentro de la pantalla, sin tapar el contador de ningun panel, con sus textos enteros y su boton de 48 dp
+                assertTrue(caso + ": el cartel, dentro de la pantalla y bajo la barra", m.cartel.getLeft() >= 0 && m.cartel.getRight() <= m.getWidth() && m.cartel.getTop() >= m.barra.getBottom()
+                        && m.cartel.getBottom() <= m.getHeight());
+                for (int j = 0; j < 2; j++) {
+                    Rect contador = JuegoMedidasArnes.enPantalla(m.panel[j], m.panel[j].rectContador());
+                    // Con la letra del sistema a su tamano el cartel deja a la vista los dos contadores. Con la letra
+                    // grande crece y en las pantallas mas bajas llega a taparlos (el resultado y los totales van escritos en el): se mide
+                    boolean tapa = Rect.intersects(JuegoMedidasArnes.enPantalla(m.cartel), contador);
+                    if (tapa) tapados.add(caso + ", panel " + j);
+                    if (letra == 1f && !tapaBaja) assertFalse(caso + ": el cartel no tapa el contador del panel " + j, tapa);
+                }
+                for (android.widget.TextView texto : new android.widget.TextView[]{m.cartelTitulo, m.cartelDetalle, m.cartelCreditos, m.cartelBoton}) {
+                    assertEquals(caso + ": «" + texto.getText() + "» a la vista", View.VISIBLE, texto.getVisibility());
+                    assertTrue(caso + ": «" + texto.getText() + "» con texto", texto.getText().length() > 0 && texto.getLayout() != null);
+                    for (int l = 0; l < texto.getLayout().getLineCount(); l++) assertEquals(caso + ": «" + texto.getText() + "» sin puntos suspensivos", 0, texto.getLayout().getEllipsisCount(l));
+                    assertTrue(caso + ": «" + texto.getText() + "» cabe a lo alto", texto.getLayout().getHeight() <= texto.getHeight() - texto.getCompoundPaddingTop() - texto.getCompoundPaddingBottom() + 1);
+                }
+                assertTrue(caso + ": el boton del cartel, de 48 dp o mas", m.cartelBoton.getHeight() >= Math.round(48 * dp));
+                assertEquals(caso + ": con las rondas escritas solo donde no hay tanteo", conTanteo ? View.GONE : View.VISIBLE, m.cartelRondas.getVisibility());
+                continue;
+            }
             for (JuegoCartaView c : m.cartas) assertTrue(caso + ": cartas de mano tocables de 48 dp", c.getWidth() >= Math.round(48 * dp) && c.getHeight() >= Math.round(48 * dp) - 1);
             assertTrue(caso + ": botones de 48 dp o mas", m.terminar.getHeight() >= Math.round(48 * dp) && m.plantar.getHeight() >= Math.round(48 * dp));
             assertTrue(caso + ": «Terminar turno» nunca es el pequeno", m.terminar.getWidth() >= m.plantar.getWidth());
-            assertEquals(caso + ": rotulos en una linea", 1, m.terminar.getLayout().getLineCount());
-            assertEquals(1, m.plantar.getLayout().getLineCount());
-            assertEquals(0, m.plantar.getLayout().getEllipsisCount(0));
-            informe.append(String.format(Locale.ROOT, "MEDIDA pantalla %-34s %s rejilla %.0f dp, contador %.0f dp, mano %.0f dp, terminar %.0f x %.0f dp, tanteo %s%n", caso,
-                    m.lateral() ? "apaisada  " : m.pareados() ? "juntos    " : "vertical  ", m.panel[H].rectHueco(0).width() / dp, m.panel[H].rectContador().height() / dp,
-                    m.cartas[0].rectCarta().width() / dp, m.terminar.getWidth() / dp, m.terminar.getHeight() / dp, conTanteo ? "si" : "no"));
+            for (android.widget.Button boton : new android.widget.Button[]{m.terminar, m.plantar}) {
+                assertEquals(caso + ": rotulos en una linea", 1, boton.getLayout().getLineCount());
+                assertEquals(caso + ": y enteros", 0, boton.getLayout().getEllipsisCount(0));
+                assertTrue(caso + ": «" + boton.getText() + "» cabe en su boton", boton.getLayout().getLineWidth(0) <= boton.getWidth() - boton.getTotalPaddingLeft() - boton.getTotalPaddingRight() + 0.5f);
+            }
+            assertTrue(caso + ": «Abandonar», entero", m.abandonar.getLayout().getLineCount() == 1 && m.abandonar.getLayout().getEllipsisCount(0) == 0
+                    && m.abandonar.getLayout().getLineWidth(0) <= m.abandonar.getWidth() - m.abandonar.getTotalPaddingLeft() - m.abandonar.getTotalPaddingRight() + 0.5f);
+            if (estado == TURNO_JUGADOR && idioma.startsWith("es")) {
+                informe.append(String.format(Locale.ROOT, "MEDIDA pantalla %-34s %s rejilla %.0f dp, contador %.0f dp, mano %.0f dp, terminar %.0f x %.0f dp, tanteo %s%n", pantalla + " letra " + letra,
+                        m.lateral() ? "apaisada  " : m.pareados() ? "juntos    " : "vertical  ", m.panel[H].rectHueco(0).width() / dp, m.panel[H].rectContador().height() / dp,
+                        m.cartas[0].rectCarta().width() / dp, m.terminar.getWidth() / dp, m.terminar.getHeight() / dp, conTanteo ? "si" : "no"));
+            }
         }
         System.out.print(informe);
+        System.out.println("MEDIDA pantallas: " + casos + " casos (" + pantallas.length + " pantallas, 2 tamanos de letra, 3 idiomas y 3 estados)");
+        System.out.println("MEDIDA cartel que tapa un contador (" + tapados.size() + "):\n  " + String.join("\n  ", tapados));
+        assertEquals(pantallas.length * 2 * 3 * 3, casos);
     }
 
     @Test
@@ -940,6 +1035,206 @@ public class JuegoMesaTest {
             assertTrue(AppPalette.contrast(m.abandonar.getCurrentTextColor(), JuegoCristal.sobre(k.cartaNeutra, k.fondo)) >= 4.5);
             cerrar();
             limpiar();
+        }
+    }
+    // ================================================================== el plegable desplegado, mas alto que ancho
+
+    /**
+     * Un plegable grande desplegado tal como se sujeta mide unos 750 x 832 dp (750 x 770 sin las barras del sistema):
+     * ancho de sobra, pero algo mas alto que ancho. Con los paneles apilados las cartas de la rejilla salen mas
+     * pequenas que en un telefono; la mesa los pone juntos, que es como salen grandes.
+     */
+    @Test
+    public void enElPlegableDesplegadoMasAltoQueAnchoLosPanelesVanJuntosConLasCartasGrandes() {
+        limpiar();
+        RuntimeEnvironment.setQualifiers("es-rMX-w411dp-h914dp-port-420dpi");
+        JuegoMesa telefono = estado(Themes.NOCHE.id, H, "3,2,4,1,2", "10,9", true, 1, 2);
+        float enTelefono = telefono.panel[H].rectHueco(0).width() / dp();
+        assertFalse("el telefono, como siempre: apilados", telefono.pareados());
+        for (String pantalla : new String[]{"w750dp-h832dp-port-420dpi", "w750dp-h770dp-port-420dpi"}) {
+            limpiar();
+            RuntimeEnvironment.setQualifiers("es-rMX-" + pantalla);
+            JuegoMesa m = estado(Themes.NOCHE.id, H, "3,2,4,1,2", "10,9", true, 1, 2);
+            float dp = dp();
+            assertTrue(pantalla + ": los paneles, uno junto al otro; la mano y los botones, debajo", m.pareados() && !m.lateral());
+            assertTrue(pantalla + ": el jugador a la izquierda y el oponente a la derecha", m.panel[H].getRight() <= m.panel[EL].getLeft());
+            float rejilla = m.panel[H].rectHueco(0).width() / dp, mano = m.cartas[0].rectCarta().width() / dp;
+            assertTrue(pantalla + ": cartas de la rejilla de " + rejilla + " dp: no mas pequenas que en el telefono (" + enTelefono + " dp)", rejilla >= enTelefono && rejilla >= 70);
+            assertTrue(pantalla + ": cartas de mano de " + mano + " dp", mano >= 100);
+            assertTrue(pantalla + ": los paneles usan el ancho", m.panel[H].getWidth() + m.panel[EL].getWidth() >= 0.9f * m.getWidth());
+            assertTrue(pantalla + ": la mano y los botones, bajo los paneles y dentro de la pantalla", m.cartas[0].getTop() >= m.panel[H].getBottom() - JuegoVistaArnes.paginador(abierta.get()).juego().ui.sombraPx
+                    && m.cartas[0].getBottom() <= m.getHeight() && m.plantar.getBottom() <= m.getHeight());
+            // El tanteo cabe en la barra con sus nombres legibles; los paneles no repiten las rondas
+            assertEquals(pantalla + ": el tanteo, a la vista", View.VISIBLE, m.tanteo.getVisibility());
+            assertTrue(pantalla + ": en la barra", m.tanteo.getBottom() <= m.barra.getBottom());
+            assertTrue(pantalla + ": con el nombre del oponente legible: " + m.tanteo.rectNombre(EL).height() / dp + " dp", m.tanteo.rectNombre(EL).height() >= 8.5f * dp);
+            assertFalse(m.panel[H].conRondas() || m.panel[EL].conRondas());
+            System.out.println("MEDIDA plegable " + pantalla + ": juntos, rejilla " + f(rejilla) + " dp (telefono " + f(enTelefono) + "), mano " + f(mano) + " dp, panel " + f(m.panel[H].getWidth() / dp) + " x " + f(m.panel[H].getHeight() / dp) + " dp");
+        }
+        // Girado (mas ancho que alto) ya iban juntos, y siguen
+        limpiar();
+        RuntimeEnvironment.setQualifiers("es-rMX-w832dp-h750dp-land-420dpi");
+        assertTrue(estado(Themes.NOCHE.id, H, "3,2,4,1,2", "10,9", true, 1, 2).pareados());
+        // Una tableta en vertical tiene alto para dos paneles grandes uno encima del otro: siguen apilados, que aprovechan mejor el alto
+        for (String pantalla : new String[]{"w600dp-h960dp-port-xhdpi", "w800dp-h1280dp-port-xhdpi"}) {
+            limpiar();
+            RuntimeEnvironment.setQualifiers("es-rMX-" + pantalla);
+            JuegoMesa m = estado(Themes.NOCHE.id, H, "3,2,4,1,2", "10,9", true, 1, 2);
+            assertFalse(pantalla + ": apilados", m.pareados() || m.lateral());
+            assertTrue(pantalla + ": con cartas de rejilla grandes: " + m.panel[H].rectHueco(0).width() / dp() + " dp", m.panel[H].rectHueco(0).width() >= 60 * dp());
+            assertTrue(pantalla + ": y el tanteo entre los paneles", m.panel[EL].getBottom() <= m.tanteo.getTop() && m.tanteo.getBottom() <= m.panel[H].getTop());
+        }
+    }
+
+    // ================================================================== la hoja de signo y el tanteo de la barra, con poco ancho
+
+    @Test
+    public void laHojaDeSignoDiceSiempreElTotalEnQueDejaCadaOpcion() {
+        String[] idiomas = {"es-rMX", "en-rUS", "de-rDE"};
+        // Apaisados pequenos (alli la hoja es una columna estrecha), el apaisado del telefono, el vertical y uno estrecho
+        String[] pantallas = {"w640dp-h360dp-land-xhdpi", "w740dp-h360dp-land-420dpi", "w568dp-h320dp-land-xhdpi", "w914dp-h411dp-land-420dpi", "w411dp-h914dp-port-420dpi", "w320dp-h568dp-port-xhdpi",
+                "w360dp-h400dp-port-420dpi"};
+        int encogidos = 0;
+        for (String pantalla : pantallas) for (String idioma : idiomas) for (float letra : new float[]{1f, 1.3f}) {
+            limpiar();
+            RuntimeEnvironment.setQualifiers(idioma + "-" + pantalla);
+            RuntimeEnvironment.setFontScale(letra);
+            JuegoMesa m = estado(Themes.NOCHE.id, H, "9,3", "9", false, 0, 0);   // 12: la doble de 4 deja en 16 o en 8
+            String caso = idioma + " " + pantalla + " letra " + letra;
+            m.cartas[2].performClick();
+            JuegoVistaArnes.disponer(abierta.get());
+            assertTrue(caso, m.eligiendoSigno());
+            android.util.DisplayMetrics dm = abierta.get().getResources().getDisplayMetrics();
+            android.widget.TextView[] textos = {m.signoMasTexto, m.signoMenosTexto};
+            int[] total = {16, 8};
+            for (int i = 0; i < 2; i++) {
+                android.widget.TextView t = textos[i];
+                String dice = abierta.get().getString(R.string.juego_signo_queda, total[i]);
+                assertEquals(caso, dice, t.getText().toString());
+                assertTrue(caso + ": lleva el total", dice.contains(String.valueOf(total[i])));
+                android.text.Layout l = t.getLayout();
+                String primera = l.getText().subSequence(l.getLineStart(0), l.getLineVisibleEnd(0)).toString();
+                assertEquals(caso + ": «" + dice + "» se ve entero en su linea (se ve «" + primera + "»)", dice, primera);
+                assertEquals(caso + ": sin puntos suspensivos", 0, l.getEllipsisCount(0));
+                assertTrue(caso + ": y cabe a lo ancho", l.getLineWidth(0) <= t.getWidth() - t.getTotalPaddingLeft() - t.getTotalPaddingRight() + 0.5f);
+                // A su tamano (14 sp) salvo donde no cabe; y encogida, nunca por debajo de 10 dp
+                float normal = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 14f, dm);
+                assertTrue(caso + ": con letra legible: " + t.getTextSize() / dm.density + " dp", t.getTextSize() >= Math.min(normal, 10 * dm.density) - 0.5f && t.getTextSize() <= normal + 0.01f);
+                assertEquals(caso + ": las dos opciones, con la misma letra", m.signoMasTexto.getTextSize(), m.signoMenosTexto.getTextSize(), 0f);
+                if (t.getTextSize() < normal - 0.25f) encogidos++;
+                else assertEquals(caso + ": donde cabe, a su tamano de siempre", normal, t.getTextSize(), 0.01f);
+            }
+            assertTrue(caso + ": la hoja, dentro de la pantalla", m.signo.getTop() >= 0 && m.signo.getBottom() <= m.getHeight() && m.signo.getLeft() >= 0 && m.signo.getRight() <= m.getWidth());
+            assertTrue(caso + ": las dos opciones, de 48 dp", m.signoMas.getHeight() >= Math.round(48 * dm.density) && m.signoMenos.getHeight() >= Math.round(48 * dm.density));
+        }
+        System.out.println("MEDIDA hoja de signo: " + encogidos + " textos encogidos para caber en su linea");
+        assertTrue("la prueba prueba algo: en algun caso el texto no cabia a su tamano y ha encogido, y en casi todos no hace falta (" + encogidos + ")", encogidos > 0 && encogidos <= 12);
+    }
+
+    @Test
+    public void elTanteoSoloVaALaBarraSiSusNombresSeLeen() {
+        String[] idiomas = {"es-rMX", "en-rUS", "de-rDE"};
+        String[] pantallas = {"w640dp-h360dp-land-xhdpi", "w740dp-h360dp-land-420dpi", "w914dp-h411dp-land-420dpi", "w832dp-h750dp-land-420dpi", "w750dp-h832dp-port-420dpi", "w700dp-h800dp-port-420dpi"};
+        int enLaBarra = 0, sinEl = 0;
+        for (String pantalla : pantallas) for (String idioma : idiomas) for (float letra : new float[]{1f, 1.3f}) {
+            limpiar();
+            RuntimeEnvironment.setQualifiers(idioma + "-" + pantalla);
+            RuntimeEnvironment.setFontScale(letra);
+            JuegoMesa m = estado(Themes.NOCHE.id, H, "9,7", "8,4", false, 1, 2);
+            String caso = idioma + " " + pantalla + " letra " + letra;
+            float dp = dp();
+            assertTrue(caso + ": paneles juntos", m.pareados());
+            if (m.tanteo.getVisibility() == View.VISIBLE) {
+                enLaBarra++;
+                assertTrue(caso + ": en la barra, sin salirse", m.tanteo.getBottom() <= m.barra.getBottom() && m.tanteo.getLeft() >= 0 && m.tanteo.getRight() <= m.abandonar.getLeft() + m.barra.getLeft());
+                float nh = m.tanteo.rectNombre(H).height(), ne = m.tanteo.rectNombre(EL).height();
+                // Ningun nombre encoge a menos de cuatro quintos: los dos se leen (antes el del oponente bajaba a 4 dp, y a 1,5 con la letra grande)
+                assertTrue(caso + ": nombres del tanteo de " + nh / dp + " y " + ne / dp + " dp", Math.min(nh, ne) >= JuegoTanteo.NOMBRE_MIN * Math.max(nh, ne) - 0.5f && Math.min(nh, ne) >= 8 * dp);
+                assertFalse(caso + ": con el tanteo, los paneles no repiten las rondas", m.panel[H].conRondas() || m.panel[EL].conRondas());
+            } else {
+                sinEl++;
+                // Sin sitio para el tanteo, las rondas las dicen las marcas de cada panel
+                assertTrue(caso + ": sin tanteo, cada panel lleva sus marcas de rondas", m.panel[H].conRondas() && m.panel[EL].conRondas());
+                for (int i = 0; i < 3; i++) assertTrue(caso + ": marca de ronda a la vista", m.panel[H].rectRonda(i).width() >= 10 * dp && m.panel[EL].rectRonda(i).width() >= 10 * dp);
+                assertEquals(1, m.panel[H].rondas());
+                assertEquals(2, m.panel[EL].rondas());
+            }
+            // Lo que pedia el apaisado pequeno en espanol: alli el nombre largo no cabe ni encogido un quinto
+            if (pantalla.startsWith("w640dp") && idioma.startsWith("es")) assertEquals(caso + ": no hay sitio para el tanteo", View.INVISIBLE, m.tanteo.getVisibility());
+            if (pantalla.startsWith("w914dp") || pantalla.startsWith("w832dp")) assertEquals(caso + ": aqui cabe de sobra", View.VISIBLE, m.tanteo.getVisibility());
+        }
+        System.out.println("MEDIDA tanteo en la barra: " + enLaBarra + " casos con tanteo y " + sinEl + " sin el (con las marcas de cada panel)");
+        assertTrue(enLaBarra > 0 && sinEl > 0);
+    }
+
+    // ================================================================== lo que oye quien usa un lector de pantalla
+
+    @Test
+    public void lasFrasesDeLosPanelesHablanBienEnLosTresIdiomas() {
+        // idioma; «vas por delante»; «va por delante»; «ganaste la ronda»; «gano la ronda»
+        String[][] frases = {
+                {"es-rMX", "Vas por delante en la ronda.", "Va por delante en la ronda.", "Ganaste la ronda.", "Ganó la ronda."},
+                {"en-rUS", "You are ahead in this round.", "Ahead in this round.", "You won the round.", "Won the round."},
+                {"de-rDE", "Du liegst in dieser Runde vorn.", "Liegt in dieser Runde vorn.", "Du hast die Runde gewonnen.", "Hat die Runde gewonnen."}};
+        for (String[] e : frases) {
+            limpiar();
+            RuntimeEnvironment.setQualifiers(e[0] + "-w411dp-h914dp-port-420dpi");
+            // El jugador por delante, con UNA carta en la mesa; el oponente aun no tiene ninguna
+            JuegoMesa m = estado(Themes.NOCHE.id, H, "8", "", false, 0, 0);
+            android.content.Context c = abierta.get();
+            assertEquals(e[1], c.getString(R.string.juego_a11y_delante_tu));
+            assertEquals(e[2], c.getString(R.string.juego_a11y_delante));
+            assertEquals(e[3], c.getString(R.string.juego_a11y_ganaste));
+            assertEquals(e[4], c.getString(R.string.juego_a11y_gano));
+            String mio = m.panel[H].getContentDescription().toString(), suyo = m.panel[EL].getContentDescription().toString();
+            assertTrue(e[0] + ": al jugador se le habla de tu: " + mio, mio.endsWith(e[1]) && !mio.contains(e[2]));
+            assertFalse(e[0] + ": " + suyo, suyo.contains(e[1]) || suyo.contains(e[2]));
+            // Los numeros concuerdan con lo que cuentan: nada de «1 cartas»
+            for (String dicho : new String[]{mio, suyo}) {
+                assertFalse(e[0] + ": numero y nombre no concuerdan: " + dicho, dicho.matches(".*\\b1 (cartas|cards|Karten|Handkarten|rondas|rounds|Runden)\\b.*"));
+            }
+            assertTrue(e[0] + ": dice cuantas cartas hay en la mesa: " + mio, mio.contains(c.getString(R.string.juego_a11y_zona, c.getString(R.string.juego_tu), 8, 1, 0)));
+
+            // El oponente por delante (plantado con 17 contra 8): de el se habla en tercera persona
+            m = estado(Themes.NOCHE.id, H, "8", "9,8", true, 0, 0);
+            mio = m.panel[H].getContentDescription().toString();
+            suyo = m.panel[EL].getContentDescription().toString();
+            assertTrue(e[0] + ": " + suyo, suyo.contains(e[2]) && !suyo.contains(e[1]));
+            assertFalse(e[0] + ": " + mio, mio.contains(e[1]) || mio.contains(e[2]));
+
+            // Acabada la ronda ya no «va por delante»: la gano. Aqui el jugador se planta con 8 y la pierde
+            m.plantar.performClick();
+            assertTrue(m.cartelVisible() && m.partida().ganadorRonda() == EL);
+            mio = m.panel[H].getContentDescription().toString();
+            suyo = m.panel[EL].getContentDescription().toString();
+            assertTrue(e[0] + ": " + suyo, suyo.contains(e[4]) && !suyo.contains(e[2]));
+            assertFalse(e[0] + ": " + mio, mio.contains(e[1]) || mio.contains(e[3]));
+            // ... y aqui la gana: se planta con 19 contra 17
+            m = estado(Themes.NOCHE.id, H, "10,9", "9,8", true, 0, 0);
+            m.plantar.performClick();
+            assertTrue(m.cartelVisible() && m.partida().ganadorRonda() == H);
+            mio = m.panel[H].getContentDescription().toString();
+            suyo = m.panel[EL].getContentDescription().toString();
+            assertTrue(e[0] + ": " + mio, mio.contains(e[3]) && !mio.contains(e[1]) && !mio.contains(e[4]));
+            assertFalse(e[0] + ": " + suyo, suyo.contains(e[2]) || suyo.contains(e[4]));
+
+            // Los anuncios de los robos: en ingles el articulo no puede ser «a» delante de un 8 o de un 11
+            for (int valor = 1; valor <= 10; valor++) {
+                String robas = c.getString(R.string.juego_ev_robas, valor, valor + 3), roba = c.getString(R.string.juego_ev_roba, JuegoRival.nombre(c), valor, valor + 3);
+                assertTrue(e[0] + ": " + robas, robas.contains(String.valueOf(valor)) && robas.contains(String.valueOf(valor + 3)));
+                assertTrue(e[0] + ": " + roba, roba.contains(String.valueOf(valor)) && roba.contains(String.valueOf(valor + 3)));
+                assertFalse(e[0] + ": articulo mal puesto: " + robas + " / " + roba, (robas + " " + roba).matches(".*\\ba (8|11)\\b.*"));
+            }
+
+            // Las reglas llaman al otro jugador igual que la mesa («oponente»): no con otra palabra
+            String oponente = c.getString(R.string.juego_oponente).toLowerCase(Locale.ROOT);
+            int[] reglas = {R.string.juego_reglas_1, R.string.juego_reglas_2, R.string.juego_reglas_3, R.string.juego_reglas_4, R.string.juego_reglas_5, R.string.juego_reglas_6,
+                    R.string.juego_reglas_7, R.string.juego_reglas_1_t, R.string.juego_reglas_2_t, R.string.juego_reglas_3_t, R.string.juego_reglas_4_t, R.string.juego_reglas_5_t,
+                    R.string.juego_reglas_6_t, R.string.juego_reglas_7_t};
+            for (int id : reglas) assertFalse(e[0] + ": las reglas dicen «rival» y la mesa «" + oponente + "»: " + c.getString(id), c.getString(id).toLowerCase(Locale.ROOT).contains("rival"));
+            assertTrue(e[0] + ": " + c.getString(R.string.juego_reglas_1), c.getString(R.string.juego_reglas_1).toLowerCase(Locale.ROOT).contains(oponente));
+            assertTrue(e[0] + ": " + c.getString(R.string.juego_reglas_3), c.getString(R.string.juego_reglas_3).toLowerCase(Locale.ROOT).contains(oponente));
+            assertTrue(e[0] + ": " + c.getString(R.string.juego_reglas_7_t), c.getString(R.string.juego_reglas_7_t).toLowerCase(Locale.ROOT).contains(oponente));
         }
     }
 }

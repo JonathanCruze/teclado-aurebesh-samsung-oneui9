@@ -183,6 +183,16 @@ final class JuegoTanteo extends View {
         return 2 * (nombres + 12 * d + anchoGrupo()) + 30 * d;
     }
 
+    /** Lo menos que puede encoger la letra de un nombre para que el tanteo se ponga donde va justo de ancho (la barra). */
+    static final float NOMBRE_MIN = 0.8f;
+
+    /** Cuanto encogeria la letra del nombre mas largo en un tanteo de ese ancho (con el alto de la ultima medida): 1 si cabe a su tamano. */
+    float encogeEn(float w) {
+        float nombres = Math.max(k.anchoLetras(letras[0], letra()), k.anchoLetras(letras[1], letra()));
+        float sitio = w / 2f - 15 * ui.dp - anchoGrupo() - 12 * ui.dp;
+        return nombres <= sitio || nombres <= 0f ? 1f : Math.max(0f, sitio / nombres);
+    }
+
     @Override
     protected void onMeasure(int wSpec, int hSpec) {
         int h = MeasureSpec.getMode(hSpec) == MeasureSpec.UNSPECIFIED ? ui.px(34) : MeasureSpec.getSize(hSpec);

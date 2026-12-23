@@ -519,6 +519,12 @@ final class JuegoTablero extends View {
         return Math.min(Math.min(porAlto, CARTA_MAX * d), porAncho);
     }
 
+    /** El ancho de las cartas de la rejilla en un panel de ese tamano, con la disposicion que el panel elegiria. */
+    float cartaEn(int w, int alto) {
+        float ancha = cartaAncho(w, alto - ui.sombraPx), estrecha = cartaEstrecho(w, alto - ui.sombraPx);
+        return ancha < estrecha * 0.9f ? estrecha : ancha;
+    }
+
     /**
      * El alto hasta el que sabe crecer con gusto con ese ancho y la informacion a la izquierda (dos paneles uno
      * encima del otro): cuando las cartas de la rejilla ya no pueden ser mayores sin quitarle su sitio a la informacion.
@@ -860,8 +866,10 @@ final class JuegoTablero extends View {
             if (anilloColor != 0) k.anillo(cv, r, ui.px(20), anilloColor, anilloGrosor);
         }
 
-        // Las tintas del juego ya estan corregidas contra el interior de los paneles, con el velo y con el liquido
-        int tMal = k.mal, tAcento = k.acento, tTinta = k.tinta;
+        // Las tintas del juego ya estan corregidas contra el interior de los paneles, con el velo y con el liquido.
+        // Sin velo el cristal ensena todo su brillo: el aviso y el acento van entonces corregidos tambien contra el
+        boolean sinVelo = !oscurecido();
+        int tMal = sinVelo ? k.malBrillo : k.mal, tAcento = sinVelo ? k.acentoBrillo : k.acento, tTinta = k.tinta;
         int tTenue = k.tenue, tTrazo = k.acentoTrazo;
 
         // --- Nombre y senal de turno
@@ -1009,7 +1017,8 @@ final class JuegoTablero extends View {
                 break;
             case SOBRE:
                 // Mas de 20 pero aun puede salvarse: sin relleno, el aviso escrito dentro de un aro de su color
-                encima = k.mal;
+                // (sobre el cristal sin velo, con todo su brillo debajo, el aviso va en su version mas clara)
+                encima = oscurecido() ? k.mal : k.malBrillo;
                 k.anillo(cv, donde, radio, encima, Math.max(1.5f, 2f * ui.dp));
                 break;
             default:

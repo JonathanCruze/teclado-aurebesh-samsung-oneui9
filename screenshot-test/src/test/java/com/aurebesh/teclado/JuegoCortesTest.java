@@ -31,6 +31,10 @@ import static org.junit.Assert.assertTrue;
  * y volver, toques dobles en todos los botones y toques donde no toca. En cada paso lo que se ve coincide con el
  * motor y las cuentas cuadran: mientras se juega, saldo mas apuesta es lo que habia; al acabar, se gana o se pierde
  * la apuesta una sola vez. Ninguna partida se queda colgada.
+ *
+ * <p>Los toques dobles de la mesa son de dedo ({@link JuegoVistaArnes#tocarDosVeces}): dos toques en el mismo punto
+ * de la ventana, con la pantalla dispuesta entre uno y otro. El segundo cae en lo que haya entonces en ese punto,
+ * que tras el primero puede ser la hoja de signo, el cartel o los botones que vuelven: no hace ninguna jugada.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 35, qualifiers = "es-rMX-w411dp-h914dp-420dpi")
@@ -39,6 +43,8 @@ public class JuegoCortesTest {
 
     private static final int H = JuegoPartida.HUMANO, RIVAL = JuegoPartida.RIVAL;
     private static final int SALDO = 500;
+    /** Lo que tarda en bajar el dedo por segunda vez en un toque doble, en ms, desde que subio la primera. */
+    private static final long DOBLE_MS = 120;
 
     private Application app;
     private ActivityController<MainActivity> ctl;
@@ -129,7 +135,9 @@ public class JuegoCortesTest {
             if (!cartel) {
                 boolean suTurno = p.fase() != JuegoPartida.FASE_RONDA && p.turno() == j;
                 assertEquals(donde + ": anillo del turno de " + j, suTurno, mesa.panel[j].activo());
-                if (p.plantado(j) || p.total(j) >= JuegoPartida.OBJETIVO) {
+                // Pedida la ronda siguiente y aun sin repartir, los paneles siguen contando la que acabo: quien la gano lleva su marca
+                boolean ganoLaAnterior = p.fase() == JuegoPartida.FASE_RONDA && p.ronda() > 0 && p.ganadorRonda() == j;
+                if (p.plantado(j) || p.total(j) >= JuegoPartida.OBJETIVO || ganoLaAnterior) {
                     assertFalse(donde + ": plantado, 20 o pasado llevan su marca escrita", mesa.panel[j].marca().isEmpty());
                 } else {
                     assertEquals(donde + ": sin marca", "", mesa.panel[j].marca());
@@ -155,12 +163,17 @@ public class JuegoCortesTest {
 
     @Test
     public void partidasEnterasConCortesToquesDoblesYGirosCuadranSiempre() {
-        int ganadas = 0, perdidas = 0, giros = 0, cierres = 0, atras = 0, salidas = 0, dobles = 0;
+        int ganadas = 0, perdidas = 0, giros = 0, cierres = 0, atras = 0, salidas = 0, dobles = 0, carteles = 0, hojas = 0;
         int[] apuestas = JuegoBanco.apuestas();
         for (int semilla = 0; semilla < 48; semilla++) {
             JuegoBanco.borrarTodo(app);
             Prefs.ui(app).edit().clear().apply();
             creditos(SALDO);
+            if (semilla % 2 == 1) {
+                // En la mitad de las partidas el jugador lleva cartas dobles (con las de fabrica, todas suman, la hoja de signo no saldria nunca)
+                app.getSharedPreferences(JuegoBanco.ARCHIVO, 0).edit().putString("compradas", "d1,d2,d3,d4,d5,d6").apply();
+                assertTrue(JuegoBanco.ponerMazo(app, JuegoCarta.leerLista("d1,d2,d3,d4,d5,d6,p1,p2,p3,p4")));
+            }
             JuegoPantalla.azarFijo = new Random(900 + semilla);
             Random azar = new Random(5000 + semilla);
             int apuesta = apuestas[semilla % apuestas.length];
@@ -246,12 +259,16 @@ public class JuegoCortesTest {
                     mesa.plantar.performClick();          // bajo el cartel no se juega
                     mesa.cartas[0].performClick();
                     assertEquals(donde + ": con el cartel no se juega", p.guardar(), JuegoBanco.partidaEnCurso(app).guardar());
-                    mesa.cartelBoton.performClick();
-                    mesa.cartelBoton.performClick();      // toque doble: una sola ronda nueva
-                    dobles++;
                     int ronda = p.ronda();
+                    JuegoVistaArnes.disponer(act);
+                    JuegoVistaArnes.pasar(JuegoMesa.GUARDA_MS);       // el cartel ya lleva un rato a la vista: su boton atiende
+                    // Toque doble de dedo en «Siguiente ronda»: el primero quita el cartel; el segundo cae en la mano o los botones, aun apagados
+                    JuegoVistaArnes.tocarDosVeces(act, mesa.cartelBoton, 0.5f, 0.5f, DOBLE_MS);
+                    dobles++;
+                    assertFalse(donde + ": el boton del cartel pide la ronda siguiente", mesa.cartelVisible());
+                    assertEquals(donde + ": que aun no se ha repartido", ronda, p.ronda());
                     JuegoVistaArnes.hastaJugador(mesa);
-                    assertTrue(donde + ": una sola ronda mas", p.terminada() || p.ronda() == ronda + 1 || mesa.cartelVisible());
+                    assertTrue(donde + ": una sola ronda mas", p.terminada() || p.ronda() == ronda + 1);
                     continue;
                 }
                 if (!p.esperaHumano()) {
@@ -266,11 +283,17 @@ public class JuegoCortesTest {
                     continue;
                 }
                 JuegoPartida.Jugada j = JuegoArnes.referencia(p.situacion(H));
+                JuegoVistaArnes.disponer(act);
+                JuegoVistaArnes.pasar(JuegoMesa.GUARDA_MS);           // si la hoja de signo acaba de quitarse, la mano y los botones ya atienden
                 if (j.tipo == JuegoPartida.Jugada.CARTA) {
                     int enMesa = p.enMesa(H), ronda = p.ronda();
-                    mesa.cartas[j.indice].performClick();
+                    // Toque doble de dedo sobre la carta, a distintas alturas: el segundo cae en lo que haya ahora en ese punto
+                    JuegoVistaArnes.tocarDosVeces(act, mesa.cartas[j.indice], 0.5f, 0.3f + 0.2f * azar.nextInt(3), DOBLE_MS);
+                    JuegoVistaArnes.disponer(act);
                     if (p.mano(H, j.indice).eligeSigno()) {
-                        assertTrue(donde + ": una doble pregunta el signo", mesa.eligiendoSigno());
+                        hojas++;
+                        assertTrue(donde + ": una doble pregunta el signo, y el segundo toque no contesta por el jugador", mesa.eligiendoSigno());
+                        assertFalse(donde + ": la doble no se ha jugado sola", p.usada(H, j.indice));
                         assertEquals(enMesa, p.enMesa(H));
                         if (azar.nextInt(3) == 0) {       // giro con la hoja del signo abierta: no se ha jugado nada
                             String antes = p.guardar();
@@ -283,14 +306,24 @@ public class JuegoCortesTest {
                             continue;
                         }
                         View opcion = j.positivo ? mesa.signoMas : mesa.signoMenos;
-                        opcion.performClick();
-                        opcion.performClick();            // toque doble: una sola carta
-                    } else {
-                        mesa.cartas[j.indice].performClick();
+                        JuegoVistaArnes.pasar(JuegoMesa.GUARDA_MS);   // la hoja ya lleva un rato a la vista: sus opciones atienden
+                        // Toque doble de dedo en la opcion: una sola carta, y el segundo no llega a los botones que vuelven debajo
+                        JuegoVistaArnes.tocarDosVeces(act, opcion, 0.5f, 0.3f + 0.3f * azar.nextInt(3), DOBLE_MS);
+                        JuegoVistaArnes.disponer(act);
+                        assertEquals(donde + ": con el signo elegido", j.positivo ? p.mano(H, j.indice).valor : -p.mano(H, j.indice).valor, p.valorMesa(H, enMesa));
+                        dobles++;
                     }
                     dobles++;
                     assertTrue(donde + ": la carta se ha gastado", p.usada(H, j.indice));
                     assertTrue(donde + ": una sola carta", p.ronda() != ronda || p.terminada() || p.enMesa(H) == enMesa + 1);
+                    if (p.terminada() || p.fase() == JuegoPartida.FASE_RONDA) {
+                        // La carta acabo la ronda (20 justos, mesa llena): el cartel sale bajo el dedo y el segundo toque no lo cierra
+                        assertTrue(donde + ": el cartel sigue a la vista tras el toque doble", mesa.cartelVisible() && juego.pantalla() == JuegoPantalla.MESA && p.ronda() == ronda);
+                        carteles++;
+                    } else {
+                        // Si no, la carta jugada no trae consigo ni plantarse ni terminar el turno: eso lo decide el jugador (salvo con 20 justos, que planta el motor)
+                        assertTrue(donde + ": tras la carta sigue el turno del jugador, o se planto solo con 20", p.esperaHumano() || p.total(H) == JuegoPartida.OBJETIVO);
+                    }
                     // Otra carta en el mismo turno no entra
                     if (p.esperaHumano()) {
                         String antes = p.guardar();
@@ -300,11 +333,20 @@ public class JuegoCortesTest {
                     }
                 } else {
                     View boton = j.tipo == JuegoPartida.Jugada.TERMINAR ? mesa.terminar : mesa.plantar;
-                    int enMesaRival = p.enMesa(RIVAL);
-                    boton.performClick();
-                    boton.performClick();                 // toque doble: un solo turno
+                    int enMesaRival = p.enMesa(RIVAL), ronda = p.ronda();
+                    String antes = p.guardar();
+                    // Toque doble de dedo en el boton: un solo turno; y si la jugada acaba la ronda, el cartel sale bajo el dedo
+                    JuegoVistaArnes.tocarDosVeces(act, boton, 0.5f, 0.5f, DOBLE_MS);
+                    JuegoVistaArnes.disponer(act);
                     dobles++;
+                    assertFalse(donde + ": el boton ha hecho su jugada", antes.equals(p.guardar()));
                     assertEquals(donde + ": el rival no ha jugado de golpe", enMesaRival, p.terminada() || p.fase() == JuegoPartida.FASE_RONDA ? enMesaRival : p.enMesa(RIVAL));
+                    if (p.terminada() || p.fase() == JuegoPartida.FASE_RONDA) {
+                        assertTrue(donde + ": el cartel sigue a la vista tras el toque doble: el segundo toque no lo cierra", mesa.cartelVisible());
+                        assertEquals(donde + ": ni se lleva al vestibulo", JuegoPantalla.MESA, juego.pantalla());
+                        assertEquals(donde + ": ni pide la ronda siguiente", ronda, p.ronda());
+                        carteles++;
+                    }
                 }
                 if (azar.nextInt(4) == 0) continue;       // sin dejar pasar el tiempo: el corte siguiente cae en plena animacion
                 JuegoVistaArnes.pasar(150);
@@ -335,8 +377,9 @@ public class JuegoCortesTest {
             ctl.pause().stop().destroy();
         }
         System.out.println("CORTES ganadas=" + ganadas + " perdidas=" + perdidas + " giros=" + giros + " cierres=" + cierres
-                + " atras=" + atras + " salidas=" + salidas + " dobles=" + dobles);
+                + " atras=" + atras + " salidas=" + salidas + " dobles=" + dobles + " cartelesBajoElDedo=" + carteles + " hojasDeSigno=" + hojas);
         assertTrue("hay de todo", ganadas > 5 && perdidas > 5 && giros > 20 && cierres > 5 && atras > 5 && salidas > 5);
+        assertTrue("y toques dobles de dedo que hacen salir el cartel (" + carteles + ") y la hoja de signo (" + hojas + ") bajo el dedo", dobles > 300 && carteles > 20 && hojas > 5);
     }
 
     // ------------------------------------------------------------------ abandonar
@@ -467,9 +510,9 @@ public class JuegoCortesTest {
                     assertTrue(s + ": la mesa ensena el resultado", juego.mesa.cartelVisible());
                     assertEquals(app.getString(gana ? R.string.juego_fin_ganada : R.string.juego_fin_perdida), juego.mesa.cartelTitulo.getText().toString());
                     assertEquals(s, esperado, JuegoBanco.creditos(app));
-                    View continuar = juego.mesa.cartelBoton;
-                    continuar.performClick();
-                    continuar.performClick();            // toque doble: nada mas
+                    JuegoVistaArnes.pasar(JuegoMesa.GUARDA_MS);       // el cartel ya lleva un rato a la vista
+                    // Toque doble de dedo en «Continuar»: al vestibulo, y el segundo toque no hace nada alli
+                    JuegoVistaArnes.tocarDosVeces(act, juego.mesa.cartelBoton, 0.5f, 0.5f, DOBLE_MS);
                     JuegoVistaArnes.idle();
                 } else if (camino.equals("abandonar")) {
                     assertNotNull(s, juego.abandonar);

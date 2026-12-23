@@ -273,6 +273,28 @@ public class JuegoFotosTest {
         JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "13_tienda_plegable.png");
     }
 
+    /** El plegable desplegado tal como se sujeta: ancho, pero algo mas alto que ancho. */
+    @Test
+    @Config(qualifiers = "es-rES-w750dp-h832dp-420dpi")
+    public void mesaEnPlegableDesplegadoMasAltoQueAncho() throws Exception {
+        for (String tema : new String[]{Themes.ESTELAR.id, Themes.DATAPAD.id}) {
+            JuegoBanco.borrarTodo(app);
+            preparar(25);
+            MainActivity a = abrir(tema);
+            JuegoMesa mesa = mediaPartida(a);
+            assertTrue("los paneles, uno junto al otro", mesa.pareados());
+            JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "13v_mesa_plegable_vertical_" + tema + ".png");
+            mesa.cartas[2].performClick();
+            JuegoVistaArnes.idle();
+            JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "13v_signo_plegable_vertical_" + tema + ".png");
+            mesa.signoCancelar.performClick();
+            mesa.cartas[0].performClick();               // +3: 20 justos, gana la ronda
+            JuegoVistaArnes.hastaJugador(mesa);
+            assertTrue(mesa.cartelVisible());
+            JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "13v_fin_ronda_plegable_vertical_" + tema + ".png");
+        }
+    }
+
     @Test
     @Config(qualifiers = "es-rES-w914dp-h411dp-land-420dpi")
     public void mesaApaisada() throws Exception {

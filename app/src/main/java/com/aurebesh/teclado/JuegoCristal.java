@@ -124,6 +124,11 @@ final class JuegoCristal {
      * escrito encima sigue a 5:1 o, si ya iba mas justo, el liquido no le quita nada (0 = sin liquido).
      */
     final int botonLiquido1, botonLiquido2, neutroLiquido1, neutroLiquido2;
+    /**
+     * La onda de pulsacion sobre el cristal del acento (el boton principal, la ficha elegida), que va bajo el
+     * rotulo: la del tema con la fuerza que lo deja leer mientras se pulsa o, si no cabe, una que se aparta de el.
+     */
+    final int ondaRelleno;
 
     // Tintas (opacas, ya corregidas)
     final int tinta;             // texto principal
@@ -132,6 +137,8 @@ final class JuegoCristal {
     final int acentoTrazo;       // el acento como trazo: anillos, marcas, bordes (>= 3:1)
     final int mal;               // aviso (pasarse, falta saldo) como texto
     final int bien;              // lo que sale bien (20 justos, ganar la ronda) como texto o trazo
+    /** El acento y el aviso como texto sobre el cristal de un panel sin velo, con todo su brillo debajo (>= 4,5:1). */
+    final int acentoBrillo, malBrillo;
     final int sobreTinte;        // texto sobre las cartas azules y rojas
     final int sobreRelleno;      // texto sobre el boton principal
     final int malLleno;          // el aviso como relleno de una marca (se paso): opaco
@@ -368,6 +375,16 @@ final class JuegoCristal {
             mal = AppPalette.toward(oscuro ? 0xFFFF8A80 : 0xFFC62828, tinta, 4.5, sinCartasTodo);
             bien = AppPalette.toward(oscuro ? 0xFF7BE0A0 : 0xFF1B7A43, tinta, 4.5, sinCartasTodo);
         }
+        // El acento y el aviso escritos en un panel sin velo, que ensena todo su brillo: bajo un texto claro (fondo
+        // oscuro) el brillo quita contraste, y se corrigen tambien contra el cristal con el. Hacia el blanco, que les
+        // conserva el color; sobre fondo claro el brillo da contraste y quedan como estan
+        int[] conBrillo = new int[bases.length * 2];
+        for (int i = 0; i < bases.length; i++) {
+            conBrillo[i * 2] = sobre(brilloArriba, sobre(panel, bases[i]));
+            conBrillo[i * 2 + 1] = sobre(brilloArriba, sobre(panelVivo, bases[i]));
+        }
+        acentoBrillo = contraste ? acento : AppPalette.toward(acento, extremo, 4.5, conBrillo);
+        malBrillo = contraste ? mal : AppPalette.toward(mal, extremo, 4.5, conBrillo);
 
         // Azul y rojo: un punto de la tinta del tema para que combinen y, despues, tan oscuros como haga falta para
         // que el blanco se lea encima sobre cualquier fondo
@@ -454,9 +471,13 @@ final class JuegoCristal {
         if (contraste) {
             botonLiquido1 = botonLiquido2 = neutroLiquido1 = neutroLiquido2 = 0;
         } else {
-            // El principal: el acento mas hondo y un segundo tono algo girado, como en las cartas de color
+            // El principal: el acento mas hondo y un segundo tono algo girado, como en las cartas de color: el de un
+            // acento rojo, hacia el vino (hacia el otro lado sale pardo y sobre el rojo se ve como una mancha)
+            float[] hsvRelleno = new float[3];
+            android.graphics.Color.colorToHSV(relleno, hsvRelleno);
+            boolean acentoRojo = hsvRelleno[0] >= 345f || hsvRelleno[0] <= 15f;
             int[] b = fuerzaLiquido(relleno, sobreRelleno,
-                    AppPalette.alpha(masHondo(relleno, 0.44f, 0f), 0xA6), AppPalette.alpha(masHondo(relleno, 0.28f, 20f), 0x99));
+                    AppPalette.alpha(masHondo(relleno, 0.44f, 0f), 0xA6), AppPalette.alpha(masHondo(relleno, 0.28f, acentoRojo ? -14f : 20f), 0x99));
             if ((b[0] >>> 24) < 0x40 && AppPalette.luminance(sobreRelleno) < luzMinima(relleno)) {
                 b = fuerzaLiquido(relleno, sobreRelleno,
                         AppPalette.alpha(masClaro(relleno, 0.42f, 0f), 0x99), AppPalette.alpha(masClaro(relleno, 0.26f, 16f), 0x8C));
@@ -480,6 +501,7 @@ final class JuegoCristal {
             neutroLiquido1 = n[0];
             neutroLiquido2 = n[1];
         }
+        ondaRelleno = fuerzaOnda(relleno, sobreRelleno, botonLiquido1, botonLiquido2);
 
         // La bruma: lechosa en la franja de arriba, nada donde va la cifra (se acaba justo antes: el blanco de
         // encima se mide contra el color limpio) y una sombra leve abajo
@@ -663,6 +685,33 @@ final class JuegoCristal {
             if (min >= pide) return new int[]{l1, l2};
         }
         return new int[]{0, 0};
+    }
+
+    /**
+     * La onda de pulsacion de un control con esa capa, ese texto encima y ese liquido dentro (0 = sin el): la del
+     * tema con la opacidad rebajada lo que haga falta, hasta la mitad, para que con ella a tope el texto se lea a
+     * 5:1 sobre el cristal y sobre su liquido (o, si ya iba mas justo, la onda no le quite nada). Si ni asi, una onda
+     * que se aparta del texto (clara bajo uno oscuro, oscura bajo uno claro): esa solo puede darle contraste.
+     */
+    private int fuerzaOnda(int capa, int texto, int l1, int l2) {
+        int a = pal.ripple >>> 24;
+        double pide = 0;
+        for (int fuerza = 11; fuerza >= 5; fuerza--) {                   // 11: sin onda, para saber de donde se parte
+            int onda = fuerza == 11 ? 0 : AppPalette.alpha(pal.ripple, a * fuerza / 10);
+            double min = 21;
+            for (int i = 0; i < superficies.length; i++) {
+                if (i % 6 == 2 || i % 6 == 3) continue;                  // nunca va encima de una carta
+                for (int mezcla = 0; mezcla < 4; mezcla++) {
+                    int s = sobre(capa, superficies[i]);
+                    if ((mezcla & 1) != 0) s = sobre(l1, s);
+                    if ((mezcla & 2) != 0) s = sobre(l2, s);
+                    min = Math.min(min, AppPalette.contrast(texto, sobre(onda, s)));
+                }
+            }
+            if (fuerza == 11) pide = Math.min(5.0, min);
+            else if (min >= pide) return onda;
+        }
+        return AppPalette.alpha(AppPalette.luminance(texto) < luzMinima(capa) ? BLANCO : NEGRO, 0x47);
     }
 
     /** {@code preferido} si se lee sobre la capa; si no, blanco o negro, lo que mas contraste de. */
@@ -1345,7 +1394,9 @@ final class JuegoCristal {
         private int capa;
         private int anillo;
         private float anilloPx;
-        private boolean apagado;
+        // Nace apagado, como su estado, que nace vacio (sin "enabled"): una vista apagada sin foco ni ventana trae
+        // justo ese estado, y como no es un cambio nadie avisa (ni la onda que lo envuelve se lo pasa)
+        private boolean apagado = true;
         private Liquido liquido;
         private final Paint lleno = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint brillo = new Paint(Paint.ANTI_ALIAS_FLAG);

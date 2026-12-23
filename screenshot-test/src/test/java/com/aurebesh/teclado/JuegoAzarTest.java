@@ -744,7 +744,9 @@ public class JuegoAzarTest {
                 + Arrays.toString(Arrays.copyOfRange(vistos[H], 1, 11)) + " = " + robosJugador + ", del rival "
                 + Arrays.toString(Arrays.copyOfRange(vistos[R], 1, 11)) + " = " + robosRival);
         assertTrue("puntos de la partida comparados: " + comparadas, comparadas > 8 * partidas);
-        assertTrue(robosJugador > 10 * partidas && robosRival > 10 * partidas);
+        // Aqui el azar va sin semilla: con cuatro partidas se ven unos 72 robos por asiento, pero una tanda de partidas
+        // cortas baja de 40 una vez de cada mil. El umbral solo comprueba que se han contado robos, sin jugarselo a la suerte
+        assertTrue("robos vistos: " + robosJugador + " y " + robosRival, robosJugador > 5 * partidas && robosRival > 5 * partidas);
         if (partidas >= 40) {   // con bastantes partidas, tambien el reparto de lo que se vio en la mesa
             for (int j = 0; j < 2; j++) {
                 double pu = p(JuegoAzarArnes.ji2Uniforme(vistos[j], 1, 10), 9);

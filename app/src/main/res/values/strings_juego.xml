@@ -64,8 +64,8 @@
     <string name="juego_salvate">You are over 20: play a minus card or you lose the round.</string>
     <string name="juego_ev_ronda_tu">Round %1$d. You go first.</string>
     <string name="juego_ev_ronda_rival">Round %1$d. Your opponent goes first.</string>
-    <string name="juego_ev_robas">You draw a %1$d. You have %2$d.</string>
-    <string name="juego_ev_roba">Your opponent draws a %2$d and has %3$d.</string>
+    <string name="juego_ev_robas">You draw %1$d. You have %2$d.</string>
+    <string name="juego_ev_roba">Your opponent draws %2$d and has %3$d.</string>
     <string name="juego_ev_juegas">You play %1$s. You have %2$d.</string>
     <string name="juego_ev_juega">Your opponent plays %2$s and has %3$d.</string>
     <string name="juego_ev_turno_rival">Your opponent\'s turn.</string>
@@ -102,10 +102,10 @@
     <string name="juego_continuar">Continue</string>
     <string name="juego_dicho_mas">plus %1$d</string>
     <string name="juego_dicho_menos">minus %1$d</string>
-    <string name="juego_a11y_zona">%1$s: %2$d with %3$d cards on the table; rounds won, %4$d.</string>
+    <string name="juego_a11y_zona">%1$s: %2$d; cards on the table, %3$d; rounds won, %4$d.</string>
     <string name="juego_a11y_cartas">Cards: %1$s.</string>
-    <string name="juego_a11y_mano_rival">%1$d hand cards left.</string>
-    <string name="juego_a11y_mazo">Your deck: %1$d cards left to draw this round.</string>
+    <string name="juego_a11y_mano_rival">Hand cards left: %1$d.</string>
+    <string name="juego_a11y_mazo">Your deck. Cards left to draw this round: %1$d.</string>
 
     <!-- Shop -->
     <string name="juego_tienda_tienes">You own %1$d</string>
@@ -203,4 +203,8 @@
     <string name="juego_turno_tu">Your turn</string>
     <string name="juego_turno_rival">Their turn</string>
     <string name="juego_a11y_delante">Ahead in this round.</string>
+    <!-- Lo mismo dicho del propio jugador, y lo que se dice con la ronda ya acabada -->
+    <string name="juego_a11y_delante_tu">You are ahead in this round.</string>
+    <string name="juego_a11y_gano">Won the round.</string>
+    <string name="juego_a11y_ganaste">You won the round.</string>
 </resources>

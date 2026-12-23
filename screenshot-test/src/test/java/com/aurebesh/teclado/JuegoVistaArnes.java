@@ -134,6 +134,58 @@ final class JuegoVistaArnes {
         e.recycle();
     }
 
+    /** Lo que dura un toque corto, en ms: de bajar el dedo a subirlo. */
+    static final long TOQUE_MS = 60;
+
+    /**
+     * Un toque de dedo de verdad en ese punto de la ventana (px de la actividad): baja, {@link #TOQUE_MS} despues
+     * sube, y se da el clic. A diferencia de {@code performClick()}, llega a lo que haya EN ESE PUNTO en ese momento,
+     * como en un telefono. Devuelve la hora ({@code uptimeMillis}) a la que bajo el dedo.
+     */
+    static long tocar(Activity a, float x, float y) {
+        View raiz = a.getWindow().getDecorView();
+        long t0 = SystemClock.uptimeMillis();
+        enviar(raiz, MotionEvent.ACTION_DOWN, t0, t0, x, y);
+        ShadowLooper.shadowMainLooper().idleFor(Duration.ofMillis(TOQUE_MS));
+        enviar(raiz, MotionEvent.ACTION_UP, t0, SystemClock.uptimeMillis(), x, y);
+        idle();                                          // el clic no se da al subir el dedo: va en un mensaje aparte
+        return t0;
+    }
+
+    /** Un toque de dedo en ese punto de una vista: {@code fx} y {@code fy}, de 0 a 1, a lo ancho y a lo alto. */
+    static long tocar(Activity a, View v, float fx, float fy) {
+        android.graphics.Rect r = JuegoMedidasArnes.enPantalla(v);
+        return tocar(a, r.left + r.width() * fx, r.top + r.height() * fy);
+    }
+
+    /**
+     * Un toque doble: dos toques de dedo en el MISMO punto de la ventana. Tras el primero se dispone la pantalla (lo
+     * que haya hecho aparecer ya esta en su sitio) y el segundo baja {@code entre} ms despues de subir el primero;
+     * cae, por tanto, en lo que haya ahora bajo el dedo, que puede no ser lo que se toco primero. Los fotogramas van
+     * parados mientras dura, para que entre los dos toques pase ese tiempo y no el de las animaciones que el primero
+     * ponga en marcha. Devuelve la hora ({@code uptimeMillis}) a la que bajo el dedo la segunda vez.
+     */
+    static long tocarDosVeces(Activity a, float x, float y, long entre) {
+        boolean parado = org.robolectric.shadows.ShadowChoreographer.isPaused();
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);
+        try {
+            long sube = tocar(a, x, y) + TOQUE_MS;
+            disponer(a);
+            long falta = sube + entre - SystemClock.uptimeMillis();
+            if (falta < 0) throw new AssertionError("entre los dos toques ya han pasado " + (entre - falta) + " ms: mas de los " + entre + " pedidos");
+            ShadowLooper.shadowMainLooper().idleFor(Duration.ofMillis(falta));
+            return tocar(a, x, y);
+        } finally {
+            org.robolectric.shadows.ShadowChoreographer.setPaused(parado);
+        }
+    }
+
+    /** Lo mismo, en ese punto de una vista (donde este al dar el primer toque). */
+    static long tocarDosVeces(Activity a, View v, float fx, float fy, long entre) {
+        android.graphics.Rect r = JuegoMedidasArnes.enPantalla(v);
+        return tocarDosVeces(a, r.left + r.width() * fx, r.top + r.height() * fy, entre);
+    }
+
     // ------------------------------------------------------------------ capturas
 
     /** Mide y dispone la actividad entera al tamano de su pantalla (dos veces: la segunda recoge rellenos pedidos). */

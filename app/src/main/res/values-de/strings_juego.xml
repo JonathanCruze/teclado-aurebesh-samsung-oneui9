@@ -4,7 +4,7 @@
     <string name="juego_nombre">Zwanzig</string>
     <string name="juego_buscar">Ein Kartenspiel: komm auf 20, ohne darüber zu gehen</string>
     <string name="juego_kw">spiel spiele karte karten zwanzig 20 spielen einsatz wetten credits deck kartenspiel</string>
-    <string name="juego_lema">Komm auf 20, ohne zu überkaufen. Wer 3 Runden gewinnt, gewinnt die Partie.</string>
+    <string name="juego_lema">Komm auf 20, ohne dich zu überkaufen. Wer 3 Runden gewinnt, gewinnt die Partie.</string>
     <string name="juego_marcador_ir">Zu %1$s (Seite 2 von 2)</string>
     <string name="juego_marcador_volver">Zurück zu den Tastatureinstellungen (Seite 1 von 2)</string>
 
@@ -75,8 +75,8 @@
     <string name="juego_ev_veinte_rival">Der Gegner trifft die 20 und hält.</string>
     <string name="juego_ev_pasas">Du überkaufst dich mit %1$d.</string>
     <string name="juego_ev_pasa">Der Gegner überkauft sich mit %2$d.</string>
-    <string name="juego_ev_mesa_tu">Du füllst deinen Tisch, ohne zu überkaufen.</string>
-    <string name="juego_ev_mesa_rival">Der Gegner füllt den Tisch, ohne zu überkaufen.</string>
+    <string name="juego_ev_mesa_tu">Du füllst deinen Tisch, ohne dich zu überkaufen.</string>
+    <string name="juego_ev_mesa_rival">Der Gegner füllt den Tisch, ohne sich zu überkaufen.</string>
     <string name="juego_signo_titulo">Karte %1$s: addieren oder abziehen?</string>
     <string name="juego_signo_queda">ergibt %1$d</string>
     <string name="juego_signo_mas_a11y">%1$d addieren: ergibt %2$d</string>
@@ -90,8 +90,8 @@
     <string name="juego_motivo_total_rival">Der Gegner gewinnt mit %2$d gegen deine %3$d.</string>
     <string name="juego_motivo_pasas">Du kommst mit %1$d über 20.</string>
     <string name="juego_motivo_pasa">Der Gegner kommt mit %2$d über 20.</string>
-    <string name="juego_motivo_mesa_tu">Du füllst deinen Tisch, ohne zu überkaufen.</string>
-    <string name="juego_motivo_mesa_rival">Der Gegner füllt den Tisch, ohne zu überkaufen.</string>
+    <string name="juego_motivo_mesa_tu">Du füllst deinen Tisch, ohne dich zu überkaufen.</string>
+    <string name="juego_motivo_mesa_rival">Der Gegner füllt den Tisch, ohne sich zu überkaufen.</string>
     <string name="juego_motivo_empate">Beide mit %1$d: Die Runde zählt für niemanden.</string>
     <string name="juego_motivo_abandono">Du hast die Partie aufgegeben.</string>
     <string name="juego_rondas_marcador">Runden: du %1$d · Gegner %3$d</string>
@@ -102,10 +102,10 @@
     <string name="juego_continuar">Weiter</string>
     <string name="juego_dicho_mas">plus %1$d</string>
     <string name="juego_dicho_menos">minus %1$d</string>
-    <string name="juego_a11y_zona">%1$s: %2$d mit %3$d Karten auf dem Tisch; gewonnene Runden: %4$d.</string>
+    <string name="juego_a11y_zona">%1$s: %2$d; Karten auf dem Tisch: %3$d; gewonnene Runden: %4$d.</string>
     <string name="juego_a11y_cartas">Karten: %1$s.</string>
-    <string name="juego_a11y_mano_rival">Noch %1$d Handkarten.</string>
-    <string name="juego_a11y_mazo">Dein Stapel: noch %1$d Karten in dieser Runde.</string>
+    <string name="juego_a11y_mano_rival">Handkarten übrig: %1$d.</string>
+    <string name="juego_a11y_mazo">Dein Stapel. Karten übrig in dieser Runde: %1$d.</string>
 
     <!-- Laden -->
     <string name="juego_tienda_tienes">Du hast %1$d</string>
@@ -143,7 +143,7 @@
     <string name="juego_reglas_3_t">Halten und überkaufen</string>
     <string name="juego_reglas_3">Wenn du hältst, behältst du deine Summe, und der Gegner spielt weiter, bis er hält oder sich überkauft. Bei genau 20 hältst du automatisch. Beendest du den Zug oder hältst du mit mehr als 20, verlierst du die Runde. Halten beide, gewinnt die höhere Summe.</string>
     <string name="juego_reglas_4_t">Der Tisch</string>
-    <string name="juego_reglas_4">Auf deinen Tisch passen 9 Karten: Füllst du ihn, ohne zu überkaufen, gewinnst du die Runde sofort. Die erste Runde beginnst du; danach beginnt, wer die vorige verloren hat, und nach einem Unentschieden, wer diese Runde nicht begonnen hat.</string>
+    <string name="juego_reglas_4">Auf deinen Tisch passen 9 Karten: Füllst du ihn, ohne dich zu überkaufen, gewinnst du die Runde sofort. Die erste Runde beginnst du; danach beginnt, wer die vorige verloren hat, und nach einem Unentschieden, wer diese Runde nicht begonnen hat.</string>
     <string name="juego_reglas_5_t">Handkarten</string>
     <string name="juego_reglas_5">Dein Seitendeck hat 10 Karten. Zu Beginn der Partie bekommst du 4 zufällige: Sie gelten für die ganze Partie, und jede lässt sich nur einmal spielen. Manche addieren (+), manche ziehen ab (−), und Wendekarten (±) tun, was du beim Ausspielen wählst. Bringt dich eine Handkarte auf genau 20, leuchtet ihr Rand.</string>
     <string name="juego_reglas_6_t">Der Laden</string>
@@ -203,4 +203,8 @@
     <string name="juego_turno_tu">Du bist dran</string>
     <string name="juego_turno_rival">Am Zug</string>
     <string name="juego_a11y_delante">Liegt in dieser Runde vorn.</string>
+    <!-- Lo mismo dicho del propio jugador, y lo que se dice con la ronda ya acabada -->
+    <string name="juego_a11y_delante_tu">Du liegst in dieser Runde vorn.</string>
+    <string name="juego_a11y_gano">Hat die Runde gewonnen.</string>
+    <string name="juego_a11y_ganaste">Du hast die Runde gewonnen.</string>
 </resources>

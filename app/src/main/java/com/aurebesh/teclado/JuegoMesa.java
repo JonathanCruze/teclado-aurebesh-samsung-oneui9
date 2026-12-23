@@ -54,6 +54,11 @@ final class JuegoMesa extends ViewGroup {
 
     /** Pausas antes de cada paso automatico, en ms: repartir la ronda, robar y cada accion del rival. */
     static final long PAUSA_RONDA = 450, PAUSA_ROBO = 520, PAUSA_RIVAL = 800;
+    /**
+     * Lo que tarda la mesa, en ms, en atender toques cuando cambia lo que hay bajo el dedo (sale o se quita la hoja
+     * de signo, sale el cartel): un toque que empieza antes es el segundo de un toque doble, no una respuesta.
+     */
+    static final long GUARDA_MS = 400;
 
     private static final int YO = JuegoPartida.HUMANO, EL = JuegoPartida.RIVAL;
 
@@ -111,6 +116,8 @@ final class JuegoMesa extends ViewGroup {
     private boolean pedido;          // la mesa quiere el liquido en marcha (arranca en cuanto pueda)
     private int pasos;               // pasos del liquido desde que arranco
     private int cambio;              // creditos ganados (+) o perdidos (-) al liquidar
+    private long bajoElDedo;         // cuando salio o se quito la hoja de signo o salio el cartel (reloj de uptimeMillis; 0 = nunca)
+    private boolean sordo;           // el toque en curso empezo demasiado pronto tras ese cambio: se traga entero
 
     private final Rect rBarra = new Rect(), rTerminar = new Rect(), rPlantar = new Rect(), rSigno = new Rect(), rCartel = new Rect(), rTanteo = new Rect();
     private final Rect[] rPanel = {new Rect(), new Rect()};
@@ -333,6 +340,19 @@ final class JuegoMesa extends ViewGroup {
     /** True si la eleccion de signo de una carta doble esta abierta. */
     boolean eligiendoSigno() { return signoDe >= 0; }
 
+    /**
+     * La hoja de signo y el cartel salen justo donde estaba el dedo (la carta tocada, los botones de jugar), y al
+     * quitarse la hoja vuelven debajo la mano y los botones. Un toque que empieza antes de {@link #GUARDA_MS} no
+     * puede ser una respuesta a lo que acaba de salir: es el segundo de un toque doble, y la mesa se lo traga entero
+     * (sin el, una carta doble se jugaba sola y el cartel se cerraba sin leerse). Solo cuenta para el dedo: quien
+     * activa un boton con un lector de pantalla o con teclado no pasa por aqui.
+     */
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) sordo = bajoElDedo != 0 && e.getEventTime() - bajoElDedo < GUARDA_MS;
+        return sordo || super.dispatchTouchEvent(e);
+    }
+
     // ------------------------------------------------------------------ el liquido de la mesa
 
     /** Le pone a ese boton un cristal con liquido dentro (el mismo cristal de siempre si el tema no lo lleva). */
@@ -347,11 +367,14 @@ final class JuegoMesa extends ViewGroup {
      * Pone en marcha ({@code si}) o para el liquido de la mesa entera: los dos paneles, las cartas de mano y los dos
      * botones, con un solo reloj. Solo se mueve con la mesa en la ventana, si el sistema deja animar y el telefono no esta en
      * ahorro de bateria; si ahora no puede, arranca en cuanto pueda ({@link #onAttachedToWindow}, el aviso del
-     * ahorro de bateria). Parado, cada liquido se queda como estaba.
+     * ahorro de bateria y, por si no hay aviso, {@link #vigia}). Parado, cada liquido se queda como estaba.
      */
     private void liquido(boolean si) {
         pedido = si;
         boolean ahora = si && panel[YO].liquido() != null && isAttachedToWindow() && JuegoUi.animaciones() && !enAhorro();
+        // Pedido y sin poder moverse por ahora (animaciones quitadas, ahorro de bateria): se vuelve a mirar cada dos segundos
+        reloj.removeCallbacks(vigia);
+        if (si && !ahora && panel[YO].liquido() != null && isAttachedToWindow()) reloj.postDelayed(vigia, VIGIA_MS);
         if (ahora == goteando) return;
         goteando = ahora;
         reloj.removeCallbacks(gotear);
@@ -388,7 +411,7 @@ final class JuegoMesa extends ViewGroup {
             if (++pasos % 40 == 0 && (enAhorro() || !JuegoUi.animaciones())) {
                 boolean queria = pedido;
                 liquido(false);
-                pedido = queria;
+                liquido(queria);                         // lo sigue queriendo: vuelve en cuanto pueda (lo mira el vigia)
                 return;
             }
             long ahora = SystemClock.uptimeMillis();
@@ -404,6 +427,16 @@ final class JuegoMesa extends ViewGroup {
                 if (seVe) cristalBoton[i].invalidateSelf();
             }
             reloj.postDelayed(this, JuegoTablero.PASO_MS);
+        }
+    };
+
+    /** Cada cuanto se vuelve a mirar, con el liquido pedido y parado, si ya puede moverse, en ms. */
+    static final long VIGIA_MS = 2000;
+
+    /** El liquido esta pedido pero parado porque ahora no puede moverse: si ya puede, arranca; si no, se sigue mirando. */
+    private final Runnable vigia = new Runnable() {
+        @Override public void run() {
+            if (pedido && !goteando) liquido(true);
         }
     };
 
@@ -426,7 +459,7 @@ final class JuegoMesa extends ViewGroup {
                 else getContext().registerReceiver(ahorro, filtro);
                 escuchando = true;
             } catch (RuntimeException e) {
-                escuchando = false;                      // sin aviso, el liquido lo vuelve a mirar el solo cada dos segundos
+                escuchando = false;                      // sin aviso, el liquido lo vuelve a mirar el solo cada dos segundos (en marcha y parado)
             }
         }
         if (pedido) liquido(true);                       // la mesa se enseno antes de que la ventana uniera sus vistas
@@ -535,6 +568,7 @@ final class JuegoMesa extends ViewGroup {
     private void abrirSigno(int i) {
         JuegoCarta carta = p.mano(YO, i);
         signoDe = i;
+        bajoElDedo = SystemClock.uptimeMillis();
         signoTitulo.setText(c.getString(R.string.juego_signo_titulo, JuegoUi.rotulo(carta)));
         int mas = p.totalCon(i, true), menos = p.totalCon(i, false);
         signoMasCarta.poner(JuegoCarta.positiva(carta.valor), false);
@@ -553,6 +587,7 @@ final class JuegoMesa extends ViewGroup {
     private void cerrarSigno() {
         if (signoDe < 0) return;
         signoDe = -1;
+        bajoElDedo = SystemClock.uptimeMillis();
         signo.setVisibility(GONE);
         refrescar();
     }
@@ -664,23 +699,27 @@ final class JuegoMesa extends ViewGroup {
         plantar.setContentDescription(c.getString(R.string.juego_plantarse_a11y, p.total(YO)));
 
         boolean cerrada = fin || entre;
+        // Pedida la ronda siguiente, hasta que se reparte los paneles siguen contando la que acabo (quien gano, quien se paso)
+        boolean acabada = cerrada || (p.fase() == JuegoPartida.FASE_RONDA && p.ronda() > 0);
         int activo = cerrada || p.fase() == JuegoPartida.FASE_RONDA ? JuegoPartida.NADIE : p.turno();
-        int ganador = cerrada && !p.abandonada() ? p.ganadorRonda() : JuegoPartida.NADIE;
-        boolean decidida = cerrada && !p.abandonada();
-        int delante = cerrada ? ganador : ventaja();
+        int ganador = acabada && !p.abandonada() ? p.ganadorRonda() : JuegoPartida.NADIE;
+        boolean decidida = acabada && !p.abandonada();
+        int delante = acabada ? ganador : ventaja();
         for (int j = 0; j < 2; j++) {
             lado[j].invalidate();
             int tipo = tipoMarca(j, decidida, ganador);
             String turno = activo != j ? "" : c.getString(j == YO ? R.string.juego_turno_tu : R.string.juego_turno_rival);
             panel[j].estado(activo == j, ganador == j, textoMarca(j, tipo), tipo, turno,
                     delante == JuegoPartida.NADIE ? 0 : delante == j ? 1 : -1);
-            panel[j].setContentDescription(describir(j, delante == j));
+            panel[j].setContentDescription(describir(j, delante != j ? 0 : acabada ? (j == YO ? R.string.juego_a11y_ganaste : R.string.juego_a11y_gano)
+                    : j == YO ? R.string.juego_a11y_delante_tu : R.string.juego_a11y_delante));
         }
         lado[YO].setContentDescription(c.getString(R.string.juego_a11y_mazo, p.enMazo(YO)));
         tanteo.poner(p.rondasGanadas(YO), p.rondasGanadas(EL));
         tanteo.setContentDescription(c.getString(R.string.juego_rondas_marcador, p.rondasGanadas(YO), rival, p.rondasGanadas(EL)));
 
         if (cerrada) ponerCartel(fin);
+        if (cerrada && cartel.getVisibility() != VISIBLE) bajoElDedo = SystemClock.uptimeMillis();
         cartel.setVisibility(cerrada ? VISIBLE : GONE);
         // El cartel y la eleccion de signo ocupan el sitio de los controles: los paneles, con sus contadores, siguen a la vista
         int controles = cerrada || signoDe >= 0 ? INVISIBLE : VISIBLE;
@@ -783,8 +822,11 @@ final class JuegoMesa extends ViewGroup {
         return g == YO ? c.getString(R.string.juego_motivo_total_tu, th, tr) : c.getString(R.string.juego_motivo_total_rival, rival, tr, th);
     }
 
-    /** El panel de un jugador en una frase, para lectores de pantalla (siempre con numeros normales). */
-    private String describir(int j, boolean delante) {
+    /**
+     * El panel de un jugador en una frase, para lectores de pantalla (siempre con numeros normales). {@code delante}:
+     * la frase de quien va por delante o de quien gano la ronda (0 si no toca decirlo).
+     */
+    private String describir(int j, int delante) {
         StringBuilder b = new StringBuilder();
         b.append(c.getString(R.string.juego_a11y_zona, j == YO ? c.getString(R.string.juego_tu) : rival, p.total(j), p.enMesa(j), p.rondasGanadas(j)));
         if (p.enMesa(j) > 0) {
@@ -798,7 +840,7 @@ final class JuegoMesa extends ViewGroup {
             b.append(' ').append(c.getString(R.string.juego_a11y_cartas, lista));
         }
         if (p.plantado(j)) b.append(' ').append(c.getString(j == YO ? R.string.juego_pie_plantas : R.string.juego_pie_planta)).append('.');
-        if (delante) b.append(' ').append(c.getString(R.string.juego_a11y_delante));
+        if (delante != 0) b.append(' ').append(c.getString(delante));
         if (j == EL) b.append(' ').append(c.getString(R.string.juego_a11y_mano_rival, p.enMano(EL)));
         return b.toString();
     }
@@ -895,6 +937,21 @@ final class JuegoMesa extends ViewGroup {
         if (b.getTextSize() != px) b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px);
     }
 
+    /**
+     * El tamano de letra, en px, con el que el total escrito bajo una opcion de signo (ya medida) cabe en una linea:
+     * el suyo (14 sp) o, si la opcion ha salido estrecha, lo justo menos (antes el texto se partia y solo se veia
+     * "quedas en", sin el total).
+     */
+    private float enUnaLinea(TextView t) {
+        android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
+        float normal = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 14f, dm);
+        android.graphics.Paint pincel = new android.graphics.Paint(t.getPaint());
+        pincel.setTextSize(normal);
+        float texto = pincel.measureText(t.getText().toString()), hueco = t.getMeasuredWidth() - t.getPaddingLeft() - t.getPaddingRight() - 2;
+        if (texto <= hueco || hueco <= 0) return normal;
+        return Math.max(Math.min(normal, 10f * dm.density), (float) Math.floor(normal * hueco / texto * 2f) / 2f);
+    }
+
     @Override
     protected void onMeasure(int wSpec, int hSpec) {
         int w = MeasureSpec.getSize(wSpec), h = MeasureSpec.getSize(hSpec);
@@ -914,6 +971,18 @@ final class JuegoMesa extends ViewGroup {
         rTanteo.setEmpty();
         for (int j = 0; j < 2; j++) rLado[j].setEmpty();
         boolean ancha = w >= ui.px(600) && w >= h * 1.05f;
+        if (!ancha && w >= ui.px(600) && h >= ui.px(600)) {
+            // Ancha pero algo mas alta que ancha (un plegable desplegado en su postura natural): se prueban las dos
+            // disposiciones y los paneles van juntos si asi las cartas de la rejilla salen claramente mayores
+            medirVertical(w, h, lado, barraH, abajo);
+            float apilados = pareados ? 0f : panel[YO].cartaEn(rPanel[YO].width(), rPanel[YO].height());
+            for (int j = 0; j < 2; j++) panel[j].sinFila(false);
+            medirDesplegada(w, h, lado, barraH, abajo);
+            ancha = apilados > 0f && panel[YO].cartaEn(rPanel[YO].width(), rPanel[YO].height()) >= apilados * JUNTOS_GANAN;
+            pareados = false;
+            rTanteo.setEmpty();
+            for (int j = 0; j < 2; j++) rLado[j].setEmpty();
+        }
         if (ancha) for (int j = 0; j < 2; j++) panel[j].sinFila(false);
         if (ancha && h < ui.px(600)) medirApaisada(w, h, lado, barraH, abajo);
         else if (ancha) medirDesplegada(w, h, lado, barraH, abajo);
@@ -942,6 +1011,13 @@ final class JuegoMesa extends ViewGroup {
         rCartel.set(rCartel.left, cy, rCartel.right, cy + ch);
         signo.measure(MeasureSpec.makeMeasureSpec(Math.max(0, rSigno.width()), MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(Math.max(0, rSigno.height()), MeasureSpec.AT_MOST));
+        // "quedas en 16" va en una linea: si no cabe en la opcion (apaisado pequeno con la letra grande), la letra de las dos encoge lo justo
+        float queda = signoDe < 0 ? signoMasTexto.getTextSize() : Math.min(enUnaLinea(signoMasTexto), enUnaLinea(signoMenosTexto));
+        if (signoMasTexto.getTextSize() != queda || signoMenosTexto.getTextSize() != queda) {
+            signoMasTexto.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, queda);
+            signoMenosTexto.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, queda);
+            signo.measure(MeasureSpec.makeMeasureSpec(Math.max(0, rSigno.width()), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(Math.max(0, rSigno.height()), MeasureSpec.AT_MOST));
+        }
         int sh = signo.getMeasuredHeight();
         int sy = lateral ? rSigno.top + Math.max(0, (rSigno.height() - sh) / 2) : Math.max(rSigno.top, rSigno.bottom - sh);
         rSigno.set(rSigno.left, sy, rSigno.right, sy + sh);
@@ -990,6 +1066,11 @@ final class JuegoMesa extends ViewGroup {
     static final int LADO_HUECO_DP = 8, LADO_MIN_DP = 26;
     /** Alto del tanteo entre los dos paneles, en dp: en dos filas (el oponente arriba y el jugador abajo); y con poco alto. */
     static final int TANTEO_DP = 50, TANTEO_BAJO_DP = 40;
+    /**
+     * En una pantalla ancha pero algo mas alta que ancha, cuanto mayores tienen que salir las cartas de la rejilla
+     * con los paneles juntos para preferirlos a los apilados (que aprovechan mejor el alto).
+     */
+    static final float JUNTOS_GANAN = 1.25f;
 
     private void medirVertical(int w, int h, int lado, int barraH, int abajo) {
         boolean bajo = h < ui.px(480);
@@ -1179,7 +1260,8 @@ final class JuegoMesa extends ViewGroup {
         int alto = ui.px(32);
         tanteo.measure(MeasureSpec.makeMeasureSpec(Math.max(0, der - izq), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(alto, MeasureSpec.EXACTLY));
         int tw = tanteo.getMeasuredWidth();
-        if (der - izq < ui.px(150) || tw <= 0) return;       // no hay sitio: las rondas siguen en las marcas de cada panel
+        // No hay sitio, o el nombre largo encogeria hasta no leerse: las rondas siguen en las marcas de cada panel
+        if (der - izq < ui.px(150) || tw <= 0 || tanteo.encogeEn(tw) < JuegoTanteo.NOMBRE_MIN) return;
         int x = Math.max(izq, Math.min(der - tw, (w - tw) / 2));
         int y = (barraH - alto) / 2;
         rTanteo.set(x, y, x + tw, y + alto);

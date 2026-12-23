@@ -215,10 +215,13 @@ public class JuegoLiquidoBotonesTest {
             JuegoVistaArnes.idle();
             assertFalse(v.apagado());
             double al = v.liquido().fase();
+            Bitmap encendido = foto(b);
             JuegoVistaArnes.pasar(1000);
             double d = avance(al, v.liquido().fase());
             assertTrue("encendido otra vez avanza: " + d, d > 150 && d < 2500);
-            assertTrue("y se ve", distintos(uno, foto(b), 4) > 150);
+            // Contra el mismo boton encendido un momento antes (contra el apagado bastaria el velo para verlo distinto)
+            JuegoVistaArnes.pasar(4000);
+            assertTrue("y se ve: encendido, a los pocos segundos ya no se pinta igual", distintos(encendido, foto(b), 4) > 150);
         }
     }
 
