@@ -143,7 +143,7 @@
     <string name="juego_reglas_2_t">Your turn</string>
     <string name="juego_reglas_2">Your turn starts by drawing one card from the main deck (1 to 10), which is added to your table. Then you may play one card from your hand, only one per turn, and you choose: end the turn or stand.</string>
     <string name="juego_reglas_3_t">Standing and busting</string>
-    <string name="juego_reglas_3">If you stand you keep your total, and your opponent plays on until standing or busting. On exactly 20 you stand automatically. If you end your turn or stand with more than 20, you lose the round. With both standing, the higher total wins.</string>
+    <string name="juego_reglas_3">If you stand you keep your total, and your opponent plays on. Against a standing player the round settles itself: whoever passes them without going over 20 wins at once. And whoever stands on less than the other already has on the table hands them the round, with no further draw; that is why Stand is switched off while you are behind. If both stand on the same total, it is a tie. On exactly 20 you stand automatically. If you end your turn or stand with more than 20, you lose the round.</string>
     <string name="juego_reglas_4_t">The table</string>
     <string name="juego_reglas_4">Your table holds 9 cards: fill it without busting and you win the round at once. You start the first round; after that, whoever lost the previous one starts and, after a tie, whoever did not start the tied round. A sparkle next to a total marks whoever is ahead in the round.</string>
     <string name="juego_reglas_5_t">Hand cards</string>

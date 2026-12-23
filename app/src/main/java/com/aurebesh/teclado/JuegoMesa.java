@@ -850,7 +850,8 @@ final class JuegoMesa extends ViewGroup {
         boolean pasado = humano && p.total(YO) > JuegoPartida.OBJETIVO;
         String dice = c.getString(pasado ? R.string.juego_rendir : R.string.juego_terminar);
         if (!dice.contentEquals(terminar.getText())) terminar.setText(dice);
-        plantar.setEnabled(humano && !pasado);
+        // Y por debajo de lo que el oponente ya tiene en la mesa, plantarse seria darle la ronda: tambien se apaga
+        plantar.setEnabled(humano && !pasado && !p.plantarsePierde());
         plantar.setContentDescription(c.getString(R.string.juego_plantarse_a11y, p.total(YO)));
 
         boolean cerrada = fin || entre;

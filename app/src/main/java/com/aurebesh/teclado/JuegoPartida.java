@@ -19,9 +19,14 @@ import java.util.Random;
  * principal a su mesa; despues puede jugar UNA carta de la mano y elige terminar el turno o plantarse. Si al
  * terminar el turno o plantarse su total pasa de {@link #OBJETIVO}, pierde la ronda; con {@link #OBJETIVO} justos se
  * planta solo; quien llena su mesa ({@link #MESA_MAX} cartas, contando las de mano) sin pasarse gana la ronda al
- * momento. Cuando uno se planta, el otro sigue jugando turnos hasta plantarse o pasarse; con los dos plantados gana
- * el total mas alto. La ronda 1 la empieza el humano; despues, quien perdio la anterior (tras un empate, el que no
- * empezo la ronda empatada).
+ * momento. Cuando uno se planta, el otro sigue jugando turnos hasta superarlo, plantarse o pasarse; con los dos
+ * plantados gana el total mas alto. La ronda 1 la empieza el humano; despues, quien perdio la anterior (tras un
+ * empate, el que no empezo la ronda empatada).
+ *
+ * <p><b>Contra un plantado, la ronda se decide en cuanto esta decidida.</b> Plantarse con menos de lo que el otro ya
+ * tiene en la mesa es darle la ronda: el otro la gana en el acto, sin robar otra carta (antes tenia que robar, y
+ * podia pasarse yendo por delante). Y quien sigue jugando contra un plantado gana en cuanto lo supera sin pasarse de
+ * {@link #OBJETIVO}: se planta solo, porque otra carta solo podia quitarle la ronda. Vale igual para los dos.
  *
  * <p>Dos atajos que no cambian ningun resultado y ahorran toques inutiles: si el jugador de turno esta pasado y ya
  * no puede arreglarlo (ya jugo su carta de este turno, o ninguna de las que le quedan lo deja en {@link #OBJETIVO} o
@@ -68,7 +73,7 @@ final class JuegoPartida {
     static final int FASE_FIN = 3;
 
     /** Motivos de {@link Evento#FIN_RONDA} y {@link Evento#FIN_PARTIDA} (campo {@code valor}). */
-    static final int MOTIVO_TOTAL = 0;      // los dos plantados: gano el total mas alto
+    static final int MOTIVO_TOTAL = 0;      // gano el total mas alto: los dos plantados, o uno plantado por debajo del otro
     static final int MOTIVO_EMPATE = 1;     // los dos plantados con el mismo total
     static final int MOTIVO_PASARSE = 2;    // el perdedor se paso de 20
     static final int MOTIVO_MESA = 3;       // el ganador lleno su mesa sin pasarse
@@ -268,6 +273,14 @@ final class JuegoPartida {
     /** Si el jugador puede ahora terminar su turno o plantarse (las dos acciones van siempre juntas). */
     boolean puedeTerminar() { return esperaHumano(); }
 
+    /**
+     * Si al jugador le toca decidir y plantarse ahora seria darle la ronda al otro: va por debajo de lo que el otro
+     * ya tiene en la mesa (siga jugando o este plantado). La mesa apaga "Plantarse" mientras tanto.
+     */
+    boolean plantarsePierde() {
+        return esperaHumano() && total[HUMANO] <= OBJETIVO && total[HUMANO] < total[RIVAL];
+    }
+
     /** El total que le quedaria al jugador de turno si jugara esa carta con ese signo. */
     int totalCon(int indice, boolean positivo) {
         return total[turno] + mano[turno][indice].efecto(positivo);
@@ -406,6 +419,10 @@ final class JuegoPartida {
 
     private void robar(List<Evento> ev) {
         int j = turno;
+        if (ganaAlPlantado(j)) {   // solo en una partida guardada con las reglas de antes: ya va por delante, no roba
+            plantar(j, false, ev);
+            return;
+        }
         int v = mazo[j][robadas[j]++];
         cartaJugada = false;
         ponerEnMesa(j, v, null);
@@ -457,8 +474,15 @@ final class JuegoPartida {
             plantar(j, true, ev);
         } else if (total[j] > OBJETIVO && !puedeSalvarse(j)) {
             pasarse(j, ev);
+        } else if (ganaAlPlantado(j)) {
+            plantar(j, false, ev);   // ya supera al plantado: otra carta solo podia quitarle la ronda
         }
         // en otro caso sigue en FASE_DECIDIR: le toca elegir
+    }
+
+    /** Si el jugador j, que sigue jugando, ya supera sin pasarse al otro, que esta plantado: la ronda es suya. */
+    private boolean ganaAlPlantado(int j) {
+        return plantado[1 - j] && !plantado[j] && total[j] <= OBJETIVO && total[j] > total[1 - j];
     }
 
     /** Si el jugador j, pasado de 20, aun tiene una carta que jugar en este turno que lo deje en 20 o menos. */
@@ -483,6 +507,8 @@ final class JuegoPartida {
         if (plantado[1 - j]) {
             if (total[j] == total[1 - j]) finRonda(NADIE, MOTIVO_EMPATE, ev);
             else finRonda(total[j] > total[1 - j] ? j : 1 - j, MOTIVO_TOTAL, ev);
+        } else if (total[1 - j] > total[j] && total[1 - j] <= OBJETIVO) {
+            finRonda(1 - j, MOTIVO_TOTAL, ev);   // se planto por debajo de lo que el otro ya tiene: el otro gana sin robar
         } else {
             turno = 1 - j;
             cartaJugada = false;

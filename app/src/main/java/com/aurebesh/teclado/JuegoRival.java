@@ -19,8 +19,13 @@ import java.util.Random;
  *
  * <p>Lo comun a los tres niveles: pasado de 20, se salva con la carta que mejor lo deja; no se planta nunca con un
  * total que ya pierde contra un plantado (sigue robando, y gasta carta si con ella lo supera); con el otro plantado
- * y por delante, se planta sin gastar nada; y con ocho cartas en la mesa juega una de mano que no lo pase, porque
- * la novena gana la ronda.
+ * y por delante, se planta sin gastar nada (la partida ya lo hace sola); y con ocho cartas en la mesa juega una de
+ * mano que no lo pase, porque la novena gana la ronda.
+ *
+ * <p>Plantarse con menos de lo que el otro ya tiene en la mesa, aunque el otro siga jugando, es darle la ronda (ver
+ * {@link JuegoPartida}). El veterano y el maestro no lo hacen nunca: terminan el turno y dejan que el otro, que va
+ * por delante, sea quien tenga que robar. El aprendiz si: se planta al llegar a su numero sin mirar la mesa de
+ * enfrente, y esa es una de las maneras de ganarle.
  *
  * <p>La dificultad esta medida contra un jugador de referencia (se planta con 17 o mas, gasta carta para clavar 20,
  * para superar a un plantado o para salvarse) con el mazo de fabrica: gana alrededor del 59 % de las partidas al
@@ -155,6 +160,7 @@ final class JuegoRival {
             if (duda == 0) umbral--;
             else if (duda == 1) umbral++;
         }
+        if (veterano && t < o) return JuegoPartida.Jugada.TERMINAR_TURNO;   // plantarse por debajo seria darle la ronda
         return t >= umbral ? JuegoPartida.Jugada.PLANTARSE_YA : JuegoPartida.Jugada.TERMINAR_TURNO;
     }
 
@@ -238,7 +244,7 @@ final class JuegoRival {
                         int m = y + d;
                         suma += m > 20 ? -1 : m == 20 ? signo(20 - x) : decidoSolo[m][x];
                     }
-                    SOLO[n][y][x] = suma / 10;
+                    SOLO[n][y][x] = y > x ? 1 : suma / 10;   // por delante de un plantado no se roba: la ronda ya es suya
                     if (y > x) {
                         decidoSolo[y][x] = 1;
                     } else {
@@ -344,7 +350,7 @@ final class JuegoRival {
                     int n = o + d2;
                     if (n > OBJETIVO) {
                         suma += 1;
-                    } else if (n == OBJETIVO || SE_PLANTA[n][Math.min(t, 19)]) {
+                    } else if (n == OBJETIVO || (n >= t && SE_PLANTA[n][Math.min(t, 19)])) {   // por debajo de mi no se planta: me daria la ronda
                         suma += seguir(t, n, true, mascara);
                     } else {
                         float mio = 0;
@@ -383,7 +389,7 @@ final class JuegoRival {
         } else {
             float plantarse = p.plantarse(t, o, s.otroPlantado);
             float seguir = p.seguir(t, o, s.otroPlantado, mascara);
-            boolean pierdeSeguro = s.otroPlantado && t < o;
+            boolean pierdeSeguro = t < o;   // plantarse por debajo del otro, plantado o no, es darle la ronda
             if (!pierdeSeguro && plantarse >= seguir - 1e-4f) {
                 mejor = JuegoPartida.Jugada.PLANTARSE_YA;
                 mejorValor = plantarse;

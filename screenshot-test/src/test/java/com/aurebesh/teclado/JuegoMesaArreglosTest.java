@@ -180,7 +180,7 @@ public class JuegoMesaArreglosTest {
     @Test
     public void elBotonQueDicePerderLaRondaLaPierdeYEnLosDemasTurnosDiceTerminarTurno() {
         // Un turno cualquiera
-        JuegoMesa m = turnoDelJugador("9,7", "8,4,5", false);
+        JuegoMesa m = turnoDelJugador("9,8", "8,4,5", false);
         assertEquals(texto(R.string.juego_terminar), m.terminar.getText().toString());
         assertTrue(m.terminar.isEnabled() && m.plantar.isEnabled());
         // Con 20 justos no hay turno que decidir; con el turno del oponente, apagado y con su rotulo de siempre
@@ -200,6 +200,89 @@ public class JuegoMesaArreglosTest {
         m.cartelBoton.performClick();
         JuegoVistaArnes.hastaJugador(m);
         assertEquals(texto(R.string.juego_terminar), m.terminar.getText().toString());
+    }
+
+    // ================================================================== contra un plantado, la ronda se decide sola
+
+    /**
+     * Por debajo de lo que el oponente ya tiene en la mesa (siga jugando o este plantado), plantarse seria darle la
+     * ronda: "Plantarse" se apaga y un toque en el no hace nada. Con lo mismo o por delante, encendido.
+     */
+    @Test
+    public void porDebajoDelOponentePlantarseSeApagaYConLoMismoOPorDelanteNo() {
+        for (int plantado = 0; plantado < 2; plantado++) {
+            String caso = plantado == 1 ? "oponente plantado" : "oponente jugando";
+            JuegoMesa m = turnoDelJugador("9,3", "8,4,5", plantado == 1);     // 12 contra 17
+            assertTrue(caso, m.partida().plantarsePierde());
+            assertTrue(caso + ": terminar el turno sigue", m.terminar.isEnabled());
+            assertEquals(caso, texto(R.string.juego_terminar), m.terminar.getText().toString());
+            assertFalse(caso + ": plantarse seria darle la ronda: apagado", m.plantar.isEnabled());
+            JuegoVistaArnes.tocar(act(), m.plantar, 0.5f, 0.5f);
+            assertTrue(caso + ": apagado, no hace nada", m.partida().esperaHumano() && !m.cartelVisible());
+            assertTrue(caso + ": con lo mismo, encendido", turnoDelJugador("9,8", "8,4,5", plantado == 1).plantar.isEnabled());
+        }
+        assertTrue("por delante de uno que sigue jugando", turnoDelJugador("9,9", "8,4,5", false).plantar.isEnabled());
+        // al llegar a su total con una carta de mano, "Plantarse" vuelve
+        JuegoMesa m = turnoDelJugador("9,5", "8,4,5", false);                 // 14 contra 17; en la mano, +3 la primera
+        assertFalse(m.plantar.isEnabled());
+        JuegoVistaArnes.pasar(JuegoMesa.GUARDA_MS);
+        m.cartas[0].performClick();
+        JuegoVistaArnes.disponer(act());
+        assertEquals(17, m.partida().total(H));
+        assertTrue(m.partida().esperaHumano());
+        assertTrue("con 17 contra 17 ya puede plantarse", m.plantar.isEnabled());
+    }
+
+    /**
+     * Si el oponente se planta con menos de lo que el jugador ya tiene en la mesa, la ronda es del jugador en el
+     * acto: no le llega otra carta (que podia pasarlo) y el cartel dice quien gano a quien.
+     */
+    @Test
+    public void siElOponenteSePlantaPorDebajoElJugadorGanaLaRondaSinQueLeLlegueOtraCarta() {
+        limpiar();
+        // Apuesta de 5: el aprendiz, que se planta con 18 sin mirar la mesa de enfrente. La carta siguiente del jugador es un 5
+        JuegoVistaArnes.prepararPartida(app, 5, "p1,p1,p1,p1", "p1,p1,p1,p1", new int[]{10, 9, 5}, new int[]{10, 8});
+        JuegoMesa m = mesaGuardada();
+        JuegoVistaArnes.hastaJugador(m);
+        m.terminar.performClick();
+        JuegoVistaArnes.hastaJugador(m);
+        assertEquals(19, m.partida().total(H));
+        assertEquals(10, m.partida().total(EL));
+        m.terminar.performClick();                       // con 19 y sin plantarse
+        JuegoVistaArnes.hastaJugador(m);
+        JuegoVistaArnes.disponer(act());
+        assertTrue("la ronda acabo", m.cartelVisible());
+        assertEquals(18, m.partida().total(EL));
+        assertTrue(m.partida().plantado(EL));
+        assertEquals("al jugador no le llego otra carta", 2, m.partida().enMesa(H));
+        assertEquals(19, m.partida().total(H));
+        assertEquals(H, m.partida().ganadorRonda());
+        assertEquals(texto(R.string.juego_ronda_ganada), m.cartelTitulo.getText().toString());
+        assertEquals(act().getString(R.string.juego_motivo_total_tu, 19, 18), m.cartelDetalle.getText().toString());
+    }
+
+    /**
+     * Y contra un oponente ya plantado, en cuanto la carta del turno pone al jugador por delante la ronda es suya:
+     * no hay boton grande que, por costumbre, le de otra carta.
+     */
+    @Test
+    public void alSuperarAlOponentePlantadoLaRondaSeGanaSola() {
+        limpiar();
+        JuegoVistaArnes.prepararPartida(app, 25, "p1,p1,p1,p1", "p1,p1,p1,p1", new int[]{10, 6, 3, 10}, new int[]{10, 8});
+        JuegoMesa m = mesaGuardada();
+        JuegoVistaArnes.hastaJugador(m);
+        m.terminar.performClick();
+        JuegoVistaArnes.hastaJugador(m);
+        assertEquals(16, m.partida().total(H));
+        m.terminar.performClick();                       // el oponente llega a 18 y se planta; al jugador le llega un 3
+        JuegoVistaArnes.hastaJugador(m);
+        JuegoVistaArnes.disponer(act());
+        assertTrue(m.partida().plantado(EL));
+        assertEquals(19, m.partida().total(H));
+        assertTrue("la ronda acabo sin tocar nada", m.cartelVisible());
+        assertEquals(H, m.partida().ganadorRonda());
+        assertEquals("y sin otra carta", 3, m.partida().enMesa(H));
+        assertEquals(act().getString(R.string.juego_motivo_total_tu, 19, 18), m.cartelDetalle.getText().toString());
     }
 
     // ================================================================== M2) el toque doble que cambia de pantalla

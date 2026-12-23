@@ -339,8 +339,8 @@ public class JuegoReglasTest {
 
     @Test
     public void conLosDosPlantadosGanaElTotalMasAlto() {
-        // gana el humano: 10 + 9, sigue, el rival se planta con 18 y el humano roba un 1
-        JuegoPartida p = preparada(VET, UNOS, UNOS, new int[] {10, 9, 1}, new int[] {10, 8});
+        // gana el humano: 10 + 7, sigue, el rival se planta con 18 y el humano roba un 2: lo supera y se planta solo
+        JuegoPartida p = preparada(VET, UNOS, UNOS, new int[] {10, 7, 2}, new int[] {10, 8});
         hastaHumano(p);
         p.terminarTurno();
         hastaHumano(p);
@@ -351,7 +351,9 @@ public class JuegoReglasTest {
         assertEquals(H, fin.jugador);
         assertEquals(JuegoPartida.MOTIVO_TOTAL, fin.valor);
         assertEquals(18, p.total(R));
-        assertEquals(20, p.total(H));
+        assertEquals(19, p.total(H));
+        assertTrue(p.plantado(H) && p.plantado(R));
+        assertEquals("no es el plantarse solo de los 20", 0, ev.get(ev.size() - 2).valor);
 
         // gana el rival: el humano se planta con 18 y el rival llega a 19
         p = preparada(VET, UNOS, UNOS, new int[] {10, 8}, new int[] {10, 9});
@@ -412,6 +414,144 @@ public class JuegoReglasTest {
         assertEquals("3, 4, 5 y 6 seguidos, sin turno del humano en medio", 4, robosSeguidos);
         assertEquals(20, p.total(R));
         assertEquals(R, p.ganadorRonda());
+    }
+
+    // ------------------------------------------------------------------ contra un plantado, la ronda se decide sola
+
+    @Test
+    public void siElRivalSePlantaConMenosDeLoQueElHumanoYaTieneElHumanoGanaSinRobar() {
+        // el aprendiz se planta con 18 sin mirar la mesa de enfrente, donde hay 19 sin plantar
+        JuegoPartida p = preparada(JuegoRival.APRENDIZ, UNOS, UNOS, new int[] {10, 9, 5}, new int[] {10, 8});
+        hastaHumano(p);
+        p.terminarTurno();
+        hastaHumano(p);
+        assertEquals(19, p.total(H));
+        p.terminarTurno();
+        List<JuegoPartida.Evento> ev = hastaHumano(p);
+        assertTipos(ev, ROBO, PLANTADO, FIN_RONDA);
+        assertEquals(R, ev.get(1).jugador);
+        assertEquals(18, ev.get(1).total);
+        assertEquals(H, ev.get(2).jugador);
+        assertEquals(JuegoPartida.MOTIVO_TOTAL, ev.get(2).valor);
+        assertEquals("el humano no roba otra carta: con el 5 se habria pasado", 2, p.enMesa(H));
+        assertEquals(19, p.total(H));
+        assertFalse("gana sin haberse plantado", p.plantado(H));
+        assertEquals(1, p.rondasGanadas(H));
+        assertEquals(H, p.ganadorRonda());
+        assertEquals(JuegoPartida.FASE_RONDA, p.fase());
+    }
+
+    @Test
+    public void siElHumanoSePlantaConMenosDeLoQueElRivalYaTieneElRivalGanaSinRobar() {
+        JuegoPartida p = preparada(VET, UNOS, UNOS, new int[] {5, 4, 3}, new int[] {10, 6, 10});
+        hastaHumano(p);
+        p.terminarTurno();
+        hastaHumano(p);
+        p.terminarTurno();
+        hastaHumano(p);
+        assertEquals(12, p.total(H));
+        assertEquals(16, p.total(R));
+        assertFalse(p.plantado(R));
+        assertTrue("la mesa lo sabe y apaga Plantarse", p.plantarsePierde());
+        List<JuegoPartida.Evento> ev = p.plantarse();
+        assertTipos(ev, PLANTADO, FIN_RONDA);
+        assertEquals(R, ev.get(1).jugador);
+        assertEquals(JuegoPartida.MOTIVO_TOTAL, ev.get(1).valor);
+        assertEquals("el rival no roba otra carta: con el 10 se habria pasado", 2, p.enMesa(R));
+        assertEquals(1, p.rondasGanadas(R));
+        assertEquals(0, p.rondasGanadas(H));
+    }
+
+    @Test
+    public void superarAUnPlantadoConUnaCartaDeManoGanaAlMomento() {
+        JuegoPartida p = preparada(VET, "p2,p1,p1,p1", UNOS, new int[] {10, 6, 1}, new int[] {10, 8});
+        hastaHumano(p);
+        p.terminarTurno();
+        hastaHumano(p);
+        p.terminarTurno();
+        hastaHumano(p);
+        assertTrue(p.plantado(R));
+        assertEquals(18, p.total(R));
+        assertEquals(17, p.total(H));
+        assertTrue("por debajo del plantado sigue decidiendo", p.esperaHumano());
+        assertTrue("y plantarse ahi seria perder", p.plantarsePierde());
+        List<JuegoPartida.Evento> ev = p.jugarCarta(0, true);
+        assertTipos(ev, CARTA, PLANTADO, FIN_RONDA);
+        assertEquals(19, p.total(H));
+        assertEquals(0, ev.get(1).valor);
+        assertEquals(H, ev.get(2).jugador);
+        assertEquals(JuegoPartida.MOTIVO_TOTAL, ev.get(2).valor);
+    }
+
+    @Test
+    public void igualarAUnPlantadoNoDecideNada() {
+        JuegoPartida p = preparada(VET, UNOS, UNOS, new int[] {10, 6, 2, 1}, new int[] {10, 8});
+        hastaHumano(p);
+        p.terminarTurno();
+        hastaHumano(p);
+        p.terminarTurno();
+        List<JuegoPartida.Evento> ev = hastaHumano(p);
+        assertAcabaEn(ev, PLANTADO, ROBO);
+        assertEquals(18, p.total(H));
+        assertEquals(18, p.total(R));
+        assertTrue("con lo mismo que el plantado elige el: empatar o jugarsela", p.esperaHumano());
+        assertFalse(p.plantarsePierde());
+        JuegoPartida q = JuegoPartida.recuperar(p.guardar());
+        ev = p.plantarse();
+        assertTipos(ev, PLANTADO, FIN_RONDA);
+        assertEquals(JuegoPartida.MOTIVO_EMPATE, ev.get(1).valor);
+        // y si sigue y roba un 1, lo supera y gana
+        q.terminarTurno();
+        ev = hastaHumano(q);
+        assertTipos(ev, ROBO, PLANTADO, FIN_RONDA);
+        assertEquals(19, q.total(H));
+        assertEquals(H, ev.get(2).jugador);
+    }
+
+    @Test
+    public void plantarsePierdeSoloPorDebajoDelOtroYSoloCuandoDecideElHumano() {
+        JuegoPartida p = preparada(VET, UNOS, UNOS, new int[] {2, 3}, new int[] {9, 1});
+        assertFalse("antes de robar no decide", p.plantarsePierde());
+        hastaHumano(p);
+        assertEquals(2, p.total(H));
+        assertFalse("por delante", p.plantarsePierde());
+        p.terminarTurno();
+        hastaHumano(p);
+        assertEquals(5, p.total(H));
+        assertEquals(9, p.total(R));
+        assertFalse(p.plantado(R));
+        assertTrue("por debajo de lo que el otro ya tiene, aunque siga jugando", p.plantarsePierde());
+        p.jugarCarta(0, true);
+        p.jugarCarta(1, true);   // la segunda no cuenta: una por turno
+        assertEquals(6, p.total(H));
+        assertTrue(p.plantarsePierde());
+    }
+
+    @Test
+    public void unaPartidaGuardadaConLasReglasDeAntesNoHaceRobarAQuienYaGana() throws Exception {
+        // el humano con 19 sin plantar y a punto de robar, contra un rival plantado con 18: asi quedaba antes
+        JuegoPartida p = preparada(VET, UNOS, UNOS, new int[] {10, 9, 5}, new int[] {10, 8});
+        hastaHumano(p);
+        p.terminarTurno();
+        hastaHumano(p);
+        assertEquals(19, p.total(H));
+        JSONObject o = new JSONObject(p.guardar());
+        o.put("fase", JuegoPartida.FASE_ROBAR);
+        o.put("turno", H);
+        o.put("jugada", false);
+        JSONObject rival = o.getJSONArray("jugadores").getJSONObject(R);
+        rival.put("plantado", true);
+        rival.put("mesa", new org.json.JSONArray("[10,8]"));
+        rival.put("origen", new org.json.JSONArray("[\"\",\"\"]"));
+        JuegoPartida q = JuegoPartida.recuperar(o.toString());
+        assertNotNull("la partida de antes se sigue pudiendo recuperar", q);
+        assertEquals(18, q.total(R));
+        assertTrue(q.plantado(R));
+        List<JuegoPartida.Evento> ev = q.avanzar();
+        assertTipos(ev, PLANTADO, FIN_RONDA);
+        assertEquals(H, ev.get(1).jugador);
+        assertEquals("sin robar", 2, q.enMesa(H));
+        assertEquals(19, q.total(H));
     }
 
     // ------------------------------------------------------------------ mesa llena
@@ -776,6 +916,7 @@ public class JuegoReglasTest {
     public void losEventosCuentanTodoLoQuePasa() {
         List<JuegoCarta> variado = JuegoCarta.leerLista("p1,p2,p3,p4,p5,p6,n2,n4,d2,d4");
         int[] motivos = new int[6];
+        int sinPlantarse = 0;   // rondas que alguien gano sin plantarse: el otro se planto por debajo
         for (int nivel = JuegoRival.APRENDIZ; nivel <= JuegoRival.MAESTRO; nivel++) {
             for (int semilla = 0; semilla < 150; semilla++) {
                 JuegoPartida p = JuegoPartida.nueva(nivel, variado, new Random(semilla));
@@ -842,7 +983,9 @@ public class JuegoReglasTest {
                             } else {
                                 assertEquals(donde, ++rondas[j], e.total);
                                 if (e.valor == JuegoPartida.MOTIVO_TOTAL) {
-                                    assertTrue(donde, plantado[H] && plantado[R] && total[j] > total[1 - j]);
+                                    // el que pierde esta plantado; el que gana, plantado tambien o por delante cuando el otro se planto
+                                    assertTrue(donde, plantado[1 - j] && total[j] > total[1 - j] && total[j] <= 20);
+                                    if (!plantado[j]) sinPlantarse++;
                                 } else if (e.valor == JuegoPartida.MOTIVO_PASARSE) {
                                     assertTrue(donde, total[1 - j] > 20 && total[j] <= 20);
                                 } else {
@@ -866,6 +1009,14 @@ public class JuegoReglasTest {
                     }
                     assertEquals(ronda, p.ronda());
                     if (p.esperaHumano()) assertTrue("con 20 o con la mesa llena no hay nada que decidir", p.total(H) != 20 && p.enMesa(H) < 9);
+                    // en una ronda en marcha nadie va por delante de un plantado sin pasarse: eso ya la habria acabado
+                    if (enRonda) {
+                        for (int k = 0; k < 2; k++) {
+                            if (plantado[k] && !plantado[1 - k]) {
+                                assertTrue("nivel " + nivel + " semilla " + semilla + ": " + ev, total[1 - k] <= total[k] || total[1 - k] > 20);
+                            }
+                        }
+                    }
                 }
                 assertTrue(fin);
                 assertEquals(0, p.jugadasIlegales());
@@ -875,6 +1026,7 @@ public class JuegoReglasTest {
         assertTrue(motivos[JuegoPartida.MOTIVO_TOTAL] > 100);
         assertTrue(motivos[JuegoPartida.MOTIVO_EMPATE] > 50);
         assertTrue(motivos[JuegoPartida.MOTIVO_PASARSE] > 100);
+        assertTrue("tambien el de plantarse por debajo del otro: " + sinPlantarse, sinPlantarse > 0);
     }
 
     @Test

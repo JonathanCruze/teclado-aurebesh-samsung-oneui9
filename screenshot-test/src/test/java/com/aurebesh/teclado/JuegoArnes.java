@@ -122,6 +122,7 @@ final class JuegoArnes {
             if (t == o && t >= 17) return JuegoPartida.Jugada.PLANTARSE_YA;
             return JuegoPartida.Jugada.TERMINAR_TURNO;
         }
+        if (t < o) return JuegoPartida.Jugada.TERMINAR_TURNO;   // por debajo del otro la mesa no deja plantarse: seria darle la ronda
         return t >= 17 ? JuegoPartida.Jugada.PLANTARSE_YA : JuegoPartida.Jugada.TERMINAR_TURNO;
     }
 

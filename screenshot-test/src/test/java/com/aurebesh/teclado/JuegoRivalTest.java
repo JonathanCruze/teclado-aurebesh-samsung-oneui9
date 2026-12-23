@@ -303,6 +303,35 @@ public class JuegoRivalTest {
         assertTrue("con 16: " + plantaCon[16], plantaCon[16] > 260 && plantaCon[16] < 340);
     }
 
+    /** Plantarse con menos de lo que el otro ya tiene en la mesa es darle la ronda, siga jugando o no. */
+    @Test
+    public void elVeteranoYElMaestroNoSePlantanPorDebajoDelOtroAunqueSigaJugando() {
+        String[] manos = {"", "p1,p2,p3,p4", "n2,n4,d2,d4", "p6,d3,n1,p1"};
+        for (int nivel : new int[] {JuegoRival.VETERANO, JuegoRival.MAESTRO}) {
+            for (int o = 1; o <= 19; o++) {
+                for (int t = 0; t < o; t++) {
+                    for (String mano : manos) {
+                        for (int manoOtro = 0; manoOtro <= 4; manoOtro += 2) {
+                            JuegoRival.Situacion s = situacion(t, mano, o, false);
+                            s.manoOtro = manoOtro;
+                            JuegoPartida.Jugada j = decide(nivel, s);
+                            assertFalse(NOMBRES[nivel] + " con " + t + " contra " + o + " (" + mano + "): " + j, j.tipo == PLANTARSE);
+                        }
+                    }
+                }
+            }
+        }
+        // con lo mismo o por delante, el veterano se sigue plantando como siempre (el maestro lo calcula cada vez)
+        assertEquals(PLANTARSE, decide(JuegoRival.VETERANO, situacion(19, "", 19, false)).tipo);
+        assertEquals(PLANTARSE, decide(JuegoRival.VETERANO, situacion(19, "", 18, false)).tipo);
+        assertEquals(PLANTARSE, decide(JuegoRival.MAESTRO, situacion(19, "", 15, false)).tipo);
+        // con 18 y el otro en 19 sin plantar, terminan el turno: es el otro quien tiene que robar
+        assertEquals(TERMINAR, decide(JuegoRival.VETERANO, situacion(18, "", 19, false)).tipo);
+        assertEquals(TERMINAR, decide(JuegoRival.MAESTRO, situacion(18, "", 19, false)).tipo);
+        // el aprendiz se planta al llegar a su numero sin mirar la mesa de enfrente: es una de las maneras de ganarle
+        assertEquals(PLANTARSE, decide(JuegoRival.APRENDIZ, situacion(18, "", 19, false)).tipo);
+    }
+
     @Test
     public void elVeteranoSeAcercaConUnaCartaEnLaZonaMala() {
         // 15 con el otro jugando: plantarse es poco y robar es pasarse la mitad de las veces; con la +4 se queda en 19

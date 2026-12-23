@@ -143,7 +143,7 @@
     <string name="juego_reglas_2_t">Tu turno</string>
     <string name="juego_reglas_2">Al empezar tu turno robas automáticamente una carta del mazo principal (del 1 al 10), que se suma a tu mesa. Después puedes jugar una carta de tu mano, solo una por turno, y eliges: terminar el turno o plantarte.</string>
     <string name="juego_reglas_3_t">Plantarse y pasarse</string>
-    <string name="juego_reglas_3">Si te plantas te quedas con tu total y el oponente sigue jugando hasta plantarse o pasarse. Con 20 justos te plantas solo. Si terminas el turno o te plantas con más de 20, pierdes la ronda. Con los dos plantados gana el total más alto.</string>
+    <string name="juego_reglas_3">Si te plantas te quedas con tu total y el oponente sigue jugando. Contra un plantado, la ronda se decide sola: quien lo supera sin pasarse de 20 gana al momento. Y quien se planta con menos de lo que el otro ya tiene en la mesa le da la ronda, sin que el otro robe más; por eso «Plantarse» se apaga mientras vas por debajo. Si los dos se plantan con lo mismo, es empate. Con 20 justos te plantas solo. Si terminas el turno o te plantas con más de 20, pierdes la ronda.</string>
     <string name="juego_reglas_4_t">La mesa</string>
     <string name="juego_reglas_4">En tu mesa caben 9 cartas: si la llenas sin pasarte, ganas la ronda al momento. La primera ronda la empiezas tú; después empieza quien perdió la anterior y, tras un empate, quien no empezó esa ronda. Un destello junto a un total marca a quien va por delante en la ronda.</string>
     <string name="juego_reglas_5_t">Cartas de mano</string>

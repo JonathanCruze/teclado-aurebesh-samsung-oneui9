@@ -143,7 +143,7 @@
     <string name="juego_reglas_2_t">Dein Zug</string>
     <string name="juego_reglas_2">Zu Beginn deines Zuges wird automatisch eine Karte vom Hauptdeck (1 bis 10) gezogen und zu deinem Tisch addiert. Danach darfst du eine Karte aus deiner Hand spielen, nur eine pro Zug, und du entscheidest: Zug beenden oder halten.</string>
     <string name="juego_reglas_3_t">Halten und überkaufen</string>
-    <string name="juego_reglas_3">Wenn du hältst, behältst du deine Summe, und der Gegner spielt weiter, bis er hält oder sich überkauft. Bei genau 20 hältst du automatisch. Beendest du den Zug oder hältst du mit mehr als 20, verlierst du die Runde. Halten beide, gewinnt die höhere Summe.</string>
+    <string name="juego_reglas_3">Wenn du hältst, behältst du deine Summe, und der Gegner spielt weiter. Gegen einen Spieler, der hält, entscheidet sich die Runde von selbst: Wer ihn überholt, ohne über 20 zu kommen, gewinnt sofort. Und wer mit weniger hält, als der andere schon auf dem Tisch hat, schenkt ihm die Runde, ohne dass der andere noch einmal zieht; deshalb ist „Halten“ aus, solange du zurückliegst. Halten beide mit derselben Summe, ist es unentschieden. Bei genau 20 hältst du automatisch. Beendest du den Zug oder hältst du mit mehr als 20, verlierst du die Runde.</string>
     <string name="juego_reglas_4_t">Der Tisch</string>
     <string name="juego_reglas_4">Auf deinen Tisch passen 9 Karten: Füllst du ihn, ohne dich zu überkaufen, gewinnst du die Runde sofort. Die erste Runde beginnst du; danach beginnt, wer die vorige verloren hat, und nach einem Unentschieden, wer diese Runde nicht begonnen hat. Ein Funkeln neben einer Summe zeigt, wer in der Runde vorn liegt.</string>
     <string name="juego_reglas_5_t">Handkarten</string>
