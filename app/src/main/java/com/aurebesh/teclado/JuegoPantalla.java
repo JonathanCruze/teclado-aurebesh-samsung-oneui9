@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
@@ -50,6 +51,8 @@ final class JuegoPantalla extends FrameLayout {
     static final int VESTIBULO = 0, MESA = 1, TIENDA = 2, MAZO = 3, REGLAS = 4;
     /** Claves del estado guardado: la pantalla puesta y, en el editor del mazo, las cartas elegidas hasta ahora. */
     static final String ESTADO_PANTALLA = "juego_pantalla", ESTADO_MAZO = "juego_mazo_edicion";
+    /** ... y si las reglas se abrieron desde la mesa (Atras vuelve a ella). */
+    static final String ESTADO_REGLAS_MESA = "juego_reglas_mesa";
     /** Prefs.ui: la ultima apuesta elegida. */
     static final String UI_APUESTA = "juego_apuesta";
     /** Azar de las partidas nuevas. Las pruebas ponen aqui uno con semilla; null = azar de verdad. */
@@ -124,6 +127,8 @@ final class JuegoPantalla extends FrameLayout {
             mazoPendiente = estado.getString(ESTADO_MAZO);
         }
         mostrar(cual);
+        // Las reglas abiertas desde la mesa lo siguen siendo tras girar o plegar: Atras vuelve a la partida
+        if (estado != null && pantalla == REGLAS) reglasDesdeMesa = estado.getBoolean(ESTADO_REGLAS_MESA);
     }
 
     // ------------------------------------------------------------------ modo chill
@@ -208,6 +213,7 @@ final class JuegoPantalla extends FrameLayout {
 
     void guardar(Bundle out) {
         out.putInt(ESTADO_PANTALLA, pantalla);
+        out.putBoolean(ESTADO_REGLAS_MESA, reglasDesdeMesa);
         if (mazo != null) out.putString(ESTADO_MAZO, JuegoCarta.codigoLista(mazo.dentro()));
     }
 
@@ -246,6 +252,29 @@ final class JuegoPantalla extends FrameLayout {
 
     /** La pantalla puesta: {@link #VESTIBULO}, {@link #MESA}, {@link #TIENDA}, {@link #MAZO} o {@link #REGLAS}. */
     int pantalla() { return pantalla; }
+
+    /**
+     * Cuando cambio lo que hay bajo el dedo fuera de la mesa (otra pantalla puesta por un toque; en la tienda, la
+     * hoja de compra que sale o se quita) y cuando se levanto el dedo por ultima vez, en el reloj de uptimeMillis
+     * (0 = nunca). Un toque que empieza antes de {@link JuegoMesa#GUARDA_MS} no es una respuesta a lo que acaba de
+     * salir: es el segundo de un toque doble, y se traga entero, como hace la mesa con su hoja de signo y su cartel
+     * (sin esto, «Continuar» al acabar la partida apagaba el sonido o cambiaba la apuesta del vestibulo, y una
+     * carta de la tienda se compraba sola). Solo cuenta para el dedo: un lector de pantalla, un teclado o Atras no
+     * levantan ningun dedo de la pagina y no esperan nada.
+     */
+    private long bajoElDedo, dedoArriba;
+    private boolean sordo;
+
+    /** Lo que hay bajo el dedo acaba de cambiar: lo que empiece a tocarse antes de {@link JuegoMesa#GUARDA_MS} no se atiende. */
+    void cambiaBajoElDedo() { bajoElDedo = android.os.SystemClock.uptimeMillis(); }
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        int accion = e.getActionMasked();
+        if (accion == android.view.MotionEvent.ACTION_DOWN) sordo = bajoElDedo != 0 && e.getEventTime() - bajoElDedo < JuegoMesa.GUARDA_MS;
+        if (accion == android.view.MotionEvent.ACTION_UP && !sordo) dedoArriba = e.getEventTime();
+        return sordo || super.dispatchTouchEvent(e);
+    }
 
     // ------------------------------------------------------------------ navegacion
 
@@ -294,6 +323,8 @@ final class JuegoPantalla extends FrameLayout {
         }
         mazoPendiente = null;
         boolean cambia = pantalla != cual;
+        // La pantalla cambia porque se acaba de tocar algo: la nueva aun no atiende al dedo (ver bajoElDedo)
+        if (cambia && dedoArriba != 0 && android.os.SystemClock.uptimeMillis() - dedoArriba < JuegoMesa.GUARDA_MS) cambiaBajoElDedo();
         pantalla = cual;
         addView(vista, new LayoutParams(JuegoUi.MATCH, JuegoUi.MATCH));
         if (Build.VERSION.SDK_INT >= 28) setAccessibilityPaneTitle(titulo);
@@ -581,6 +612,7 @@ final class JuegoPantalla extends FrameLayout {
                         if (!v.isEnabled()) return;      // no alcanza (un lector de pantalla puede activarla igual)
                         if (apuesta != cantidad) JuegoSonido.tocar(c, JuegoSonido.TOQUE);
                         apuesta = cantidad;
+                        Prefs.ui(c).edit().putInt(UI_APUESTA, cantidad).apply();   // elegida queda, aunque se salga sin jugar
                         pintarApuesta();
                     }
                 });
@@ -627,6 +659,18 @@ final class JuegoPantalla extends FrameLayout {
         col.addView(lista, ui.bloque(12));
 
         ScrollView sv = desplazable(col);
+        // Con poco alto (la tapa de un plegable de concha) "Jugar" quedaba debajo de la primera pantalla: el vestibulo
+        // se abre desplazado lo justo para verlo, y nunca tanto que el panel de los creditos suba hasta quedar bajo
+        // el marcador de pagina (que flota arriba a la derecha y acaba a 51 dp)
+        final View panelApuesta = juego, panelCreditos = banco, botonJugar = jugar;
+        if (botonJugar != null) sv.addOnLayoutChangeListener(new OnLayoutChangeListener() {
+            @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (b - t <= 0 || panelApuesta.getHeight() <= 0) return;
+                v.removeOnLayoutChangeListener(this);
+                int falta = panelApuesta.getTop() + botonJugar.getBottom() + ui.px(8) - (b - t);
+                if (falta > 0) v.scrollTo(0, Math.max(0, Math.min(falta, panelCreditos.getTop() - ui.px(56))));
+            }
+        });
         return sv;
     }
 
@@ -796,10 +840,10 @@ final class JuegoPantalla extends FrameLayout {
 
     private static final int[] REGLAS_TITULOS = {R.string.juego_reglas_1_t, R.string.juego_reglas_2_t, R.string.juego_reglas_3_t,
             R.string.juego_reglas_4_t, R.string.juego_reglas_5_t, R.string.juego_reglas_6_t, R.string.juego_reglas_7_t,
-            R.string.juego_reglas_8_t};
+            R.string.juego_reglas_8_t, R.string.juego_reglas_9_t};
     private static final int[] REGLAS_TEXTOS = {R.string.juego_reglas_1, R.string.juego_reglas_2, R.string.juego_reglas_3,
             R.string.juego_reglas_4, R.string.juego_reglas_5, R.string.juego_reglas_6, R.string.juego_reglas_7,
-            R.string.juego_reglas_8};
+            R.string.juego_reglas_8, R.string.juego_reglas_9};
 
     private View reglas() {
         LinearLayout[] col = new LinearLayout[1];

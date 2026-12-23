@@ -34,9 +34,7 @@ final class JuegoAcceso extends View {
         this.ui = ui;
         this.k = ui.k;
         this.que = que;
-        int borde = (ui.px(48) - ui.px(CRISTAL_DP)) / 2;
-        float radio = ui.px(CRISTAL_DP) / 2f;
-        setBackground(new InsetDrawable(ui.conOnda(k.vidrio(radio, k.cartaNeutra, false), radio), borde, borde, borde, borde));
+        cristal(k.cartaNeutra);
         setClickable(true);
         setFocusable(true);
         JuegoUi.comoBoton(this);
@@ -48,6 +46,27 @@ final class JuegoAcceso extends View {
     }
 
     int que() { return que; }
+
+    private boolean enPanel;
+
+    private void cristal(int capa) {
+        int borde = (ui.px(48) - ui.px(CRISTAL_DP)) / 2;
+        float radio = ui.px(CRISTAL_DP) / 2f;
+        setBackground(new InsetDrawable(ui.conOnda(k.vidrio(radio, capa, false), radio), borde, borde, borde, borde));
+    }
+
+    /**
+     * El acceso va dentro de un panel (con los paneles uno junto al otro) o fuera. Dentro, su cristal es solo canto y
+     * brillo, sin relleno: el panel ya es cristal, y con otra capa clara encima el dibujo perdia contraste en los
+     * temas oscuros (4,3:1 con el panel encendido). En alto contraste lleva siempre su ficha opaca.
+     */
+    void enPanel(boolean si) {
+        if (enPanel == si) return;
+        enPanel = si;
+        cristal(si && !k.contraste ? 0x00FFFFFF : k.cartaNeutra);
+    }
+
+    boolean enPanel() { return enPanel; }
 
     /** El sonido, encendido o apagado: cambia el dibujo del altavoz. */
     void encendido(boolean si) {

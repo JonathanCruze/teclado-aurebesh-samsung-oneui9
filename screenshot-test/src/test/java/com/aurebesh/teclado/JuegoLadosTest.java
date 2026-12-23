@@ -268,7 +268,14 @@ public class JuegoLadosTest {
         JuegoMesa m = mesa(Themes.NOCHE.id);
         assertTrue("en la tapa los paneles van uno junto al otro", m.pareados());
         assertEquals(View.INVISIBLE, m.manoRival.getVisibility());
-        for (JuegoAcceso a : m.acceso) assertEquals("sin columna, los accesos no estan", View.GONE, a.getVisibility());
+        // Sin columna, los accesos siguen a mano: en la tapa, a los lados de la mano (las reglas a la izquierda, el sonido a la derecha)
+        for (JuegoAcceso a : m.acceso) {
+            assertEquals("sin columna, los accesos van junto a la mano", View.VISIBLE, a.getVisibility());
+            assertTrue("bajo los paneles, a la altura de la mano", a.getTop() >= m.panel[H].getBottom() - JuegoVistaArnes.paginador(abierta.get()).juego().ui.sombraPx
+                    && a.getBottom() <= m.plantar.getTop() && a.getTop() < m.cartas[0].getBottom() && a.getBottom() > m.cartas[0].getTop());
+        }
+        assertTrue("uno a cada lado de las cartas, sin pisarlas", m.acceso[JuegoAcceso.REGLAS].getRight() <= m.cartas[0].getLeft()
+                && m.acceso[JuegoAcceso.SONIDO].getLeft() >= m.cartas[3].getRight());
         for (JuegoTablero t : m.panel) assertFalse(t.sinFila());
         assertTrue("el jugador a la izquierda y el oponente a la derecha", m.panel[H].getRight() <= m.panel[EL].getLeft());
         // Sin tanteo, cada panel dice sus rondas
@@ -356,7 +363,12 @@ public class JuegoLadosTest {
         assertTrue("el jugador a la izquierda y el oponente a la derecha, como sus paneles", t.rectPunto(H, 0).right <= t.rectPunto(EL, JuegoTanteo.PUNTOS - 1).left
                 && t.rectNombre(H).right <= t.rectPunto(H, 0).left && t.rectNombre(EL).left >= t.rectPunto(EL, 0).right);
         assertEquals(View.INVISIBLE, m.manoRival.getVisibility());
-        for (JuegoAcceso a : m.acceso) assertEquals(View.GONE, a.getVisibility());
+        // Sin columna, los accesos van dentro del panel del jugador, en su esquina de arriba a la derecha
+        for (JuegoAcceso a : m.acceso) {
+            assertEquals(View.VISIBLE, a.getVisibility());
+            assertTrue("dentro del panel del jugador, arriba a la derecha", a.getLeft() >= m.panel[H].getLeft() + m.panel[H].getWidth() / 2 && a.getRight() <= m.panel[H].getRight()
+                    && a.getTop() >= m.panel[H].getTop() && a.getBottom() <= m.panel[H].getTop() + m.panel[H].rectContador().top);
+        }
     }
 
     // ================================================================== 3) el estado de cada uno, de un vistazo

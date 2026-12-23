@@ -786,9 +786,9 @@ public class JuegoChillTest {
             JuegoPantalla juego = JuegoVistaArnes.alJuego(a);
             juego.filaReglas.performClick();
             JuegoVistaArnes.disponer(a);
-            assertTrue(idioma + ": las reglas tienen su apartado", JuegoVistaArnes.hayTexto(juego, app.getString(R.string.juego_reglas_8_t)));
-            assertTrue(JuegoVistaArnes.hayTexto(juego, app.getString(R.string.juego_reglas_8)));
-            assertFalse(idioma + ": sin huecos de formato", app.getString(R.string.juego_reglas_8).contains("%"));
+            assertTrue(idioma + ": las reglas tienen su apartado", JuegoVistaArnes.hayTexto(juego, app.getString(R.string.juego_reglas_9_t)));
+            assertTrue(JuegoVistaArnes.hayTexto(juego, app.getString(R.string.juego_reglas_9)));
+            assertFalse(idioma + ": sin huecos de formato", app.getString(R.string.juego_reglas_9).contains("%"));
             for (int id : new int[]{R.string.juego_chill, R.string.juego_chill_resumen, R.string.juego_chill_titulo, R.string.juego_chill_texto,
                     R.string.juego_chill_jugar_a11y, R.string.juego_chill_dormida, R.string.juego_chill_despierta, R.string.juego_chill_otra,
                     R.string.juego_chill_si, R.string.juego_chill_no}) {

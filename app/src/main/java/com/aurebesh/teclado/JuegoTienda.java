@@ -40,6 +40,8 @@ final class JuegoTienda {
     /** La pantalla entera: la pagina desplazable y, encima, el velo con la hoja de compra. */
     final FrameLayout vista;
     private final View pagina;
+    /** La columna desplazable de la pagina: sube al principio cuando la cabecera dice algo ({@link #decir}). */
+    private final android.widget.ScrollView desplazable;
     /** El saldo, en cifras Aurebesh. */
     final JuegoCifra saldo;
     /** Aviso de la cabecera: cuanto falta, o la carta recien comprada. */
@@ -79,6 +81,7 @@ final class JuegoTienda {
         this.c = casa.getContext();
         LinearLayout[] col = new LinearLayout[1];
         pagina = casa.pagina(c.getString(R.string.juego_tienda), col);
+        desplazable = (android.widget.ScrollView) col[0].getParent().getParent();
 
         // Cabecera: el saldo en grande y lo que cuestan las cartas
         LinearLayout cabecera = ui.panel();
@@ -377,6 +380,7 @@ final class JuegoTienda {
         String todo = c.getString(R.string.juego_tienda_hoja_a11y, JuegoPantalla.nombre(c, carta), cuesta, creditos - cuesta);
         hojaComprar.setContentDescription(todo);
         velo.setVisibility(View.VISIBLE);
+        casa.cambiaBajoElDedo();                         // "Comprar" sale donde estaba la carta: el segundo toque de un toque doble no la compra
         pagina.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         if (JuegoUi.animaciones() && velo.isAttachedToWindow()) {
             velo.setAlpha(0f);
@@ -394,6 +398,7 @@ final class JuegoTienda {
         hoja.setTranslationY(0f);
         velo.setAlpha(1f);
         velo.setVisibility(View.GONE);
+        casa.cambiaBajoElDedo();                         // y al quitarse vuelven debajo las cartas de la pagina
         pagina.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
     }
 
@@ -426,6 +431,9 @@ final class JuegoTienda {
         nota.setVisibility(View.VISIBLE);
         irMazo.setVisibility(conMazo ? View.VISIBLE : View.GONE);
         nota.announceForAccessibility(s);
+        // En una pantalla pequena la cabecera queda fuera de la vista al tocar las cartas de abajo: la pagina sube a ensenarlo
+        if (JuegoUi.animaciones()) desplazable.smoothScrollTo(0, 0);
+        else desplazable.scrollTo(0, 0);
     }
 
     /** Para las pruebas: la pagina de debajo de la hoja. */

@@ -210,7 +210,7 @@ final class JuegoMazo {
         }
 
         String texto = aviso != null ? aviso
-                : completo ? (guardado ? c.getString(R.string.juego_mazo_guardado) : "")
+                : completo ? (guardado ? c.getString(R.string.juego_mazo_guardado) : resto.isEmpty() ? "" : c.getString(R.string.juego_mazo_cambiar))
                 : c.getResources().getQuantityString(R.plurals.juego_mazo_faltan, JuegoPartida.MAZO_LATERAL - n, JuegoPartida.MAZO_LATERAL - n);
         nota.setText(texto);
         nota.setTextColor(completo && aviso == null ? ui.k.tenue : ui.k.mal);

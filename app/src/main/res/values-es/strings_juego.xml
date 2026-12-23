@@ -54,6 +54,7 @@
     <string name="juego_titulo_ronda">Ronda %1$d</string>
     <string name="juego_titulo_apuesta">Apuesta: %1$d créditos</string>
     <string name="juego_terminar">Terminar turno</string>
+    <string name="juego_rendir">Perder la ronda</string>
     <string name="juego_plantarse">Plantarse</string>
     <string name="juego_plantarse_a11y">Plantarse con %1$d</string>
     <string name="juego_cancelar">Cancelar</string>
@@ -86,12 +87,12 @@
     <string name="juego_ronda_empate">Ronda empatada</string>
     <string name="juego_fin_ganada">¡Partida ganada!</string>
     <string name="juego_fin_perdida">Partida perdida</string>
-    <string name="juego_motivo_total_tu">Tu %1$d gana a su %2$d.</string>
-    <string name="juego_motivo_total_rival">El oponente gana con %2$d contra tu %3$d.</string>
-    <string name="juego_motivo_pasas">Te pasas de 20 con %1$d.</string>
-    <string name="juego_motivo_pasa">El oponente se pasa de 20 con %2$d.</string>
-    <string name="juego_motivo_mesa_tu">Llenas la mesa sin pasarte.</string>
-    <string name="juego_motivo_mesa_rival">El oponente llena su mesa sin pasarse.</string>
+    <string name="juego_motivo_total_tu">Tu %1$d le ganó a su %2$d.</string>
+    <string name="juego_motivo_total_rival">El oponente ganó con %2$d contra tu %3$d.</string>
+    <string name="juego_motivo_pasas">Te pasaste de 20 con %1$d.</string>
+    <string name="juego_motivo_pasa">El oponente se pasó de 20 con %2$d.</string>
+    <string name="juego_motivo_mesa_tu">Llenaste la mesa sin pasarte.</string>
+    <string name="juego_motivo_mesa_rival">El oponente llenó su mesa sin pasarse.</string>
     <string name="juego_motivo_empate">Los dos con %1$d: no cuenta para nadie.</string>
     <string name="juego_motivo_abandono">Abandonaste la partida.</string>
     <string name="juego_rondas_marcador">Rondas: tú %1$d · oponente %3$d</string>
@@ -126,6 +127,8 @@
         <item quantity="other">Faltan %d cartas para completar el mazo.</item>
     </plurals>
     <string name="juego_mazo_guardado">Mazo completo y guardado.</string>
+    <!-- Mazo completo y cartas fuera: como se cambia una por otra, dicho antes de que haga falta -->
+    <string name="juego_mazo_cambiar">Para añadir otra carta, quita antes una del mazo.</string>
     <string name="juego_mazo_quitar_a11y">%1$s, en el mazo. Toca para quitarla.</string>
     <string name="juego_mazo_anadir_a11y">%1$s, fuera del mazo. Toca para añadirla.</string>
     <string name="juego_mazo_hueco_a11y">Hueco vacío</string>
@@ -142,13 +145,15 @@
     <string name="juego_reglas_3_t">Plantarse y pasarse</string>
     <string name="juego_reglas_3">Si te plantas te quedas con tu total y el oponente sigue jugando hasta plantarse o pasarse. Con 20 justos te plantas solo. Si terminas el turno o te plantas con más de 20, pierdes la ronda. Con los dos plantados gana el total más alto.</string>
     <string name="juego_reglas_4_t">La mesa</string>
-    <string name="juego_reglas_4">En tu mesa caben 9 cartas: si la llenas sin pasarte, ganas la ronda al momento. La primera ronda la empiezas tú; después empieza quien perdió la anterior y, tras un empate, quien no empezó esa ronda.</string>
+    <string name="juego_reglas_4">En tu mesa caben 9 cartas: si la llenas sin pasarte, ganas la ronda al momento. La primera ronda la empiezas tú; después empieza quien perdió la anterior y, tras un empate, quien no empezó esa ronda. Un destello junto a un total marca a quien va por delante en la ronda.</string>
     <string name="juego_reglas_5_t">Cartas de mano</string>
     <string name="juego_reglas_5">Tu mazo lateral tiene 10 cartas. Al empezar la partida recibes 4 al azar: valen para toda la partida y cada una se usa una sola vez. Unas suman (+), otras restan (−) y las dobles (±) hacen lo que elijas al jugarlas. Cuando una carta de tu mano te deja en 20 justos, su borde brilla.</string>
     <string name="juego_reglas_6_t">La tienda</string>
     <string name="juego_reglas_6">Empiezas con diez cartas que suman. Las que restan y las dobles se compran en la tienda (las que restan, a %1$d créditos; las dobles, a %2$d) y después se ponen en el mazo.</string>
     <string name="juego_reglas_7_t">Apuestas y oponentes</string>
     <string name="juego_reglas_7">Empiezas con %1$d créditos. Antes de cada partida apuestas 5, 10, 25, 50 o 100: si ganas te llevas otro tanto, y si pierdes o abandonas pierdes la apuesta. Con 5 y 10 juegas contra un aprendiz; con 25 y 50, contra un veterano; con 100, contra un maestro.</string>
+    <string name="juego_reglas_8_t">Cómo leer la mesa</string>
+    <string name="juego_reglas_8">Tu panel es el de abajo o, cuando van uno junto al otro, el de la izquierda; el otro es el del oponente. El número grande es el total de cada uno, y un destello a su lado marca a quien va por delante. Los puntos son las rondas ganadas: quien rellena 3 gana la partida. La etiqueta de cada panel dice cómo va: de quién es el turno, plantado, 20, más de 20 o se pasó. Las cartas boca abajo son las que le quedan en la mano al oponente. Si junto a tu panel hay un «?» y un altavoz, el primero abre estas reglas sin salir de la partida y el segundo pone o quita el sonido. Si sales con la flecha, la partida se guarda y puedes continuarla.</string>
 
     <!-- El aspecto de cristal: rotulos sueltos, marcas de la mesa, tienda con hoja inferior y descripciones de las cartas -->
     <string name="juego_ronda">Ronda</string>
@@ -217,6 +222,6 @@
     <string name="juego_chill_dormida">La mesa se ha apagado. Toca para seguir.</string>
     <string name="juego_chill_despierta">La mesa vuelve.</string>
     <string name="juego_chill_otra">Empieza otra partida.</string>
-    <string name="juego_reglas_8_t">Modo chill</string>
-    <string name="juego_reglas_8">Para jugar sin prisa antes de dormir. No hay apuesta: no ganas ni pierdes créditos, y las partidas no cuentan como ganadas ni perdidas. La pantalla lleva poca luz y colores cálidos, las rondas y las partidas siguen solas, y si dejas de tocar la mesa se va apagando hasta quedar a oscuras; un toque la devuelve. El sonido va apagado y, si lo enciendes, suena muy bajo. Se enciende y se apaga en la pantalla principal del juego.</string>
+    <string name="juego_reglas_9_t">Modo chill</string>
+    <string name="juego_reglas_9">Para jugar sin prisa antes de dormir. No hay apuesta: no ganas ni pierdes créditos, y las partidas no cuentan como ganadas ni perdidas. La pantalla lleva poca luz y colores cálidos, las rondas y las partidas siguen solas, y si dejas de tocar la mesa se va apagando hasta quedar a oscuras; un toque la devuelve. El sonido va apagado y, si lo enciendes, suena muy bajo. Se enciende y se apaga en la pantalla principal del juego.</string>
 </resources>

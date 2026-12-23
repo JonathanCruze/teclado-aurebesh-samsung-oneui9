@@ -477,6 +477,18 @@ final class JuegoTablero extends View {
     /** True si la informacion va arriba y la rejilla debajo (panel estrecho); false si van lado a lado. */
     boolean compacto() { return compacto; }
 
+    /**
+     * Lo que queda libre, en px, en la esquina de arriba a la derecha del panel del jugador (medido desde su borde
+     * derecho): con la informacion arriba y sitio (ni bajo ni muy estrecho), la fila del nombre solo lleva el nombre
+     * y, con mas de 20, la senal de turno con ese texto; la pastilla de estado va mas abajo, junto al contador. 0 si
+     * esa esquina no esta libre. Ahi pone la mesa los accesos cuando los paneles van uno junto al otro.
+     */
+    float esquinaLibre(String turno) {
+        if (!compacto || mini || marcaArriba) return 0f;
+        float d = ui.dp, nombre = k.anchoLetras(nombreLetras, Math.min(13f * d, hNombre * 0.60f));
+        return getMeasuredWidth() - (rInfo.left + nombre + 8 * d + anchoPastilla(turno, Math.min(hNombre, 22 * d), TURNO));
+    }
+
     @Override
     protected void onDetachedFromWindow() {
         if (anim != null) anim.cancel();

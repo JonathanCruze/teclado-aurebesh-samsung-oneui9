@@ -54,6 +54,7 @@
     <string name="juego_titulo_ronda">Round %1$d</string>
     <string name="juego_titulo_apuesta">Bet: %1$d credits</string>
     <string name="juego_terminar">End turn</string>
+    <string name="juego_rendir">Lose the round</string>
     <string name="juego_plantarse">Stand</string>
     <string name="juego_plantarse_a11y">Stand on %1$d</string>
     <string name="juego_cancelar">Cancel</string>
@@ -86,12 +87,12 @@
     <string name="juego_ronda_empate">Round tied</string>
     <string name="juego_fin_ganada">Match won!</string>
     <string name="juego_fin_perdida">Match lost</string>
-    <string name="juego_motivo_total_tu">Your %1$d beats their %2$d.</string>
-    <string name="juego_motivo_total_rival">Your opponent wins with %2$d against your %3$d.</string>
-    <string name="juego_motivo_pasas">You go over 20 with %1$d.</string>
-    <string name="juego_motivo_pasa">Your opponent goes over 20 with %2$d.</string>
-    <string name="juego_motivo_mesa_tu">You fill your table without busting.</string>
-    <string name="juego_motivo_mesa_rival">Your opponent fills the table without busting.</string>
+    <string name="juego_motivo_total_tu">Your %1$d beat their %2$d.</string>
+    <string name="juego_motivo_total_rival">Your opponent won with %2$d against your %3$d.</string>
+    <string name="juego_motivo_pasas">You went over 20 with %1$d.</string>
+    <string name="juego_motivo_pasa">Your opponent went over 20 with %2$d.</string>
+    <string name="juego_motivo_mesa_tu">You filled your table without busting.</string>
+    <string name="juego_motivo_mesa_rival">Your opponent filled the table without busting.</string>
     <string name="juego_motivo_empate">Both on %1$d: it counts for no one.</string>
     <string name="juego_motivo_abandono">You forfeited the match.</string>
     <string name="juego_rondas_marcador">Rounds: you %1$d · opponent %3$d</string>
@@ -126,6 +127,8 @@
         <item quantity="other">%d cards missing to complete the deck.</item>
     </plurals>
     <string name="juego_mazo_guardado">Deck complete and saved.</string>
+    <!-- Mazo completo y cartas fuera: como se cambia una por otra, dicho antes de que haga falta -->
+    <string name="juego_mazo_cambiar">To add another card, remove one from the deck first.</string>
     <string name="juego_mazo_quitar_a11y">%1$s, in the deck. Tap to remove it.</string>
     <string name="juego_mazo_anadir_a11y">%1$s, out of the deck. Tap to add it.</string>
     <string name="juego_mazo_hueco_a11y">Empty slot</string>
@@ -142,13 +145,15 @@
     <string name="juego_reglas_3_t">Standing and busting</string>
     <string name="juego_reglas_3">If you stand you keep your total, and your opponent plays on until standing or busting. On exactly 20 you stand automatically. If you end your turn or stand with more than 20, you lose the round. With both standing, the higher total wins.</string>
     <string name="juego_reglas_4_t">The table</string>
-    <string name="juego_reglas_4">Your table holds 9 cards: fill it without busting and you win the round at once. You start the first round; after that, whoever lost the previous one starts and, after a tie, whoever did not start the tied round.</string>
+    <string name="juego_reglas_4">Your table holds 9 cards: fill it without busting and you win the round at once. You start the first round; after that, whoever lost the previous one starts and, after a tie, whoever did not start the tied round. A sparkle next to a total marks whoever is ahead in the round.</string>
     <string name="juego_reglas_5_t">Hand cards</string>
     <string name="juego_reglas_5">Your side deck has 10 cards. At the start of a match you are dealt 4 at random: they last the whole match and each can be used once. Some add (+), some subtract (−), and flip cards (±) do whichever you choose when you play them. When a card in your hand would take you to exactly 20, its edge glows.</string>
     <string name="juego_reglas_6_t">The shop</string>
     <string name="juego_reglas_6">You start with ten plus cards. Minus and flip cards are bought in the shop (minus cards for %1$d credits, flip cards for %2$d) and then go into your deck.</string>
     <string name="juego_reglas_7_t">Bets and opponents</string>
     <string name="juego_reglas_7">You start with %1$d credits. Before each match you bet 5, 10, 25, 50 or 100: win and you get as much again; lose or forfeit and the bet is gone. With 5 and 10 you face an apprentice; with 25 and 50, a veteran; with 100, a master.</string>
+    <string name="juego_reglas_8_t">Reading the table</string>
+    <string name="juego_reglas_8">Your panel is the bottom one or, when they sit side by side, the left one; the other is your opponent\'s. The big number is each player\'s total, and a sparkle next to it marks whoever is ahead. The dots are rounds won: fill 3 and you win the match. The tag on each panel says how that player is doing: whose turn it is, standing, 20, over 20 or bust. The face-down cards are the ones left in your opponent\'s hand. If there is a “?” and a speaker next to your panel, the first opens these rules without leaving the match and the second turns the sound on or off. If you leave with the arrow, the match is saved and you can continue it.</string>
 
     <!-- The glass look: stand-alone labels, table marks, shop with bottom sheet and card descriptions -->
     <string name="juego_ronda">Round</string>
@@ -217,6 +222,6 @@
     <string name="juego_chill_dormida">The table has faded out. Tap to carry on.</string>
     <string name="juego_chill_despierta">The table is back.</string>
     <string name="juego_chill_otra">Another game begins.</string>
-    <string name="juego_reglas_8_t">Chill mode</string>
-    <string name="juego_reglas_8">For an unhurried game before bed. There is no bet: you neither win nor lose credits, and games do not count as won or lost. The screen is dim and warm, rounds and games carry on by themselves, and if you stop tapping the table fades out until it is dark; one tap brings it back. Sound is off and, if you turn it on, it plays very quietly. Turn it on and off on the game\'s main screen.</string>
+    <string name="juego_reglas_9_t">Chill mode</string>
+    <string name="juego_reglas_9">For an unhurried game before bed. There is no bet: you neither win nor lose credits, and games do not count as won or lost. The screen is dim and warm, rounds and games carry on by themselves, and if you stop tapping the table fades out until it is dark; one tap brings it back. Sound is off and, if you turn it on, it plays very quietly. Turn it on and off on the game\'s main screen.</string>
 </resources>

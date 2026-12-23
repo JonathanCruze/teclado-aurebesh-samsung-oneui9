@@ -95,7 +95,8 @@ final class JuegoMesa extends ViewGroup {
     /**
      * Lo que va al lado de cada panel en vertical, en la columna que deja libre: junto al del oponente, su mano
      * boca abajo ({@link #manoRival}); junto al del jugador, dos accesos para no salir de la partida ({@link #acceso}:
-     * las reglas y el sonido).
+     * las reglas y el sonido). Con los paneles uno junto al otro no hay columna: los accesos van en la esquina de
+     * arriba a la derecha del panel del jugador o, si es muy pequeno (la tapa), a los lados de la mano.
      */
     final JuegoLado manoRival;
     final JuegoAcceso[] acceso = new JuegoAcceso[2];
@@ -677,6 +678,8 @@ final class JuegoMesa extends ViewGroup {
     private void tocarCarta(int i) {
         if (cartelVisible() || p.usada(YO, i)) return;
         if (!p.esperaHumano()) {
+            // Es su turno y su carta esta llegando: ni temblor ni "espera a tu turno" (la pastilla ya dice "Tu turno")
+            if (p.turno() == YO && p.fase() == JuegoPartida.FASE_ROBAR) return;
             cartas[i].temblar();
             JuegoSonido.tocar(c, JuegoSonido.NO);
             anunciar(c.getString(R.string.juego_espera_turno));
@@ -842,7 +845,12 @@ final class JuegoMesa extends ViewGroup {
                     : JuegoPantalla.nombre(c, carta));
         }
         terminar.setEnabled(humano);
-        plantar.setEnabled(humano);
+        // Con mas de 20 y el turno (queda una carta que aun salva), terminar el turno o plantarse pierden la ronda: el
+        // boton grande dice lo que hace y "Plantarse", que haria lo mismo, se apaga. Con 20 o menos, lo de siempre
+        boolean pasado = humano && p.total(YO) > JuegoPartida.OBJETIVO;
+        String dice = c.getString(pasado ? R.string.juego_rendir : R.string.juego_terminar);
+        if (!dice.contentEquals(terminar.getText())) terminar.setText(dice);
+        plantar.setEnabled(humano && !pasado);
         plantar.setContentDescription(c.getString(R.string.juego_plantarse_a11y, p.total(YO)));
 
         boolean cerrada = fin || entre;
@@ -1021,6 +1029,7 @@ final class JuegoMesa extends ViewGroup {
      * falta, encoge su letra lo justo.
      */
     private void ajustarBarra(int w) {
+        if (fichaJustaEn >= 0 && fichaJustaEn != w) fichaJusta(-1);
         int libre = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
         datoRonda.measure(libre, libre);
         datoApuesta.measure(libre, libre);
@@ -1041,8 +1050,22 @@ final class JuegoMesa extends ViewGroup {
             }
         }
         float hueco = sitio - ui.px(respiros[0]) - ui.px(respiros[1]) - 2 * ui.px(rellenoAbandonar(respiros)) - 1;
+        if (texto * minimo / normal > hueco) {
+            // Ni con los respiros mas apretados y la letra a su minimo cabe (360 dp con la letra grande): antes de que
+            // "Abandonar" salga cortado encoge la ficha de la apuesta, si es ella la que manda en el ancho, y se ajusta
+            // de nuevo; y si ni asi, la letra baja hasta los mismos 10 dp que mide con la letra del sistema a su tamano
+            if (fichaJustaEn < 0 && cifraApuesta.getMeasuredWidth() >= datoApuesta.getMeasuredWidth()) {
+                fichaJusta(w);
+                ajustarBarra(w);
+                return;
+            }
+            minimo = Math.min(minimo, ABANDONAR_MIN_SP * dm.density);
+        }
         float px = normal;
         if (texto > hueco && texto > 0) px = Math.max(minimo, (float) Math.floor(px * hueco / texto * 2f) / 2f);
+        // El ancho del rotulo no baja en proporcion exacta con su letra (cada glifo redondea el suyo): se mide al tamano
+        // elegido y, si aun pasa del hueco, la letra baja de medio en medio px
+        for (pincel.setTextSize(px); px > minimo && Math.ceil(pincel.measureText(abandonar.getText().toString())) > hueco + 1; pincel.setTextSize(px)) px -= 0.5f;
         ((LinearLayout.LayoutParams) datoRonda.getLayoutParams()).leftMargin = ui.px(respiros[0]);
         ((LinearLayout.LayoutParams) datoApuesta.getLayoutParams()).leftMargin = ui.px(respiros[1]);
         // Dentro de la pastilla el rotulo lleva siempre el mismo aire (la pastilla no engorda donde sobra sitio); solo
@@ -1050,6 +1073,18 @@ final class JuegoMesa extends ViewGroup {
         int lado = ui.px(rellenoAbandonar(respiros));
         if (abandonar.getPaddingLeft() != lado) abandonar.setPadding(lado, abandonar.getPaddingTop(), lado, 0);
         if (abandonar.getTextSize() != px) abandonar.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px);
+    }
+
+    /** El ancho de mesa para el que la ficha de la apuesta va encogida (-1: va a su tamano). */
+    private int fichaJustaEn = -1;
+
+    /** Encoge la ficha de la apuesta para ese ancho de mesa (cifra de 13 dp y menos relleno) o, con -1, la devuelve a su tamano. */
+    private void fichaJusta(int w) {
+        boolean cambia = (fichaJustaEn >= 0) != (w >= 0);
+        fichaJustaEn = w;
+        if (!cambia) return;
+        cifraApuesta.alto(w >= 0 ? 13f : CIFRA_APUESTA_DP);
+        cifraApuesta.setPadding(ui.px(w >= 0 ? 6 : 10), ui.px(3), ui.px(w >= 0 ? 6 : 10), ui.px(3));
     }
 
     /** Deja el acceso del sonido como esta el sonido: su dibujo y lo que dice a un lector de pantalla. */
@@ -1158,6 +1193,19 @@ final class JuegoMesa extends ViewGroup {
         for (int j = 0; j < 2; j++) medir(acceso[j], rAcceso[j].width(), rAcceso[j].height());
 
         for (int j = 0; j < 2; j++) medir(panel[j], rPanel[j].width(), rPanel[j].height());
+        int lado48 = ui.px(48);
+        boolean esquina = pareados && panel[YO].esquinaLibre(c.getString(R.string.juego_turno_tu)) >= 2 * lado48 + ui.px(8 + 8);
+        for (int j = 0; j < 2; j++) acceso[j].enPanel(esquina);
+        if (esquina) {
+            // Con los paneles juntos no hay columna libre: los accesos van en la esquina de arriba a la derecha del panel
+            // del jugador (a la derecha de su nombre y de su senal de turno no lleva nada), uno junto al otro y con su
+            // cristal a 10 y 12 dp del borde
+            int xA = rPanel[YO].right - ui.px(8) - 2 * lado48, yA = rPanel[YO].top + ui.px(6);
+            for (int j = 0; j < 2; j++) {
+                rAcceso[j].set(xA + j * lado48, yA, xA + (j + 1) * lado48, yA + lado48);
+                medir(acceso[j], lado48, lado48);
+            }
+        }
         for (int i = 0; i < cartas.length; i++) medir(cartas[i], rCartas[i].width(), rCartas[i].height());
         rotulo(plantar, 16f, rPlantar.width());
         rotulo(terminar, 18f, rTerminar.width());
@@ -1348,6 +1396,13 @@ final class JuegoMesa extends ViewGroup {
         rPanel[EL].set(x + ancho - pw, y, x + ancho, y + panelH);
         y += panelH + g + sobra / 3;
         manoEnFila(x, y, ancho, mano);
+        // Los accesos, a los lados de la mano si queda sitio (en un panel tan pequeno no caben): el de las reglas a la
+        // izquierda y el del sonido a la derecha, a media altura de las cartas y con su cristal a ras de los paneles
+        int lado48 = ui.px(48), fuera = (lado48 - ui.px(JuegoAcceso.CRISTAL_DP)) / 2, yA = y + (mano - lado48) / 2;
+        if (rCartas[0].left - x >= lado48 && mano >= lado48 - 2 * fuera) {
+            rAcceso[JuegoAcceso.REGLAS].set(x - fuera, yA, x - fuera + lado48, yA + lado48);
+            rAcceso[JuegoAcceso.SONIDO].set(x + ancho + fuera - lado48, yA, x + ancho + fuera, yA + lado48);
+        }
         botonesEnFila(x, h - abajo - botonH, ancho, botonH, w);
         rCartel.set(x, barraH, x + ancho, h - abajo);        // pegado abajo; con muy poco alto, tapa parte de los paneles
         rSigno.set(x, barraH, x + ancho, h - abajo);
@@ -1457,9 +1512,15 @@ final class JuegoMesa extends ViewGroup {
         poner(manoRival, rMano);
         int verMano = rMano.isEmpty() ? INVISIBLE : VISIBLE;
         if (manoRival.getVisibility() != verMano) manoRival.setVisibility(verMano);
+        // Si la hoja de signo o el cartel llegan a tapar alguno, los dos se quitan mientras tanto: nunca asoman a medias
+        boolean tapados = false;
+        for (int j = 0; j < 2; j++) tapados |= (signo.getVisibility() == VISIBLE && Rect.intersects(rAcceso[j], rSigno))
+                || (cartel.getVisibility() == VISIBLE && Rect.intersects(rAcceso[j], rCartel));
         for (int j = 0; j < 2; j++) {
             poner(acceso[j], rAcceso[j]);
-            int ver = rAcceso[j].isEmpty() ? GONE : VISIBLE;      // sin columna no estan: ni se ven ni los ofrece un lector de pantalla
+            // Sin sitio no estan: ni se ven ni los ofrece un lector de pantalla. Y acabada la partida, el de las reglas
+            // tampoco: ya no hay mesa a la que volver y se perderia el cartel con los creditos
+            int ver = rAcceso[j].isEmpty() || tapados || (j == JuegoAcceso.REGLAS && p.terminada()) ? GONE : VISIBLE;
             if (acceso[j].getVisibility() != ver) acceso[j].setVisibility(ver);
         }
         int verTanteo = rTanteo.isEmpty() ? INVISIBLE : VISIBLE;

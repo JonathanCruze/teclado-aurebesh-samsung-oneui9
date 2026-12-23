@@ -54,6 +54,7 @@
     <string name="juego_titulo_ronda">Runde %1$d</string>
     <string name="juego_titulo_apuesta">Einsatz: %1$d Credits</string>
     <string name="juego_terminar">Zug beenden</string>
+    <string name="juego_rendir">Runde abgeben</string>
     <string name="juego_plantarse">Halten</string>
     <string name="juego_plantarse_a11y">Mit %1$d halten</string>
     <string name="juego_cancelar">Abbrechen</string>
@@ -86,12 +87,12 @@
     <string name="juego_ronda_empate">Runde unentschieden</string>
     <string name="juego_fin_ganada">Partie gewonnen!</string>
     <string name="juego_fin_perdida">Partie verloren</string>
-    <string name="juego_motivo_total_tu">Deine %1$d schlägt die %2$d.</string>
-    <string name="juego_motivo_total_rival">Der Gegner gewinnt mit %2$d gegen deine %3$d.</string>
-    <string name="juego_motivo_pasas">Du kommst mit %1$d über 20.</string>
-    <string name="juego_motivo_pasa">Der Gegner kommt mit %2$d über 20.</string>
-    <string name="juego_motivo_mesa_tu">Du füllst deinen Tisch, ohne dich zu überkaufen.</string>
-    <string name="juego_motivo_mesa_rival">Der Gegner füllt den Tisch, ohne sich zu überkaufen.</string>
+    <string name="juego_motivo_total_tu">Deine %1$d hat die %2$d geschlagen.</string>
+    <string name="juego_motivo_total_rival">Der Gegner hat mit %2$d gegen deine %3$d gewonnen.</string>
+    <string name="juego_motivo_pasas">Du bist mit %1$d über 20 gekommen.</string>
+    <string name="juego_motivo_pasa">Der Gegner ist mit %2$d über 20 gekommen.</string>
+    <string name="juego_motivo_mesa_tu">Du hast deinen Tisch gefüllt, ohne dich zu überkaufen.</string>
+    <string name="juego_motivo_mesa_rival">Der Gegner hat den Tisch gefüllt, ohne sich zu überkaufen.</string>
     <string name="juego_motivo_empate">Beide mit %1$d: Die Runde zählt für niemanden.</string>
     <string name="juego_motivo_abandono">Du hast die Partie aufgegeben.</string>
     <string name="juego_rondas_marcador">Runden: du %1$d · Gegner %3$d</string>
@@ -126,6 +127,8 @@
         <item quantity="other">Es fehlen %d Karten, damit das Deck vollständig ist.</item>
     </plurals>
     <string name="juego_mazo_guardado">Deck vollständig und gespeichert.</string>
+    <!-- Mazo completo y cartas fuera: como se cambia una por otra, dicho antes de que haga falta -->
+    <string name="juego_mazo_cambiar">Um eine weitere Karte hinzuzufügen, nimm zuerst eine aus dem Deck.</string>
     <string name="juego_mazo_quitar_a11y">%1$s, im Deck. Tippen, um sie zu entfernen.</string>
     <string name="juego_mazo_anadir_a11y">%1$s, nicht im Deck. Tippen, um sie hinzuzufügen.</string>
     <string name="juego_mazo_hueco_a11y">Leerer Platz</string>
@@ -142,13 +145,15 @@
     <string name="juego_reglas_3_t">Halten und überkaufen</string>
     <string name="juego_reglas_3">Wenn du hältst, behältst du deine Summe, und der Gegner spielt weiter, bis er hält oder sich überkauft. Bei genau 20 hältst du automatisch. Beendest du den Zug oder hältst du mit mehr als 20, verlierst du die Runde. Halten beide, gewinnt die höhere Summe.</string>
     <string name="juego_reglas_4_t">Der Tisch</string>
-    <string name="juego_reglas_4">Auf deinen Tisch passen 9 Karten: Füllst du ihn, ohne dich zu überkaufen, gewinnst du die Runde sofort. Die erste Runde beginnst du; danach beginnt, wer die vorige verloren hat, und nach einem Unentschieden, wer diese Runde nicht begonnen hat.</string>
+    <string name="juego_reglas_4">Auf deinen Tisch passen 9 Karten: Füllst du ihn, ohne dich zu überkaufen, gewinnst du die Runde sofort. Die erste Runde beginnst du; danach beginnt, wer die vorige verloren hat, und nach einem Unentschieden, wer diese Runde nicht begonnen hat. Ein Funkeln neben einer Summe zeigt, wer in der Runde vorn liegt.</string>
     <string name="juego_reglas_5_t">Handkarten</string>
     <string name="juego_reglas_5">Dein Seitendeck hat 10 Karten. Zu Beginn der Partie bekommst du 4 zufällige: Sie gelten für die ganze Partie, und jede lässt sich nur einmal spielen. Manche addieren (+), manche ziehen ab (−), und Wendekarten (±) tun, was du beim Ausspielen wählst. Bringt dich eine Handkarte auf genau 20, leuchtet ihr Rand.</string>
     <string name="juego_reglas_6_t">Der Laden</string>
     <string name="juego_reglas_6">Du beginnst mit zehn Pluskarten. Minus- und Wendekarten kaufst du im Laden (Minuskarten für %1$d Credits, Wendekarten für %2$d) und legst sie danach ins Deck.</string>
     <string name="juego_reglas_7_t">Einsätze und Gegner</string>
     <string name="juego_reglas_7">Du beginnst mit %1$d Credits. Vor jeder Partie setzt du 5, 10, 25, 50 oder 100: Gewinnst du, bekommst du noch einmal so viel; verlierst du oder gibst du auf, ist der Einsatz weg. Mit 5 und 10 spielst du gegen einen Lehrling, mit 25 und 50 gegen einen Veteranen, mit 100 gegen einen Meister.</string>
+    <string name="juego_reglas_8_t">Den Tisch lesen</string>
+    <string name="juego_reglas_8">Dein Feld ist das untere oder, wenn beide nebeneinanderliegen, das linke; das andere gehört dem Gegner. Die große Zahl ist die Summe jedes Spielers, und ein Funkeln daneben zeigt, wer vorn liegt. Die Punkte sind gewonnene Runden: Wer 3 füllt, gewinnt die Partie. Das Schild auf jedem Feld sagt, wie es steht: wer am Zug ist, hält, 20, über 20 oder überkauft. Die verdeckten Karten sind die, die der Gegner noch auf der Hand hat. Stehen neben deinem Feld ein „?“ und ein Lautsprecher, öffnet das erste diese Regeln, ohne die Partie zu verlassen, und der zweite schaltet den Ton ein oder aus. Verlässt du den Tisch mit dem Pfeil, wird die Partie gespeichert und du kannst sie fortsetzen.</string>
 
     <!-- Das Glas-Design: einzelne Beschriftungen, Marken am Tisch, Laden mit unterem Blatt und Kartenbeschreibungen -->
     <string name="juego_ronda">Runde</string>
@@ -217,6 +222,6 @@
     <string name="juego_chill_dormida">Der Tisch ist dunkel geworden. Tippe, um weiterzuspielen.</string>
     <string name="juego_chill_despierta">Der Tisch ist wieder da.</string>
     <string name="juego_chill_otra">Eine neue Partie beginnt.</string>
-    <string name="juego_reglas_8_t">Chill-Modus</string>
-    <string name="juego_reglas_8">Für eine Partie ohne Eile vor dem Schlafen. Es gibt keinen Einsatz: Du gewinnst und verlierst keine Credits, und die Partien zählen nicht als gewonnen oder verloren. Der Bildschirm ist dunkel und warm, Runden und Partien laufen von selbst weiter, und wenn du nicht mehr tippst, wird der Tisch langsam dunkel; ein Tippen holt ihn zurück. Der Ton ist aus und klingt, wenn du ihn einschaltest, sehr leise. Ein- und ausgeschaltet wird er auf der Startseite des Spiels.</string>
+    <string name="juego_reglas_9_t">Chill-Modus</string>
+    <string name="juego_reglas_9">Für eine Partie ohne Eile vor dem Schlafen. Es gibt keinen Einsatz: Du gewinnst und verlierst keine Credits, und die Partien zählen nicht als gewonnen oder verloren. Der Bildschirm ist dunkel und warm, Runden und Partien laufen von selbst weiter, und wenn du nicht mehr tippst, wird der Tisch langsam dunkel; ein Tippen holt ihn zurück. Der Ton ist aus und klingt, wenn du ihn einschaltest, sehr leise. Ein- und ausgeschaltet wird er auf der Startseite des Spiels.</string>
 </resources>
