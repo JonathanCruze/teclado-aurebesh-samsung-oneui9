@@ -1014,6 +1014,8 @@ final class JuegoTablero extends View {
                 lleno.setColor(k.malLleno);
                 cv.drawRoundRect(donde, radio, radio, lleno);
                 encima = k.sobreMal;
+                // (en el modo chill el relleno es vino hondo, casi como el panel: su canto, del color de aviso, lo recorta)
+                if (k.calma) k.anillo(cv, donde, radio, k.mal, Math.max(1f, 1.5f * ui.dp));
                 break;
             case SOBRE:
                 // Mas de 20 pero aun puede salvarse: sin relleno, el aviso escrito dentro de un aro de su color
