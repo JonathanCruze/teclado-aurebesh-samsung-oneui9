@@ -27,7 +27,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
- * La tienda (compra con confirmacion, saldo a la vista, sin saldo no se compra y se dice cuanto falta), el editor
+ * La tienda (compra por la hoja inferior, saldo a la vista, sin saldo no se compra y se dice cuanto falta), el editor
  * del mazo (quitar y anadir tocando, contador, guardado solo con diez cartas, aviso al salir con el mazo incompleto,
  * la edicion sobrevive al giro) y el boton escondido de los ajustes (mantener pulsada la version en Ayuda > Acerca
  * de: actua solo con menos de 5 creditos, sin pista visible).
@@ -85,36 +85,60 @@ public class JuegoTiendaMazoTest {
         for (int i = 0; i < 12; i++) {
             assertEquals(i < 6 ? JuegoCarta.NEGATIVA : JuegoCarta.DOBLE, t.enVenta.get(i).tipo);
             assertEquals(i % 6 + 1, t.enVenta.get(i).valor);
-            assertEquals(app.getString(R.string.juego_tienda_tienes, 0), t.tienes.get(i).getText().toString());
+            assertEquals("sin ninguna, no hay insignia", View.GONE, t.insignias.get(i).getVisibility());
+            assertEquals("cada carta, con su precio", String.valueOf(JuegoBanco.PRECIO_CARTA), t.precios.get(i).getText().toString());
             assertFalse("con saldo, las cartas no estan apagadas", t.cartas.get(i).apagada());
         }
-        assertEquals("el saldo, a la vista", app.getString(R.string.juego_tienda_saldo, 250), t.saldo.getText().toString());
+        assertEquals("el saldo, a la vista", "250", t.saldo.getText().toString());
         assertTrue(JuegoVistaArnes.hayTexto(juego, String.valueOf(JuegoBanco.PRECIO_CARTA)));
+        assertFalse("con saldo no se invita a jugar", JuegoVistaArnes.visible(t.aJugar));
         float dp = a.getResources().getDisplayMetrics().density;
         for (JuegoCartaView v : t.cartas) {
             assertTrue(v.getWidth() >= Math.round(48 * dp) && v.getHeight() >= Math.round(48 * dp));
             assertNotNull(v.getContentDescription());
         }
 
-        // Tocar la carta -3: confirmacion breve que dice cuanto queda; cancelar no compra
+        // Tocar la carta -3 abre la hoja inferior (no un dialogo): la carta, lo que hace, el precio y lo que queda
+        assertFalse(t.hojaAbierta());
         t.cartas.get(2).performClick();
-        AlertDialog d = dialogo();
-        assertNotNull(d);
-        d.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+        JuegoVistaArnes.pasar(400);
+        assertNull("la compra va por la hoja, no por un dialogo", dialogo());
+        assertTrue(t.hojaAbierta());
+        assertEquals(JuegoCarta.negativa(3), t.hojaDe());
+        assertEquals(JuegoCarta.negativa(3), t.hojaCarta.carta());
+        assertEquals("Resta 3", t.hojaTitulo.getText().toString());
+        assertEquals(app.getString(R.string.juego_tienda_hace_resta, 3), t.hojaHace.getText().toString());
+        assertEquals("120", t.hojaPrecio.getText().toString());
+        assertEquals("130", t.hojaQueda.getText().toString());
+        assertTrue(JuegoVistaArnes.visible(t.hojaComprar) && JuegoVistaArnes.visible(t.hojaCancelar));
+        assertTrue("la hoja va abajo", t.hoja.getBottom() > t.velo.getHeight() * 0.8f && t.hoja.getTop() > t.velo.getHeight() * 0.4f);
+        assertTrue(t.hojaComprar.getHeight() >= Math.round(48 * dp) && t.hojaCancelar.getHeight() >= Math.round(48 * dp));
+        // Cancelar no compra
+        t.hojaCancelar.performClick();
         JuegoVistaArnes.idle();
+        assertFalse(t.hojaAbierta());
         assertEquals(250, JuegoBanco.creditos(app));
         assertEquals(0, JuegoBanco.copias(app, JuegoCarta.negativa(3)));
-
-        // Confirmar: 120 menos, una carta mas, y el aviso de ponerla en el mazo
+        // Atras cierra la hoja, no la tienda
         t.cartas.get(2).performClick();
-        d = dialogo();
-        assertNotNull(d);
-        d.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
-        JuegoVistaArnes.idle();
+        assertTrue(t.hojaAbierta());
+        a.onBackPressed();
+        assertFalse(t.hojaAbierta());
+        assertEquals(JuegoPantalla.TIENDA, juego.pantalla());
+        assertEquals(250, JuegoBanco.creditos(app));
+
+        // Comprar: 120 menos, una carta mas, la insignia sube y el aviso de ponerla en el mazo
+        t.cartas.get(2).performClick();
+        assertTrue(t.hojaAbierta());
+        t.hojaComprar.performClick();
+        JuegoVistaArnes.pasar(1200);                     // el saldo baja contando
+        assertFalse(t.hojaAbierta());
         assertEquals(130, JuegoBanco.creditos(app));
         assertEquals(1, JuegoBanco.copias(app, JuegoCarta.negativa(3)));
-        assertEquals(app.getString(R.string.juego_tienda_saldo, 130), t.saldo.getText().toString());
-        assertEquals(app.getString(R.string.juego_tienda_tienes, 1), t.tienes.get(2).getText().toString());
+        assertEquals("130", t.saldo.getText().toString());
+        assertEquals(View.VISIBLE, t.insignias.get(2).getVisibility());
+        assertEquals("\u00d71", t.insignias.get(2).getText().toString());
+        assertEquals(View.GONE, t.insignias.get(3).getVisibility());
         assertEquals(View.VISIBLE, t.nota.getVisibility());
         assertEquals(app.getString(R.string.juego_tienda_comprada, "\u22123"), t.nota.getText().toString());
         assertEquals(View.VISIBLE, t.irMazo.getVisibility());
@@ -122,16 +146,34 @@ public class JuegoTiendaMazoTest {
 
         // Otra igual (una doble): se pueden tener repetidas... pero ya solo queda para una
         t.cartas.get(9).performClick();                  // ±4
-        dialogo().getButton(AlertDialog.BUTTON_POSITIVE).performClick();
-        JuegoVistaArnes.idle();
+        assertEquals("Doble 4", t.hojaTitulo.getText().toString());
+        assertEquals(app.getString(R.string.juego_tienda_hace_doble, 4), t.hojaHace.getText().toString());
+        assertEquals("10", t.hojaQueda.getText().toString());
+        t.hojaComprar.performClick();
+        JuegoVistaArnes.pasar(1200);
         assertEquals(10, JuegoBanco.creditos(app));
         assertEquals(1, JuegoBanco.copias(app, JuegoCarta.doble(4)));
+        assertEquals("10", t.saldo.getText().toString());
+        assertEquals("\u00d71", t.insignias.get(9).getText().toString());
         assertTrue("sin saldo para otra, las cartas se apagan", t.cartas.get(0).apagada());
+        // Otra compra igual: la insignia cuenta dos
+        creditos(130);
+        juego.mostrar(JuegoPantalla.TIENDA);
+        JuegoVistaArnes.disponer(a);
+        t = juego.tienda;
+        t.cartas.get(9).performClick();
+        assertEquals("\u00d71", t.hojaTienes.getText().toString());
+        t.hojaComprar.performClick();
+        JuegoVistaArnes.pasar(1200);
+        assertEquals("\u00d72", t.insignias.get(9).getText().toString());
+        assertEquals(2, JuegoBanco.copias(app, JuegoCarta.doble(4)));
+        assertEquals(View.VISIBLE, t.irMazo.getVisibility());
 
-        // El enlace lleva al mazo, donde esperan fuera las dos compradas
+        // El acceso a "Mi mazo" lleva al mazo, donde esperan fuera las tres compradas
+        assertEquals(app.getString(R.string.juego_tienda_mi_mazo), t.irMazo.getText().toString());
         t.irMazo.performClick();
         assertEquals(JuegoPantalla.MAZO, juego.pantalla());
-        assertEquals(2, juego.mazo.vistasFuera.size());
+        assertEquals(3, juego.mazo.vistasFuera.size());
     }
 
     @Test
@@ -143,8 +185,12 @@ public class JuegoTiendaMazoTest {
         for (JuegoCartaView v : t.cartas) assertTrue(v.apagada());
         assertEquals("ya de entrada dice cuanto falta", app.getString(R.string.juego_tienda_faltan, 20), t.nota.getText().toString());
         assertEquals(View.VISIBLE, t.nota.getVisibility());
+        assertEquals("todas con su precio, apagado", "120", t.precios.get(0).getText().toString());
+        assertFalse(t.precios.get(0).isEnabled());
+        assertTrue("sin saldo para ninguna, se invita a jugar", JuegoVistaArnes.visible(t.invitacion) && JuegoVistaArnes.visible(t.aJugar));
         t.cartas.get(7).performClick();
         assertNull("sin saldo no hay ni confirmacion", dialogo());
+        assertFalse("ni hoja de compra", t.hojaAbierta());
         assertEquals(100, JuegoBanco.creditos(app));
         assertTrue(JuegoBanco.compradas(app).isEmpty());
         assertEquals(app.getString(R.string.juego_tienda_faltan, 20), t.nota.getText().toString());
@@ -153,6 +199,11 @@ public class JuegoTiendaMazoTest {
         a.onBackPressed();
         assertEquals(JuegoPantalla.VESTIBULO, juego.pantalla());
         assertEquals(JuegoPaginador.JUEGO, JuegoVistaArnes.paginador(a).pagina());
+        // Y el boton de la invitacion tambien lleva a jugar
+        juego.mostrar(JuegoPantalla.TIENDA);
+        juego.tienda.aJugar.performClick();
+        assertEquals(JuegoPantalla.VESTIBULO, juego.pantalla());
+        assertNotNull(juego.jugar);
     }
 
     // ------------------------------------------------------------------ mazo

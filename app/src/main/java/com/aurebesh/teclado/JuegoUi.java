@@ -3,13 +3,12 @@ package com.aurebesh.teclado;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.Path;
-import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -20,16 +19,13 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * Las piezas comunes de las pantallas del juego: los colores (todos salen de la {@link AppPalette} del tema del
- * teclado), las medidas, las fabricas de textos y botones y el dibujo de las cartas.
+ * Las piezas comunes de las pantallas del juego: las medidas, las fabricas de textos, paneles, botones y numeros, y
+ * el acceso al cristal ({@link JuegoCristal}, en {@link #k}), que es quien decide colores, radios y pinceles y quien
+ * pinta las cartas. Todo sale de la {@link AppPalette} del tema del teclado.
  *
- * <p><b>Las cartas son teclas.</b> Una carta se dibuja como una tecla grande del tema en uso: la cara es el color de
- * la tecla, con el canto del tema si lo tiene (Datapad, Templo Sith, Contraste) y su sombra si la lleva. Lo unico
- * que no sale del tema son los dos tonos que distinguen las cartas de mano, azul para las que suman y rojo para las
- * que restan, y aun esos se corrigen contra la cara de la carta para dar siempre 3:1. La carta doble lleva los dos.
- * Las cartas del mazo principal van sin color, solo con una banda de la tinta del tema.
- *
- * <p>Cada carta ensena su valor grande en cifras normales y, debajo y pequeno, el mismo valor en Aurebesh.
+ * <p>Los numeros que se ensenan solos (saldo, precios, apuestas, ronda, contadores) van en las cifras Aurebesh de
+ * la app, con {@link JuegoCifra}; los que van dentro de una frase, en letra normal. La cifra normal de ayuda bajo
+ * el valor de las cartas sigue al ajuste "letras de ayuda" del teclado ({@link #ayuda}).
  */
 final class JuegoUi {
 
@@ -37,87 +33,39 @@ final class JuegoUi {
     static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
 
     /** Tipo de dibujo de una carta del mazo principal (las de mano usan {@link JuegoCarta#tipo}). */
-    static final int PRINCIPAL = -1;
+    static final int PRINCIPAL = JuegoCristal.NEUTRA;
     /** Proporcion de una carta: ancho / alto. */
-    static final float PROPORCION = 5f / 7f;
-
-    private static final int AZUL = 0xFF2F7FE6;
-    private static final int ROJO = 0xFFE0454B;
+    static final float PROPORCION = JuegoCristal.PROPORCION;
 
     final Context c;
     final AppPalette pal;
     final float dp;
     final Typeface medio;
     final Typeface negrita;
+    /** El cristal: colores, radios, pinceles y el dibujo de las cartas. */
+    final JuegoCristal k;
+    /** Px que las laminas con sombra dejan libres abajo (0 si el tema no lleva sombra). */
+    final int sombraPx;
 
-    // Sobre el fondo de la ventana
+    // Para el marcador de pagina, que flota tambien sobre la pagina de ajustes: colores lisos del tema
     final int fondo;
-    final int tinta;             // texto principal sobre el fondo
-    final int tenue;             // texto secundario sobre el fondo
+    final int tinta;
     final int acentoFondo;       // el acento como tinta sobre el fondo (>= 3:1)
-    final int acentoTextoFondo;  // el acento como texto sobre el fondo (>= 4,5:1)
-    final int malFondo;          // rojo de aviso como texto sobre el fondo (>= 4,5:1)
-    final int zona;              // relleno del tablero de cada jugador
-    final int zonaCanto;
-    final int hueco;             // hueco vacio de la mesa
-    final int huecoCanto;
 
-    // La carta
-    final int cara;
-    final int caraTinta;
-    final int caraTenue;
-    final int caraCanto;
-    final float caraCantoPx;
-    final int banda;             // banda de las cartas del mazo principal
-    final int mas, menos;        // bandas de las cartas que suman y que restan
-    final int masTexto, menosTexto;   // los mismos tonos como texto sobre la tarjeta (>= 4,5:1)
-    final int dorso;
-    final int dorsoMarca;
-    final int sombra;            // 0 = el tema no lleva sombra bajo la tecla
-
-    private final Paint relleno = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint trazo = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint cifra = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint glifo = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Path recorte = new Path();
-    private final RectF caja = new RectF();
+    private boolean ayuda;
 
     JuegoUi(Context c, AppPalette pal) {
         this.c = c;
         this.pal = pal;
         dp = c.getResources().getDisplayMetrics().density;
-        medio = Typeface.create("sans-serif-medium", Typeface.NORMAL);
-        negrita = Typeface.create("sans-serif", Typeface.BOLD);
-
+        k = new JuegoCristal(pal, dp);
+        medio = k.medio;
+        negrita = k.negrita;
+        sombraPx = k.sombra != 0 ? Math.round(3f * dp) : 0;
         fondo = pal.bg;
         tinta = pal.onBg;
-        tenue = pal.onBgSecondary;
         acentoFondo = AppPalette.toward(pal.accent, pal.onBg, 3.0, pal.bg);
-        acentoTextoFondo = AppPalette.toward(pal.accent, pal.onBg, 4.5, pal.bg);
-        malFondo = AppPalette.toward(ROJO, pal.onBg, 4.5, pal.bg);
-        zona = AppPalette.blend(pal.bg, pal.onBg, 0.045f);
-        zonaCanto = AppPalette.blend(pal.bg, pal.onBg, 0.16f);
-        hueco = AppPalette.blend(pal.bg, pal.onBg, 0.09f);
-        huecoCanto = AppPalette.blend(pal.bg, pal.onBg, 0.22f);
-
-        cara = pal.card;
-        caraTinta = pal.text;
-        caraTenue = pal.secondary;
-        // Sin canto en el tema, una linea fina de tinta rebajada recorta la carta sobre el fondo
-        caraCanto = pal.cardStroke != 0 ? pal.cardStroke : AppPalette.blend(pal.card, pal.text, 0.24f);
-        caraCantoPx = Math.max(1f, (pal.cardStroke != 0 ? Math.max(1f, pal.cardStrokeDp) : 1f) * dp);
-        banda = AppPalette.blend(pal.card, pal.text, 0.20f);
-        mas = AppPalette.toward(AZUL, pal.text, 3.0, pal.card);
-        menos = AppPalette.toward(ROJO, pal.text, 3.0, pal.card);
-        masTexto = AppPalette.toward(AZUL, pal.text, 4.5, pal.card);
-        menosTexto = AppPalette.toward(ROJO, pal.text, 4.5, pal.card);
-        dorso = pal.surface2;
-        dorsoMarca = pal.accentInk;
-        sombra = pal.theme.shadow ? AppPalette.blend(pal.bg, 0xFF000000, 0.22f) : 0;
-
-        trazo.setStyle(Paint.Style.STROKE);
-        cifra.setTypeface(negrita);
-        cifra.setTextAlign(Paint.Align.CENTER);
+        leerAyuda();
     }
 
     int px(float dps) { return Math.round(dps * dp); }
@@ -127,152 +75,44 @@ final class JuegoUi {
         return ValueAnimator.areAnimatorsEnabled();
     }
 
+    /** True si las cartas ensenan, bajo la cifra Aurebesh, la cifra normal: el ajuste "letras de ayuda" del teclado. */
+    boolean ayuda() { return ayuda; }
+
+    /** Vuelve a leer el ajuste del teclado. Devuelve si ha cambiado. */
+    boolean leerAyuda() {
+        boolean ahora = Prefs.hintModeInt(c) != 0;
+        boolean cambia = ahora != ayuda;
+        ayuda = ahora;
+        return cambia;
+    }
+
     // ------------------------------------------------------------------ rotulos de carta
 
-    /** El rotulo de una carta de mano: "+3", "−2" o "±4" (con el signo menos tipografico). */
+    /** El signo de una carta de mano: "+", "−" (el menos tipografico) o "±". */
+    static String signo(JuegoCarta carta) {
+        return carta.tipo == JuegoCarta.POSITIVA ? "+" : carta.tipo == JuegoCarta.NEGATIVA ? "\u2212" : "\u00b1";
+    }
+
+    /** El rotulo de una carta de mano en cifras normales, para frases y avisos: "+3", "−2" o "±4". */
     static String rotulo(JuegoCarta carta) {
-        String signo = carta.tipo == JuegoCarta.POSITIVA ? "+" : carta.tipo == JuegoCarta.NEGATIVA ? "\u2212" : "\u00b1";
-        return signo + carta.valor;
+        return signo(carta) + carta.valor;
     }
 
-    /** El rotulo de una carta ya en la mesa: la cifra sola si vino del mazo principal, con su signo si es de mano. */
-    static String rotuloMesa(int valor, JuegoCarta carta) {
-        if (carta == null) return String.valueOf(valor);
-        return (valor < 0 ? "\u2212" : "+") + Math.abs(valor);
+    /** El signo de una carta ya en la mesa: ninguno si vino del mazo principal; "+" o "−" si salio de una mano. */
+    static String signoMesa(int valor, JuegoCarta carta) {
+        if (carta == null) return "";
+        return valor < 0 ? "\u2212" : "+";
     }
 
-    // ------------------------------------------------------------------ dibujo de cartas
-
-    /**
-     * Dibuja una carta boca arriba en {@code r}: cara de tecla, banda arriba y abajo segun {@code tipo}
-     * ({@link #PRINCIPAL} o un tipo de {@link JuegoCarta}), el rotulo grande y, debajo, el mismo rotulo en Aurebesh.
-     */
-    void carta(Canvas cv, RectF r, int tipo, String rotulo) {
-        float w = r.width(), h = r.height();
-        float radio = Math.min(w, h) * 0.11f;
-        if (sombra != 0) {
-            relleno.setColor(sombra);
-            caja.set(r.left, r.top + Math.max(1f, dp), r.right, r.bottom + Math.max(1.5f, 1.5f * dp));
-            cv.drawRoundRect(caja, radio, radio, relleno);
-        }
-        relleno.setColor(cara);
-        cv.drawRoundRect(r, radio, radio, relleno);
-
-        // Bandas, recortadas a la forma de la carta
-        float alto = h * 0.12f;
-        int arriba = tipo == PRINCIPAL ? banda : tipo == JuegoCarta.NEGATIVA ? menos : mas;
-        int abajo = tipo == PRINCIPAL ? banda : tipo == JuegoCarta.POSITIVA ? mas : menos;
-        int guardado = cv.save();
-        recorte.reset();
-        recorte.addRoundRect(r, radio, radio, Path.Direction.CW);
-        cv.clipPath(recorte);
-        relleno.setColor(arriba);
-        cv.drawRect(r.left, r.top, r.right, r.top + alto, relleno);
-        relleno.setColor(abajo);
-        cv.drawRect(r.left, r.bottom - alto, r.right, r.bottom, relleno);
-        cv.restoreToCount(guardado);
-
-        trazo.setColor(caraCanto);
-        trazo.setStrokeWidth(caraCantoPx);
-        float medioCanto = caraCantoPx / 2f;
-        caja.set(r.left + medioCanto, r.top + medioCanto, r.right - medioCanto, r.bottom - medioCanto);
-        cv.drawRoundRect(caja, radio, radio, trazo);
-
-        // Rotulo grande en cifras normales
-        float tam = h * 0.33f;
-        cifra.setTextSize(tam);
-        float ancho = cifra.measureText(rotulo);
-        float max = w * 0.84f;
-        if (ancho > max) {
-            tam *= max / ancho;
-            cifra.setTextSize(tam);
-        }
-        cifra.setColor(caraTinta);
-        Paint.FontMetrics fm = cifra.getFontMetrics();
-        float cy = r.top + h * 0.455f;
-        cv.drawText(rotulo, r.centerX(), cy - (fm.ascent + fm.descent) / 2f, cifra);
-
-        // El mismo rotulo en Aurebesh, pequeno
-        aurebesh(cv, rotulo, r.centerX(), r.top + h * 0.735f, Math.max(4f, h * 0.085f), w * 0.7f, caraTenue);
-    }
-
-    /** Dibuja un texto corto en Aurebesh centrado en (cx, cy) con ese alto de letra, encogido si no cabe en maxW. */
-    void aurebesh(Canvas cv, String texto, float cx, float cy, float alto, float maxW, int color) {
-        float unidades = 0;
-        int n = texto.length();
-        String[] claves = new String[n];
-        for (int i = 0; i < n; i++) {
-            char ch = texto.charAt(i);
-            String k = ch == '\u2212' ? "-" : String.valueOf(ch);
-            claves[i] = Glyphs.has(k) ? k : null;
-            if (claves[i] != null) unidades += Glyphs.advance(k);
-        }
-        if (unidades <= 0) return;
-        float anchoPx = unidades * alto / 10f;
-        if (anchoPx > maxW) {
-            alto *= maxW / anchoPx;
-            anchoPx = maxW;
-        }
-        glifo.setColor(color);
-        float x = cx - anchoPx / 2f;
-        for (int i = 0; i < n; i++) {
-            if (claves[i] == null) continue;
-            Glyphs.draw(cv, claves[i], x + Glyphs.lsb(claves[i]) * alto / 10f, cy - alto / 2f, alto, glifo);
-            x += Glyphs.advance(claves[i]) * alto / 10f;
-        }
-    }
-
-    /** Dibuja una carta boca abajo (las de la mano del rival). */
-    void dorso(Canvas cv, RectF r) {
-        float w = r.width(), h = r.height();
-        float radio = Math.min(w, h) * 0.11f;
-        relleno.setColor(dorso);
-        cv.drawRoundRect(r, radio, radio, relleno);
-        trazo.setColor(caraCanto);
-        trazo.setStrokeWidth(Math.min(caraCantoPx, Math.max(1f, w * 0.06f)));
-        cv.drawRoundRect(r, radio, radio, trazo);
-        float m = w * 0.2f;
-        if (w >= 10 * dp) {
-            trazo.setColor(dorsoMarca);
-            trazo.setStrokeWidth(Math.max(1f, w * 0.045f));
-            caja.set(r.left + m, r.top + m, r.right - m, r.bottom - m);
-            cv.drawRoundRect(caja, radio * 0.5f, radio * 0.5f, trazo);
-        }
-        float d = w * 0.16f;
-        recorte.reset();
-        recorte.moveTo(r.centerX(), r.centerY() - d);
-        recorte.lineTo(r.centerX() + d, r.centerY());
-        recorte.lineTo(r.centerX(), r.centerY() + d);
-        recorte.lineTo(r.centerX() - d, r.centerY());
-        recorte.close();
-        relleno.setColor(dorsoMarca);
-        cv.drawPath(recorte, relleno);
-    }
-
-    /** Dibuja un hueco vacio: donde ira una carta de la mesa, o una carta de mano ya gastada. */
-    void hueco(Canvas cv, RectF r) {
-        float radio = Math.min(r.width(), r.height()) * 0.11f;
-        relleno.setColor(hueco);
-        cv.drawRoundRect(r, radio, radio, relleno);
-        trazo.setColor(huecoCanto);
-        trazo.setStrokeWidth(Math.max(1f, dp));
-        float m = Math.max(0.5f, dp / 2f);
-        caja.set(r.left + m, r.top + m, r.right - m, r.bottom - m);
-        cv.drawRoundRect(caja, radio, radio, trazo);
-    }
-
-    /** Anillo de seleccion alrededor de una carta, por fuera de {@code r}. */
-    void anillo(Canvas cv, RectF r, int color, float grosor) {
-        float radio = Math.min(r.width(), r.height()) * 0.11f + grosor;
-        trazo.setColor(color);
-        trazo.setStrokeWidth(grosor);
-        caja.set(r.left - grosor / 2f, r.top - grosor / 2f, r.right + grosor / 2f, r.bottom + grosor / 2f);
-        cv.drawRoundRect(caja, radio, radio, trazo);
+    /** El color de una carta ya en la mesa: neutra si vino del mazo principal; si no, azul si suma y roja si resta. */
+    static int tipoMesa(int valor, JuegoCarta carta) {
+        if (carta == null) return PRINCIPAL;
+        return valor < 0 ? JuegoCarta.NEGATIVA : JuegoCarta.POSITIVA;
     }
 
     // ------------------------------------------------------------------ fabricas de vistas
 
-    /** Texto sobre el fondo o sobre una tarjeta: tamano en sp, color e interlineado de la app. */
+    /** Texto: tamano en sp, color e interlineado de la app. */
     TextView texto(CharSequence s, float sp, int color, boolean fuerte) {
         TextView t = new TextView(c);
         t.setText(s);
@@ -281,6 +121,22 @@ final class JuegoUi {
         if (fuerte) t.setTypeface(medio);
         t.setLineSpacing(0, 1.2f);
         return t;
+    }
+
+    /** Rotulo pequeno en mayusculas espaciadas: el nombre de un dato o de una seccion. */
+    TextView etiqueta(CharSequence s) {
+        TextView t = texto(s, 11.5f, k.tenue, true);
+        t.setAllCaps(true);
+        t.setLetterSpacing(0.08f);
+        t.setMaxLines(1);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        t.setLineSpacing(0, 1f);
+        return t;
+    }
+
+    /** Un numero suelto en cifras Aurebesh de ese alto visible. */
+    JuegoCifra cifra(float altoDp, int color) {
+        return new JuegoCifra(this, altoDp, color);
     }
 
     LinearLayout columna() {
@@ -296,11 +152,33 @@ final class JuegoUi {
         return l;
     }
 
-    /** Columna con fondo de tarjeta del tema (esquina de 16 dp y su canto si lo tiene). */
-    LinearLayout tarjeta() {
+    /** Un dato: su nombre en pequeno y, debajo, el numero en Aurebesh. Se lee entero: "nombre: numero". */
+    LinearLayout dato(CharSequence nombre, JuegoCifra numero, int gravedad) {
         LinearLayout l = columna();
-        l.setBackground(pal.cardDrawable(px(16), dp));
+        l.setGravity(gravedad);
+        TextView n = etiqueta(nombre);
+        n.setGravity(gravedad);
+        l.addView(n, new LinearLayout.LayoutParams(WRAP, WRAP));
+        numero.alinear(gravedad);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(WRAP, WRAP);
+        lp.topMargin = px(5);
+        l.addView(numero, lp);
+        numero.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        n.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        l.setFocusable(true);
         return l;
+    }
+
+    /** Panel de cristal: columna con esquina de 20 dp, canto, brillo y sombra blanda. */
+    LinearLayout panel() {
+        LinearLayout l = columna();
+        l.setBackground(k.vidrio(px(20), k.panel, true));
+        return l;
+    }
+
+    /** Relleno interior de una vista con fondo de cristal con sombra, en dp: abajo se anade el sitio de la sombra. */
+    void dentro(View v, int izq, int arriba, int der, int abajo) {
+        v.setPadding(px(izq), px(arriba), px(der), px(abajo) + sombraPx);
     }
 
     LinearLayout.LayoutParams bloque(int arribaDp) {
@@ -309,7 +187,7 @@ final class JuegoUi {
         return p;
     }
 
-    /** Boton de 52 dp de alto: principal (relleno de acento) o secundario (superficie del tema). */
+    /** Boton de cristal de 52 dp de alto: principal (tenido con el acento) o secundario (cristal neutro). */
     Button boton(CharSequence rotulo, boolean principal) {
         Button b = new Button(c);
         b.setAllCaps(false);
@@ -320,8 +198,8 @@ final class JuegoUi {
         b.setMinHeight(0);
         b.setMinWidth(0);
         b.setMinimumWidth(0);
-        b.setMinimumHeight(px(52));
-        b.setPadding(px(14), 0, px(14), 0);
+        b.setMinimumHeight(px(52) + sombraPx);
+        b.setPadding(px(14), 0, px(14), sombraPx);
         b.setMaxLines(2);
         vestir(b, principal);
         return b;
@@ -329,14 +207,19 @@ final class JuegoUi {
 
     /** Colores de un boton segun sea principal o secundario; apagado se ve rebajado. */
     void vestir(Button b, boolean principal) {
-        int base = principal ? pal.accent : pal.surface2;
-        int encima = principal ? pal.onAccent : pal.text;
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(px(14));
+        int encima = principal ? k.sobreRelleno : k.tintaCarta(JuegoCristal.NEUTRA);
+        b.setBackground(conOnda(k.vidrio(px(16), principal ? k.relleno : k.cartaNeutra, true), px(16)));
         int[][] estados = {{-android.R.attr.state_enabled}, {}};
-        bg.setColor(new ColorStateList(estados, new int[]{AppPalette.blend(pal.bg, base, 0.35f), base}));
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(principal ? AppPalette.alpha(pal.onAccent, 0x33) : pal.ripple), bg, null));
-        b.setTextColor(new ColorStateList(estados, new int[]{AppPalette.blend(AppPalette.blend(pal.bg, base, 0.35f), encima, 0.55f), encima}));
+        b.setTextColor(new ColorStateList(estados, new int[]{AppPalette.alpha(principal || k.contraste ? encima : k.tinta, 0x73), encima}));
+    }
+
+    /** El cristal con la onda de pulsacion del tema encima, recortada a su forma. */
+    Drawable conOnda(JuegoCristal.Vidrio v, float radioPx) {
+        GradientDrawable forma = new GradientDrawable();
+        forma.setColor(0xFFFFFFFF);
+        forma.setCornerRadius(radioPx);
+        Drawable mascara = v.sombraPx() > 0 ? new InsetDrawable(forma, 0, 0, 0, v.sombraPx()) : forma;
+        return new RippleDrawable(ColorStateList.valueOf(pal.ripple), v, mascara);
     }
 
     /** Onda de pulsacion del tema sobre un fondo de ese color con esa esquina. */
@@ -348,6 +231,33 @@ final class JuegoUi {
         mascara.setColor(0xFFFFFFFF);
         mascara.setCornerRadius(radioPx);
         return new RippleDrawable(ColorStateList.valueOf(pal.ripple), contenido, mascara);
+    }
+
+    /** Enlace de texto con el acento, de 48 dp de alto como poco: una accion secundaria. */
+    TextView enlace(CharSequence s) {
+        TextView t = texto(s, 15, k.acento, true);
+        t.setGravity(Gravity.CENTER);
+        t.setMinHeight(px(48));
+        t.setMinWidth(px(48));
+        t.setPadding(px(12), 0, px(12), 0);
+        t.setBackground(onda(0x00000000, px(14)));
+        comoBoton(t);
+        return t;
+    }
+
+    /** Pastilla pequena de cristal (precio, insignia): fondo redondeado sin sombra. */
+    Drawable pastilla(int capa) {
+        return k.vidrio(px(999), capa, false);
+    }
+
+    /**
+     * Los toques que caen en esa vista se quedan en ella (no llegan a lo de debajo) sin convertirla en "pulsable":
+     * un fondo, una hoja o un cartel no son botones, y un lector de pantalla no debe ofrecerlos como tales.
+     */
+    static void pararToques(View v) {
+        v.setOnTouchListener(new View.OnTouchListener() {
+            @Override public boolean onTouch(View x, android.view.MotionEvent e) { return true; }
+        });
     }
 
     /** Hace que los lectores de pantalla lean la vista como un boton. */

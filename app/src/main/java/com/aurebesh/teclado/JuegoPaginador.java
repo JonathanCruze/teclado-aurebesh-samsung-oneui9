@@ -92,11 +92,13 @@ final class JuegoPaginador extends ViewGroup {
         @Override public void onActivityResumed(Activity a) {
             if (a != actividad) return;
             reanudada = true;
+            marcador.enSegundoPlano(false);
             if (juego != null && pagina == JUEGO) juego.alMostrar();
         }
         @Override public void onActivityPaused(Activity a) {
             if (a != actividad) return;
             reanudada = false;
+            marcador.enSegundoPlano(true);          // el aviso del marcador no late sin nadie mirando
             if (juego != null) juego.alOcultar();   // la partida ya esta guardada paso a paso: solo se paran los relojes
         }
         @Override public void onActivityStopped(Activity a) {}

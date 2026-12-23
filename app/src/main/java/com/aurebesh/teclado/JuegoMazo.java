@@ -11,8 +11,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * El editor del mazo lateral: arriba las cartas elegidas (diez huecos, con el contador "n/10") y debajo el resto de
- * la coleccion. Tocar una carta del mazo la saca; tocar una de fuera la mete, si queda hueco. Cada vez que el mazo
+ * El editor del mazo lateral, en dos paneles de cristal: arriba las cartas elegidas (diez huecos, con el contador
+ * "n/10" en cifras Aurebesh) y debajo el resto de la coleccion. Las cartas son las mismas fichas de la mesa. Tocar una carta del mazo la saca; tocar una de fuera la mete, si queda hueco. Cada vez que el mazo
  * vuelve a tener diez cartas se guarda solo ({@link JuegoBanco#ponerMazo}); mientras le falten, el contador y un
  * aviso lo dicen, y al intentar salir se pregunta: si se sale asi, se queda el ultimo mazo completo.
  */
@@ -22,7 +22,7 @@ final class JuegoMazo {
     private final JuegoUi ui;
     private final Context c;
     final View vista;
-    final TextView contador;
+    final JuegoCifra contador;
     final TextView nota;
     private final LinearLayout zonaDentro, zonaFuera;
     private final List<JuegoCarta> coleccion;
@@ -44,24 +44,36 @@ final class JuegoMazo {
 
         LinearLayout[] col = new LinearLayout[1];
         vista = casa.pagina(c.getString(R.string.juego_mazo), col);
-        col[0].addView(ui.texto(c.getString(R.string.juego_mazo_intro, JuegoPartida.MANO, JuegoPartida.MAZO_LATERAL), 14, ui.tenue, false), ui.bloque(4));
+        TextView intro = ui.texto(c.getString(R.string.juego_mazo_intro, JuegoPartida.MANO, JuegoPartida.MAZO_LATERAL), 14, ui.k.tenue, false);
+        intro.setPadding(ui.px(4), 0, ui.px(4), 0);
+        col[0].addView(intro, ui.bloque(4));
 
+        // Las elegidas: titulo, contador y los diez huecos
+        LinearLayout elegidas = ui.panel();
+        ui.dentro(elegidas, 12, 14, 12, 12);
         LinearLayout cabecera = ui.fila();
-        TextView titulo = casa.rotuloGrupo(c.getString(R.string.juego_mazo_dentro));
-        cabecera.addView(titulo, new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f));
-        contador = ui.texto("", 15, ui.tinta, true);
-        contador.setPadding(ui.px(4), ui.px(14), ui.px(4), ui.px(8));
+        cabecera.setPadding(ui.px(4), 0, ui.px(4), 0);
+        cabecera.addView(ui.etiqueta(c.getString(R.string.juego_mazo_dentro)), new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f));
+        contador = ui.cifra(13, ui.k.tinta);
         cabecera.addView(contador, new LinearLayout.LayoutParams(JuegoUi.WRAP, JuegoUi.WRAP));
-        col[0].addView(cabecera, ui.bloque(2));
+        elegidas.addView(cabecera, ui.bloque(0));
         zonaDentro = ui.columna();
-        col[0].addView(zonaDentro, ui.bloque(0));
-        nota = ui.texto("", 14, ui.tinta, true);
+        elegidas.addView(zonaDentro, ui.bloque(8));
+        nota = ui.texto("", 14, ui.k.tinta, true);
         nota.setMinHeight(ui.px(24));
-        col[0].addView(nota, ui.bloque(10));
+        nota.setPadding(ui.px(4), 0, ui.px(4), 0);
+        elegidas.addView(nota, ui.bloque(8));
+        col[0].addView(elegidas, ui.bloque(12));
 
-        col[0].addView(casa.rotuloGrupo(c.getString(R.string.juego_mazo_fuera)), ui.bloque(0));
+        // La coleccion: lo que queda fuera del mazo
+        LinearLayout resto = ui.panel();
+        ui.dentro(resto, 12, 14, 12, 12);
+        TextView fuera = ui.etiqueta(c.getString(R.string.juego_mazo_fuera));
+        fuera.setPadding(ui.px(4), 0, ui.px(4), 0);
+        resto.addView(fuera, ui.bloque(0));
         zonaFuera = ui.columna();
-        col[0].addView(zonaFuera, ui.bloque(0));
+        resto.addView(zonaFuera, ui.bloque(8));
+        col[0].addView(resto, ui.bloque(12));
         pintar(null);
     }
 
@@ -125,9 +137,9 @@ final class JuegoMazo {
         int n = dentro.size();
         boolean completo = n == JuegoPartida.MAZO_LATERAL;
         boolean guardado = completo && tocado && JuegoBanco.ponerMazo(c, dentro);   // al abrir no hay nada nuevo que guardar
-        contador.setText(c.getString(R.string.juego_mazo_contador, n, JuegoPartida.MAZO_LATERAL));
-        contador.setTextColor(completo ? ui.acentoTextoFondo : ui.malFondo);
-        contador.setContentDescription(c.getString(R.string.juego_mazo_contador_a11y, n, JuegoPartida.MAZO_LATERAL));
+        contador.poner(c.getString(R.string.juego_mazo_contador, n, JuegoPartida.MAZO_LATERAL));
+        contador.color(completo ? ui.k.acento : ui.k.mal);
+        contador.describir(c.getString(R.string.juego_mazo_contador_a11y, n, JuegoPartida.MAZO_LATERAL));
         int columnas = casa.anchoColumna() >= ui.px(520) ? 10 : 5;
 
         vistasDentro.clear();
@@ -141,7 +153,7 @@ final class JuegoMazo {
                 v.setClickable(true);
                 v.setFocusable(true);
                 JuegoUi.comoBoton(v);
-                v.setContentDescription(c.getString(R.string.juego_mazo_quitar_a11y, JuegoPantalla.dicho(c, carta)));
+                v.setContentDescription(c.getString(R.string.juego_mazo_quitar_a11y, JuegoPantalla.nombre(c, carta)));
                 v.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View x) { quitar(carta); }
                 });
@@ -158,15 +170,12 @@ final class JuegoMazo {
         zonaFuera.removeAllViews();
         List<JuegoCarta> resto = fuera();
         if (resto.isEmpty()) {
-            TextView vacio = ui.texto(c.getString(R.string.juego_mazo_fuera_vacio), 14, ui.tenue, false);
+            TextView vacio = ui.texto(c.getString(R.string.juego_mazo_fuera_vacio), 14, ui.k.tenue, false);
             vacio.setPadding(ui.px(4), 0, ui.px(4), 0);
             zonaFuera.addView(vacio, ui.bloque(0));
-            TextView tienda = ui.texto(c.getString(R.string.juego_mazo_ir_tienda), 14, ui.acentoTextoFondo, true);
+            TextView tienda = ui.enlace(c.getString(R.string.juego_mazo_ir_tienda));
             tienda.setGravity(Gravity.CENTER_VERTICAL);
-            tienda.setMinHeight(ui.px(48));
             tienda.setPadding(ui.px(4), 0, ui.px(12), 0);
-            tienda.setBackground(ui.onda(0x00000000, ui.px(12)));
-            JuegoUi.comoBoton(tienda);
             tienda.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View x) { if (puedeSalir()) casa.mostrar(JuegoPantalla.TIENDA); }
             });
@@ -181,7 +190,7 @@ final class JuegoMazo {
                 v.setClickable(true);
                 v.setFocusable(true);
                 JuegoUi.comoBoton(v);
-                v.setContentDescription(c.getString(R.string.juego_mazo_anadir_a11y, JuegoPantalla.dicho(c, carta)));
+                v.setContentDescription(c.getString(R.string.juego_mazo_anadir_a11y, JuegoPantalla.nombre(c, carta)));
                 v.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View x) { meter(carta); }
                 });
@@ -195,7 +204,7 @@ final class JuegoMazo {
                 : completo ? (guardado ? c.getString(R.string.juego_mazo_guardado) : "")
                 : c.getResources().getQuantityString(R.plurals.juego_mazo_faltan, JuegoPartida.MAZO_LATERAL - n, JuegoPartida.MAZO_LATERAL - n);
         nota.setText(texto);
-        nota.setTextColor(completo && aviso == null ? ui.tenue : ui.malFondo);
+        nota.setTextColor(completo && aviso == null ? ui.k.tenue : ui.k.mal);
         if (texto.length() > 0) nota.announceForAccessibility(texto);
     }
 }

@@ -38,6 +38,7 @@ final class JuegoMarcador extends View {
     private boolean aviso;              // el juego no se ha visitado: el segundo punto va en acento
     private ValueAnimator latido;
     private float fase = -1f;           // 0..1 dentro de una llamada; -1 = quieto
+    private boolean detenido;           // la app no esta delante: el latido espera donde iba
     private final Handler reloj = new Handler(Looper.getMainLooper());
 
     JuegoMarcador(JuegoUi ui) {
@@ -95,14 +96,29 @@ final class JuegoMarcador extends View {
             });
             latido = a;
             a.start();
+            if (detenido) a.pause();
         }
     };
+
+    /**
+     * La app pasa a segundo plano o vuelve: el latido no corre sin nadie mirando; se detiene donde iba y sigue al
+     * volver.
+     */
+    void enSegundoPlano(boolean si) {
+        detenido = si;
+        if (latido == null) return;
+        if (si) latido.pause();
+        else latido.resume();
+    }
 
     /** True si el segundo punto esta marcado como novedad (el juego no se ha visitado). */
     boolean avisando() { return aviso; }
 
-    /** True mientras el bote y el anillo estan en marcha. */
+    /** True mientras el bote y el anillo estan en marcha (aunque esten detenidos con la app en segundo plano). */
     boolean latiendo() { return latido != null; }
+
+    /** True si el bote y el anillo se estan moviendo ahora mismo. */
+    boolean moviendose() { return latido != null && !latido.isPaused(); }
 
     @Override
     protected void onDetachedFromWindow() {
@@ -116,12 +132,19 @@ final class JuegoMarcador extends View {
         setMeasuredDimension(ui.px(64), ui.px(48));
     }
 
+    /** La pastilla que se dibuja (48 x 26 dp, centrada en la zona tactil), en px de la vista. */
+    RectF rectPastilla() {
+        float k = ui.dp;
+        float cx = getWidth() / 2f, cy = getHeight() / 2f;
+        return new RectF(cx - 24 * k, cy - 13 * k, cx + 24 * k, cy + 13 * k);
+    }
+
     @Override
     protected void onDraw(Canvas cv) {
         float k = ui.dp;
         float cx = getWidth() / 2f, cy = getHeight() / 2f;
         // Pastilla: una superficie apenas mas clara u oscura que el fondo, para que se lea como un control
-        pastilla.set(cx - 24 * k, cy - 13 * k, cx + 24 * k, cy + 13 * k);
+        pastilla.set(rectPastilla());
         pincel.setStyle(Paint.Style.FILL);
         pincel.setColor(AppPalette.blend(ui.fondo, ui.tinta, 0.10f));
         cv.drawRoundRect(pastilla, 13 * k, 13 * k, pincel);

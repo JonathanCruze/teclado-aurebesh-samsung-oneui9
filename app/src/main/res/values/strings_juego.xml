@@ -56,13 +56,8 @@
     <string name="juego_plantarse">Stand</string>
     <string name="juego_plantarse_a11y">Stand on %1$d</string>
     <string name="juego_cancelar">Cancel</string>
-    <string name="juego_pie_tu_turno">Your turn</string>
-    <string name="juego_pie_pensando">Thinking…</string>
     <string name="juego_pie_plantas">Standing</string>
     <string name="juego_pie_planta">Standing</string>
-    <string name="juego_pie_pasas">Bust</string>
-    <string name="juego_pie_pasa">Bust</string>
-    <string name="juego_pie_gana">Wins the round</string>
     <string name="juego_espera_turno">Wait for your turn.</string>
     <string name="juego_una_por_turno">Only one hand card per turn.</string>
     <string name="juego_salvate">You are over 20: play a minus card or you lose the round.</string>
@@ -106,27 +101,15 @@
     <string name="juego_continuar">Continue</string>
     <string name="juego_dicho_mas">plus %1$d</string>
     <string name="juego_dicho_menos">minus %1$d</string>
-    <string name="juego_dicho_doble">plus or minus %1$d</string>
-    <string name="juego_a11y_carta">Card %1$s</string>
-    <string name="juego_a11y_carta_usada">Card %1$s, already played</string>
-    <string name="juego_a11y_carta_principal">Card %1$d from the main deck</string>
     <string name="juego_a11y_zona">%1$s: %2$d with %3$d cards on the table; rounds won, %4$d.</string>
     <string name="juego_a11y_cartas">Cards: %1$s.</string>
     <string name="juego_a11y_mano_rival">%1$d hand cards left.</string>
 
     <!-- Shop -->
-    <string name="juego_tienda_saldo">Your credits: %1$d</string>
-    <string name="juego_tienda_intro">Each card costs %1$d credits and is yours for good. Tap one to buy it, then put it in your deck.</string>
-    <string name="juego_tienda_negativas">Minus cards: they subtract</string>
-    <string name="juego_tienda_dobles">Flip cards: you choose plus or minus</string>
     <string name="juego_tienda_tienes">You own %1$d</string>
     <string name="juego_tienda_comprar">Buy</string>
-    <string name="juego_tienda_comprar_a11y">Buy card %1$s for %2$d credits. You own %3$d.</string>
-    <string name="juego_tienda_confirmar_titulo">Buy card %1$s?</string>
-    <string name="juego_tienda_confirmar">It costs %1$d credits. You will have %2$d left.</string>
     <string name="juego_tienda_faltan">You are %1$d credits short of a card.</string>
     <string name="juego_tienda_comprada">Card %1$s bought. Put it in your deck to use it.</string>
-    <string name="juego_tienda_ir_mazo">Open the deck</string>
 
     <!-- Deck -->
     <string name="juego_mazo_intro">Each match deals you %1$d random cards out of the %2$d in your deck. Tap a card to remove it or to add it.</string>
@@ -142,8 +125,8 @@
         <item quantity="other">%d cards missing to complete the deck.</item>
     </plurals>
     <string name="juego_mazo_guardado">Deck complete and saved.</string>
-    <string name="juego_mazo_quitar_a11y">Card %1$s, in the deck. Tap to remove it.</string>
-    <string name="juego_mazo_anadir_a11y">Card %1$s, out of the deck. Tap to add it.</string>
+    <string name="juego_mazo_quitar_a11y">%1$s, in the deck. Tap to remove it.</string>
+    <string name="juego_mazo_anadir_a11y">%1$s, out of the deck. Tap to add it.</string>
     <string name="juego_mazo_hueco_a11y">Empty slot</string>
     <string name="juego_mazo_salir_titulo">The deck is incomplete</string>
     <string name="juego_mazo_salir_texto">It has %1$d cards and needs %2$d. If you leave now, the last complete deck stays.</string>
@@ -166,11 +149,45 @@
     <string name="juego_reglas_3_t">Standing and busting</string>
     <string name="juego_reglas_3">If you stand you keep your total, and your opponent plays on until standing or busting. On exactly 20 you stand automatically. If you end your turn or stand with more than 20, you lose the round. With both standing, the higher total wins.</string>
     <string name="juego_reglas_4_t">The table</string>
-    <string name="juego_reglas_4">Your table holds 9 cards: fill it without busting and you win the round at once. You start the first round; after that, whoever lost the previous one starts.</string>
+    <string name="juego_reglas_4">Your table holds 9 cards: fill it without busting and you win the round at once. You start the first round; after that, whoever lost the previous one starts and, after a tie, whoever did not start the tied round.</string>
     <string name="juego_reglas_5_t">Hand cards</string>
     <string name="juego_reglas_5">Your side deck has 10 cards. At the start of a match you are dealt 4 at random: they last the whole match and each can be used once. Some add (+), some subtract (−), and flip cards (±) do whichever you choose when you play them.</string>
     <string name="juego_reglas_6_t">The shop</string>
     <string name="juego_reglas_6">You start with ten plus cards. Minus and flip cards are bought in the shop for %1$d credits each, and then go into your deck.</string>
     <string name="juego_reglas_7_t">Bets and opponents</string>
     <string name="juego_reglas_7">You start with %1$d credits. Before each match you bet 5, 10, 25, 50 or 100: win and you get as much again; lose or forfeit and the bet is gone. With 5 and 10 you face an apprentice; with 25 and 50, a veteran; with 100, a master.</string>
+
+    <!-- The glass look: stand-alone labels, table marks, shop with bottom sheet and card descriptions -->
+    <string name="juego_ronda">Round</string>
+    <string name="juego_apuesta">Bet</string>
+    <string name="juego_marca_plantado">Standing</string>
+    <string name="juego_marca_veinte">20!</string>
+    <string name="juego_marca_pasado_tu">Bust</string>
+    <string name="juego_marca_pasado">Bust</string>
+    <string name="juego_marca_sobre">Over 20</string>
+    <string name="juego_a11y_suma">Adds %1$d</string>
+    <string name="juego_a11y_resta">Subtracts %1$d</string>
+    <string name="juego_a11y_doble">Flip %1$d: adds or subtracts</string>
+    <string name="juego_a11y_carta_n">Card %1$d</string>
+    <string name="juego_a11y_usada">%1$s, already played</string>
+    <string name="juego_ganadas_t">Won</string>
+    <string name="juego_perdidas_t">Lost</string>
+    <string name="juego_tienda_restan">Minus cards</string>
+    <string name="juego_tienda_restan_sub">To bring your total down when you go over 20.</string>
+    <string name="juego_tienda_dobles_t">Flip cards</string>
+    <string name="juego_tienda_dobles_sub">They add or subtract: you choose when you play them.</string>
+    <string name="juego_tienda_precio_linea">Each card costs %1$d credits and is yours for good.</string>
+    <string name="juego_tienda_hace_resta">Subtracts %1$d from your total.</string>
+    <string name="juego_tienda_hace_doble">Adds or subtracts %1$d: you choose when you play it.</string>
+    <string name="juego_tienda_precio">Price</string>
+    <string name="juego_tienda_te_queda">You keep</string>
+    <string name="juego_tienda_tienes_t">Owned</string>
+    <string name="juego_tienda_carta_a11y">%1$s. Costs %2$d credits. You own %3$d.</string>
+    <string name="juego_tienda_mi_mazo">My deck</string>
+    <string name="juego_tienda_sin_saldo">Win matches to earn credits and come back for your card.</string>
+    <string name="juego_tienda_hoja_a11y">Buy: %1$s. Price, %2$d credits. You will have %3$d left.</string>
+    <string name="juego_tienda_titulo_resta">Minus %1$d</string>
+    <string name="juego_tienda_titulo_doble">Flip %1$d</string>
+    <string name="juego_tienda_tope">You already own %1$d bought cards: there is no room for more.</string>
+    <string name="juego_a11y_apagada">%1$s, not playable right now</string>
 </resources>

@@ -65,9 +65,32 @@ public class JuegoFlujoTest {
         app.getSharedPreferences(JuegoBanco.ARCHIVO, 0).edit().putInt("creditos", n).apply();
     }
 
-    private static TextView ficha(JuegoPantalla juego, int cantidad) {
-        for (TextView f : juego.fichas) if (((Integer) f.getTag()) == cantidad) return f;
+    private static JuegoCifra ficha(JuegoPantalla juego, int cantidad) {
+        for (JuegoCifra f : juego.fichas) if (((Integer) f.getTag()) == cantidad) return f;
         throw new AssertionError("no hay ficha de " + cantidad);
+    }
+
+    /**
+     * En la mesa no hay linea de estado ni texto que narre la partida: fuera del cartel y de la eleccion de signo,
+     * lo unico escrito son los rotulos de la barra y los botones. Lo demas son los dos paneles con su contador.
+     */
+    private void sinNarracion(JuegoMesa mesa) {
+        java.util.Set<String> permitidos = new java.util.HashSet<>(java.util.Arrays.asList(
+                app.getString(R.string.juego_ronda), app.getString(R.string.juego_apuesta), app.getString(R.string.juego_abandonar),
+                app.getString(R.string.juego_plantarse), app.getString(R.string.juego_terminar)));
+        for (View v : JuegoVistaArnes.todas(mesa)) {
+            if (!(v instanceof TextView) || !JuegoVistaArnes.visible(v)) continue;
+            if (dentroDe(v, mesa.cartel) || dentroDe(v, mesa.signo)) continue;
+            String texto = ((TextView) v).getText().toString();
+            assertTrue("texto de sobra en la mesa: " + texto, texto.isEmpty() || permitidos.contains(texto));
+        }
+        assertEquals("un contador por jugador", mesa.partida().total(H), mesa.panel[H].total());
+        assertEquals(mesa.partida().total(RIVAL), mesa.panel[RIVAL].total());
+    }
+
+    private static boolean dentroDe(View v, View grupo) {
+        for (android.view.ViewParent p = v.getParent(); p != null; p = p.getParent()) if (p == grupo) return true;
+        return v == grupo;
     }
 
     /** Juega la partida de la mesa hasta el final tocando la interfaz como el jugador de referencia. Devuelve los toques dados. */
@@ -83,6 +106,7 @@ public class JuegoFlujoTest {
             } else {
                 assertTrue(p.esperaHumano());
                 assertTrue("con el turno, los botones estan encendidos", mesa.terminar.isEnabled() && mesa.plantar.isEnabled());
+                assertTrue("y el anillo del turno esta en el panel del jugador", mesa.panel[H].activo() && !mesa.panel[RIVAL].activo());
                 JuegoPartida.Jugada j = JuegoArnes.referencia(p.situacion(H));
                 if (j.tipo == JuegoPartida.Jugada.CARTA) {
                     int antes = p.enMesa(H);
@@ -126,7 +150,8 @@ public class JuegoFlujoTest {
             assertNull(juego.continuar);
 
             // Apostar: la ficha elegida, el rival que toca y lo que se juega
-            TextView ficha = ficha(juego, apuesta);
+            JuegoCifra ficha = ficha(juego, apuesta);
+            assertEquals("la ficha lleva su cantidad", String.valueOf(apuesta), ficha.getText().toString());
             assertTrue(ficha.isEnabled());
             ficha.performClick();
             assertTrue(ficha.isSelected());
@@ -172,8 +197,10 @@ public class JuegoFlujoTest {
             JuegoVistaArnes.idle();
             assertEquals(JuegoPantalla.VESTIBULO, juego.pantalla());
             assertEquals(String.valueOf(saldo), juego.saldo.getText().toString());
-            assertTrue(JuegoVistaArnes.hayTexto(juego, app.getString(R.string.juego_ganadas, ganadas)));
-            assertTrue(JuegoVistaArnes.hayTexto(juego, app.getString(R.string.juego_perdidas, perdidas)));
+            assertEquals(String.valueOf(ganadas), juego.cifraGanadas.getText().toString());
+            assertEquals(String.valueOf(perdidas), juego.cifraPerdidas.getText().toString());
+            assertEquals(app.getString(R.string.juego_ganadas, ganadas), ((View) juego.cifraGanadas.getParent()).getContentDescription().toString());
+            assertEquals(app.getString(R.string.juego_perdidas, perdidas), ((View) juego.cifraPerdidas.getParent()).getContentDescription().toString());
         }
         assertTrue("alguna partida ganada", ganada);
         assertTrue("alguna partida perdida", perdida);
@@ -204,24 +231,33 @@ public class JuegoFlujoTest {
         JuegoMesa mesa = mesaPreparada(a);
         JuegoPartida p = mesa.partida();
         assertEquals(7, p.total(H));
-        assertTrue(mesa.aviso.getText().toString(), mesa.aviso.getText().toString().contains("7"));
-        assertEquals(app.getString(R.string.juego_titulo_apuesta, 25), ((TextView) JuegoVistaArnes.conTexto(mesa, app.getString(R.string.juego_titulo_apuesta, 25))).getText().toString());
+        sinNarracion(mesa);
+        assertEquals("el contador del jugador ensena su total", 7, mesa.panel[H].total());
+        assertTrue("lo que ya no se escribe, se sigue anunciando", mesa.anunciado.contains("7"));
+        assertEquals("25", mesa.cifraApuesta.getText().toString());
+        assertEquals(app.getString(R.string.juego_titulo_apuesta, 25), ((View) mesa.cifraApuesta.getParent()).getContentDescription().toString());
+        assertEquals("1", mesa.cifraRonda.getText().toString());
+        assertEquals(app.getString(R.string.juego_titulo_ronda, 1), ((View) mesa.cifraRonda.getParent()).getContentDescription().toString());
 
         mesa.terminar.performClick();
         assertFalse("el turno pasa al rival: los botones se apagan", mesa.terminar.isEnabled() || mesa.plantar.isEnabled());
+        assertTrue("y el anillo del turno pasa a su panel", mesa.panel[RIVAL].activo() && !mesa.panel[H].activo());
         assertEquals("nada pasa de golpe: el rival aun no ha robado", 0, p.enMesa(RIVAL));
         assertTrue(mesa.cartas[0].apagada());
         // Fuera de turno, tocar una carta no juega nada y lo explica
         mesa.cartas[0].performClick();
         assertFalse(p.usada(H, 0));
-        assertEquals(app.getString(R.string.juego_espera_turno), mesa.aviso.getText().toString());
+        assertEquals(app.getString(R.string.juego_espera_turno), mesa.anunciado);
+        sinNarracion(mesa);
 
         JuegoVistaArnes.pasar(JuegoMesa.PAUSA_ROBO + 50);
         assertEquals("primero roba", 1, p.enMesa(RIVAL));
         assertEquals(9, p.total(RIVAL));
         assertEquals(JuegoPartida.FASE_DECIDIR, p.fase());
         assertEquals(RIVAL, p.turno());
-        assertTrue(mesa.aviso.getText().toString().contains(JuegoRival.nombre(p.nivel())));
+        assertTrue(mesa.anunciado.contains(JuegoRival.nombre(p.nivel())));
+        assertEquals("su carta llega y su contador cambia", 9, mesa.panel[RIVAL].total());
+        sinNarracion(mesa);
         JuegoVistaArnes.pasar(JuegoMesa.PAUSA_RIVAL + 50);
         assertEquals("despues decide", JuegoPartida.FASE_ROBAR, p.fase());
         assertEquals(H, p.turno());
@@ -230,13 +266,17 @@ public class JuegoFlujoTest {
         assertEquals(11, p.total(H));
         assertTrue(mesa.terminar.isEnabled());
 
-        // Lo que oye un lector de pantalla del tablero y de las cartas
-        String tablero = mesa.tablero.getContentDescription().toString();
-        assertTrue(tablero, tablero.contains(app.getString(R.string.juego_tu) + ": 11"));
-        assertTrue(tablero, tablero.contains(JuegoRival.nombre(p.nivel()) + ": 9"));
-        assertTrue(tablero, tablero.contains("7, 4"));
-        assertEquals(app.getString(R.string.juego_a11y_carta, app.getString(R.string.juego_dicho_menos, 2)), mesa.cartas[1].getContentDescription().toString());
-        assertEquals(app.getString(R.string.juego_a11y_carta, app.getString(R.string.juego_dicho_doble, 4)), mesa.cartas[2].getContentDescription().toString());
+        // Lo que oye un lector de pantalla de cada panel y de las cartas (siempre con numeros normales)
+        String mio = mesa.panel[H].getContentDescription().toString();
+        String suyo = mesa.panel[RIVAL].getContentDescription().toString();
+        assertTrue(mio, mio.contains(app.getString(R.string.juego_tu) + ": 11"));
+        assertTrue(suyo, suyo.contains(JuegoRival.nombre(p.nivel()) + ": 9"));
+        assertTrue(mio, mio.contains("7, 4"));
+        assertTrue(suyo, suyo.contains(app.getString(R.string.juego_a11y_mano_rival, 4)));
+        assertEquals("Suma 3", mesa.cartas[0].getContentDescription().toString());
+        assertEquals("Resta 2", mesa.cartas[1].getContentDescription().toString());
+        assertEquals("Doble 4: suma o resta", mesa.cartas[2].getContentDescription().toString());
+        assertEquals(app.getString(R.string.juego_a11y_resta, 2), mesa.cartas[1].getContentDescription().toString());
         float dp = a.getResources().getDisplayMetrics().density;
         for (JuegoCartaView v : mesa.cartas) {
             assertTrue("cartas de mano de 48 dp o mas", v.getWidth() >= Math.round(48 * dp) && v.getHeight() >= Math.round(48 * dp));
@@ -257,8 +297,10 @@ public class JuegoFlujoTest {
         assertTrue(mesa.eligiendoSigno());
         assertEquals(View.VISIBLE, mesa.signo.getVisibility());
         assertTrue(mesa.cartas[2].elegida());
-        assertTrue(mesa.signoMas.getText().toString().contains("15"));
-        assertTrue(mesa.signoMenos.getText().toString().contains("7"));
+        assertEquals("la opcion de sumar es la carta azul +4", JuegoCarta.positiva(4), mesa.signoMasCarta.carta());
+        assertEquals("y la de restar, la roja −4", JuegoCarta.negativa(4), mesa.signoMenosCarta.carta());
+        assertTrue(mesa.signoMasTexto.getText().toString().contains("15"));
+        assertTrue(mesa.signoMenosTexto.getText().toString().contains("7"));
         assertEquals(app.getString(R.string.juego_signo_mas_a11y, 4, 15), mesa.signoMas.getContentDescription().toString());
         assertEquals(app.getString(R.string.juego_signo_menos_a11y, 4, 7), mesa.signoMenos.getContentDescription().toString());
         assertEquals("elegir no juega nada todavia", 2, p.enMesa(H));
@@ -278,7 +320,8 @@ public class JuegoFlujoTest {
         // Una por turno: otra carta ya no entra y se explica
         mesa.cartas[0].performClick();
         assertFalse(p.usada(H, 0));
-        assertEquals(app.getString(R.string.juego_una_por_turno), mesa.aviso.getText().toString());
+        assertEquals(app.getString(R.string.juego_una_por_turno), mesa.anunciado);
+        sinNarracion(mesa);
         assertTrue(mesa.cartas[0].apagada());
         assertTrue("pero se puede terminar el turno", mesa.terminar.isEnabled());
     }
@@ -294,6 +337,9 @@ public class JuegoFlujoTest {
         JuegoVistaArnes.hastaJugador(mesa);
         assertEquals(17, p.total(H));
         assertTrue("el rival se ha plantado con 17", p.plantado(RIVAL));
+        assertEquals("plantado: una marca breve en su panel, no una frase", app.getString(R.string.juego_marca_plantado), mesa.panel[RIVAL].marca());
+        assertEquals(JuegoTablero.PLANTADO, mesa.panel[RIVAL].marcaTipo());
+        assertEquals("", mesa.panel[H].marca());
         mesa.cartas[0].performClick();                   // +3: 20 justos
         JuegoVistaArnes.hastaJugador(mesa);
         assertTrue(mesa.cartelVisible());
@@ -303,6 +349,9 @@ public class JuegoFlujoTest {
         assertEquals(View.GONE, mesa.cartelCreditos.getVisibility());
         assertEquals(app.getString(R.string.juego_siguiente_ronda), mesa.cartelBoton.getText().toString());
         assertEquals("los controles ceden su sitio al cartel", View.INVISIBLE, mesa.cartas[1].getVisibility());
+        assertEquals("clavar 20 se nota con su rotulo, no solo con color", app.getString(R.string.juego_marca_veinte), mesa.panel[H].marca());
+        assertEquals(JuegoTablero.VEINTE, mesa.panel[H].marcaTipo());
+        assertTrue("y el panel del ganador queda marcado", mesa.panel[H].ganador() && !mesa.panel[RIVAL].ganador());
         assertEquals("las mesas siguen como acabaron", 4, p.enMesa(H));
         JuegoVistaArnes.pasar(5000);
         assertEquals("y la ronda siguiente no empieza sola", JuegoPartida.FASE_RONDA, p.fase());
@@ -314,7 +363,8 @@ public class JuegoFlujoTest {
         assertEquals(2, p.ronda());
         assertEquals(View.VISIBLE, mesa.cartas[1].getVisibility());
         assertTrue("la carta jugada sigue gastada en la ronda siguiente", mesa.cartas[0].gastada());
-        assertEquals(app.getString(R.string.juego_titulo_ronda, 2), ((TextView) JuegoVistaArnes.conTexto(mesa, app.getString(R.string.juego_titulo_ronda, 2))).getText().toString());
+        assertEquals("2", mesa.cifraRonda.getText().toString());
+        assertEquals(app.getString(R.string.juego_titulo_ronda, 2), ((View) mesa.cifraRonda.getParent()).getContentDescription().toString());
     }
 
     // ------------------------------------------------------------------ abandonar

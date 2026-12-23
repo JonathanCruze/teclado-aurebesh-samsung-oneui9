@@ -20,9 +20,10 @@ import static org.junit.Assert.assertTrue;
 /**
  * Capturas del juego para revisarlas a ojo (carpeta target/fotos-juego, o la de la propiedad fotos.dir): la principal
  * con el marcador, el vestibulo, la mesa a media partida, la eleccion de signo, el fin de ronda y de partida, la
- * tienda, el mazo y las reglas, en 411 dp con un tema claro y uno oscuro; la mesa ademas en un plegable desplegado
- * (832 x 750), en apaisado, en 360 dp y con el resto de temas. Cada captura comprueba lo minimo que tiene que haber
- * en pantalla para que la foto sea la que dice ser.
+ * tienda con su hoja de compra, el mazo y las reglas, en 411 dp con un tema claro y uno oscuro; la mesa, la eleccion
+ * de signo, la tienda y el vestibulo con el resto de temas; y ademas un plegable desplegado (832 x 750), apaisado,
+ * 360 dp en aleman, la tapa de un plegable de concha (360 x 400) y las letras de ayuda apagadas. Cada captura
+ * comprueba lo minimo que tiene que haber en pantalla para que la foto sea la que dice ser.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 35, qualifiers = "es-rES-w411dp-h914dp-420dpi")
@@ -44,14 +45,24 @@ public class JuegoFotosTest {
     public void tearDown() {
         cerrar();
         JuegoPantalla.azarFijo = null;
+        RuntimeEnvironment.setFontScale(1f);
+        tecladoElegido(false);
+    }
+
+    /** Con el teclado ya elegido la principal lleva la cabecera compacta (el nombre y la marca en una linea). */
+    private void tecladoElegido(boolean si) {
+        android.provider.Settings.Secure.putString(app.getContentResolver(), android.provider.Settings.Secure.DEFAULT_INPUT_METHOD,
+                si ? app.getPackageName() + "/.AurebeshIME" : null);
     }
 
     private org.robolectric.android.controller.ActivityController<MainActivity> abierta;
+    private boolean sinAyuda;
 
     /** Abre la app con ese tema (cerrando antes la que hubiera: si no, la anterior se rehace al cambiar el tema). */
     private MainActivity abrir(String tema) {
         cerrar();
-        Prefs.get(app).edit().putString(Prefs.THEME, tema).apply();
+        // Las letras de ayuda, como vienen de fabrica (encendidas) salvo que la prueba las quiera apagadas
+        Prefs.get(app).edit().putString(Prefs.THEME, tema).putString(Prefs.HINT_MODE, sinAyuda ? "off" : "on").apply();
         abierta = Robolectric.buildActivity(MainActivity.class).setup();
         return abierta.get();
     }
@@ -119,12 +130,13 @@ public class JuegoFotosTest {
         juego.mostrar(JuegoPantalla.TIENDA);
         JuegoVistaArnes.idle();
         JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "07_tienda_" + sufijo + ".png");
-        juego.tienda.cartas.get(2).performClick();       // con 160 creditos: la confirmacion de compra
-        JuegoVistaArnes.idle();
-        android.app.AlertDialog d = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
-        assertNotNull(d);
-        d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
-        JuegoVistaArnes.idle();
+        juego.tienda.cartas.get(2).performClick();       // con 160 creditos: la hoja de compra
+        JuegoVistaArnes.pasar(400);
+        assertTrue(juego.tienda.hojaAbierta());
+        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "07_tienda_hoja_" + sufijo + ".png");
+        juego.tienda.hojaComprar.performClick();
+        JuegoVistaArnes.pasar(900);
+        assertTrue(!juego.tienda.hojaAbierta());
         JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "07_tienda_comprada_" + sufijo + ".png");
         juego.mostrar(JuegoPantalla.MAZO);
         JuegoVistaArnes.idle();
@@ -187,8 +199,21 @@ public class JuegoFotosTest {
             JuegoBanco.borrarTodo(app);
             preparar(100);
             MainActivity a = abrir(tema);
-            mediaPartida(a);
+            JuegoMesa mesa = mediaPartida(a);
             JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "10_mesa_tema_" + tema + ".png");
+            mesa.cartas[2].performClick();
+            JuegoVistaArnes.idle();
+            JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "10_signo_tema_" + tema + ".png");
+            JuegoPantalla juego = JuegoVistaArnes.paginador(a).juego();
+            JuegoBanco.borrarTodo(app);
+            app.getSharedPreferences(JuegoBanco.ARCHIVO, 0).edit().putInt("creditos", 400).apply();
+            assertTrue(JuegoBanco.comprar(app, JuegoCarta.negativa(3)));
+            juego.mostrar(JuegoPantalla.TIENDA);
+            JuegoVistaArnes.idle();
+            JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "10_tienda_tema_" + tema + ".png");
+            juego.mostrar(JuegoPantalla.VESTIBULO);
+            JuegoVistaArnes.idle();
+            JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "10_vestibulo_tema_" + tema + ".png");
         }
     }
 
@@ -258,6 +283,53 @@ public class JuegoFotosTest {
         JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "14_fin_ronda_apaisada.png");
     }
 
+    /** Con las letras de ayuda del teclado apagadas, las cartas y los contadores van solo en Aurebesh. */
+    @Test
+    public void sinLetrasDeAyuda() throws Exception {
+        sinAyuda = true;
+        try {
+            for (String tema : new String[]{Themes.NOCHE.id, Themes.SANTUARIO.id}) {
+                JuegoBanco.borrarTodo(app);
+                preparar(25);
+                MainActivity a = abrir(tema);
+                JuegoMesa mesa = mediaPartida(a);
+                assertTrue(!mesa.cartas[0].conAyuda());
+                JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "17_mesa_sin_ayuda_" + tema + ".png");
+                JuegoPantalla juego = JuegoVistaArnes.paginador(a).juego();
+                juego.mostrar(JuegoPantalla.MAZO);
+                JuegoVistaArnes.idle();
+                JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "17_mazo_sin_ayuda_" + tema + ".png");
+            }
+        } finally {
+            sinAyuda = false;
+        }
+    }
+
+    /** La pantalla exterior de un plegable de concha (unos 360 x 400 dp): que la mesa no se rompa. */
+    @Test
+    @Config(qualifiers = "es-rMX-w360dp-h400dp-420dpi")
+    public void mesaEnLaTapa() throws Exception {
+        preparar(25);
+        MainActivity a = abrir(Themes.NOCHE.id);
+        JuegoMesa mesa = mediaPartida(a);
+        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "16_mesa_tapa.png");
+        float dp = a.getResources().getDisplayMetrics().density;
+        for (JuegoCartaView v : mesa.cartas) assertTrue(v.getWidth() >= Math.round(48 * dp) && v.getHeight() >= Math.round(48 * dp) - 1);
+        assertTrue(mesa.terminar.getBottom() <= mesa.getHeight());
+        assertTrue(mesa.panel[JuegoVistaArnes.H].getBottom() <= mesa.cartas[0].getTop());
+        mesa.cartas[2].performClick();
+        JuegoVistaArnes.idle();
+        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "16_signo_tapa.png");
+        mesa.signoCancelar.performClick();
+        mesa.cartas[0].performClick();
+        JuegoVistaArnes.hastaJugador(mesa);
+        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "16_fin_ronda_tapa.png");
+        JuegoPantalla juego = JuegoVistaArnes.paginador(a).juego();
+        juego.atras();
+        JuegoVistaArnes.idle();
+        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "16_vestibulo_tapa.png");
+    }
+
     @Test
     @Config(qualifiers = "de-rDE-w360dp-h640dp-xhdpi")
     public void pantallaPequenaEnAleman() throws Exception {
@@ -278,9 +350,69 @@ public class JuegoFotosTest {
         JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "15_vestibulo_nuevo_360_de.png");
         juego.mostrar(JuegoPantalla.TIENDA);
         JuegoVistaArnes.idle();
-        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "15_tienda_360_de.png");
+        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "15_tienda_sin_saldo_360_de.png");
+        app.getSharedPreferences(JuegoBanco.ARCHIVO, 0).edit().putInt("creditos", 300).apply();
+        juego.mostrar(JuegoPantalla.TIENDA);
+        JuegoVistaArnes.idle();
+        juego.tienda.cartas.get(9).performClick();       // la doble de 4
+        JuegoVistaArnes.pasar(400);
+        assertTrue(juego.tienda.hojaAbierta());
+        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "15_tienda_hoja_360_de.png");
+        juego.atras();
+        assertTrue(!juego.tienda.hojaAbierta());
         juego.mostrar(JuegoPantalla.MAZO);
         JuegoVistaArnes.idle();
         JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "15_mazo_360_de.png");
+    }
+
+    /** Un telefono de 360 dp con la letra al 130 %: la barra de la mesa entera, las fichas de apuesta y la tienda. */
+    @Test
+    @Config(qualifiers = "es-rMX-w360dp-h640dp-xhdpi")
+    public void telefonoEstrechoConLetraGrande() throws Exception {
+        RuntimeEnvironment.setFontScale(1.3f);
+        MainActivity a = abrir(Themes.DATAPAD.id);
+        JuegoPantalla juego = JuegoVistaArnes.alJuego(a);
+        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "18_vestibulo_360_letra130.png");
+        preparar(25);
+        JuegoMesa mesa = mediaPartida(a);
+        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "18_mesa_360_letra130.png");
+        mesa.cartas[2].performClick();
+        JuegoVistaArnes.idle();
+        mesa.signoMas.performClick();                    // 21 con la carta ya jugada: se pasa
+        JuegoVistaArnes.hastaJugador(mesa);
+        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "18_fin_ronda_360_letra130.png");
+        JuegoBanco.borrarTodo(app);
+        juego.mostrar(JuegoPantalla.TIENDA);
+        JuegoVistaArnes.idle();
+        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "18_tienda_sin_saldo_360_letra130.png");
+        juego.mostrar(JuegoPantalla.REGLAS);
+        JuegoVistaArnes.idle();
+        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "18_reglas_360_letra130.png");
+    }
+
+    /** La principal con el marcador en un telefono estrecho: cabecera con el teclado elegido, barra fina y letra grande. */
+    @Test
+    @Config(qualifiers = "es-rMX-w360dp-h640dp-xhdpi")
+    public void principalEstrechaConElMarcador() throws Exception {
+        tecladoElegido(true);
+        MainActivity a = abrir(Themes.ESTELAR.id);
+        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "19_principal_360.png");
+        RuntimeEnvironment.setFontScale(1.3f);
+        a = abrir(Themes.DATAPAD.id);
+        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "19_principal_360_letra130.png");
+    }
+
+    /** Lo mismo en la tapa de un plegable de concha, y la mesa alli con la letra grande. */
+    @Test
+    @Config(qualifiers = "es-rMX-w360dp-h400dp-420dpi")
+    public void tapaConElMarcadorYLetraGrande() throws Exception {
+        tecladoElegido(true);
+        MainActivity a = abrir(Themes.ESTELAR.id);
+        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "19_principal_tapa.png");
+        RuntimeEnvironment.setFontScale(1.3f);
+        preparar(25);
+        a = abrir(Themes.CONTRASTE.id);
+        mediaPartida(a);
+        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "16_mesa_tapa_letra130.png");
     }
 }

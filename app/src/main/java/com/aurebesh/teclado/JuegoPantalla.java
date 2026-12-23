@@ -35,8 +35,10 @@ import java.util.Random;
  * <li>la <b>tienda</b> ({@link JuegoTienda}) y el <b>mazo</b> ({@link JuegoMazo});</li>
  * <li><b>como se juega</b>: las reglas en una pantalla.</li>
  * </ul>
- * Todo se viste con la {@link AppPalette} del tema del teclado, a traves de {@link JuegoUi}. Cada pantalla se
- * construye al entrar, asi que siempre ensena el saldo y la coleccion del momento. Atras cierra primero lo que la
+ * Todo se viste con la {@link AppPalette} del tema del teclado, a traves de {@link JuegoUi} y de su cristal
+ * ({@link JuegoCristal}): el fondo de la pagina es el del tema con unas manchas de color muy suaves, y encima van
+ * paneles, fichas y botones de cristal esmerilado. Los numeros sueltos (saldo, apuestas, partidas ganadas) van en
+ * cifras Aurebesh. Cada pantalla se construye al entrar, asi que siempre ensena el saldo y la coleccion del momento. Atras cierra primero lo que la
  * pantalla tenga abierto y despues vuelve al vestibulo; desde el vestibulo, el paginador vuelve a la app.
  *
  * <p>El nombre visible del juego es un solo texto, {@code juego_nombre}; ninguna clase lo lleva escrito.
@@ -64,9 +66,10 @@ final class JuegoPantalla extends FrameLayout {
     JuegoMazo mazo;
 
     // Vestibulo (para refrescarlo y para las pruebas)
-    TextView saldo;
+    JuegoCifra saldo;
+    JuegoCifra cifraGanadas, cifraPerdidas;
     TextView lineaRival, lineaPremio;
-    final List<TextView> fichas = new ArrayList<>();
+    final List<JuegoCifra> fichas = new ArrayList<>();
     Button jugar, continuar;
     TextView abandonar;
     TextView sinCreditos, pista;
@@ -77,8 +80,8 @@ final class JuegoPantalla extends FrameLayout {
         actividad = a;
         c = a;
         ui = new JuegoUi(a, pal);
-        setBackgroundColor(ui.fondo);
-        setClickable(true);                              // los toques no atraviesan hasta la pagina de debajo
+        setBackground(ui.k.fondoPagina());
+        JuegoUi.pararToques(this);                       // los toques no atraviesan hasta la pagina de debajo
         if (Build.VERSION.SDK_INT >= 28) setAccessibilityPaneTitle(a.getString(R.string.juego_nombre));
         setOnApplyWindowInsetsListener(new OnApplyWindowInsetsListener() {
             @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
@@ -109,7 +112,9 @@ final class JuegoPantalla extends FrameLayout {
     void alMostrar() {
         boolean antes = visible;
         visible = true;
+        if (ui.leerAyuda()) repintar(this);              // las letras de ayuda del teclado han cambiado: las cartas, tambien
         if (pantalla == VESTIBULO && !antes) mostrar(VESTIBULO);   // el saldo pudo cambiar fuera (el boton escondido)
+        if (tienda != null && !antes) tienda.alVolver();           // y la tienda, si era lo que estaba abierto
         if (mesa != null) mesa.arrancar();
     }
 
@@ -117,6 +122,14 @@ final class JuegoPantalla extends FrameLayout {
     void alOcultar() {
         visible = false;
         if (mesa != null) mesa.parar();
+    }
+
+    private static void repintar(View v) {
+        v.invalidate();
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) repintar(g.getChildAt(i));
+        }
     }
 
     void guardar(Bundle out) {
@@ -136,6 +149,9 @@ final class JuegoPantalla extends FrameLayout {
                 mostrar(VESTIBULO);
                 return true;
             case TIENDA:
+                if (tienda != null && tienda.atras()) return true;      // la hoja de compra estaba abierta
+                mostrar(VESTIBULO);
+                return true;
             case REGLAS:
                 mostrar(VESTIBULO);
                 return true;
@@ -201,6 +217,11 @@ final class JuegoPantalla extends FrameLayout {
     boolean empezar(int cantidad) {
         JuegoPartida p = JuegoBanco.empezar(c, cantidad, azarFijo != null ? azarFijo : new Random());
         if (p == null) {
+            // Si no se puede porque ya hay una partida en juego (un segundo toque en "Jugar"), la mesa sigue puesta
+            if (JuegoBanco.apuestaEnCurso(c) != 0 && JuegoBanco.partidaEnCurso(c) != null) {
+                if (pantalla != MESA) mostrar(MESA);
+                return false;
+            }
             mostrar(VESTIBULO);
             return false;
         }
@@ -218,6 +239,14 @@ final class JuegoPantalla extends FrameLayout {
                 .setNegativeButton(R.string.juego_abandonar_no, null)
                 .setPositiveButton(R.string.juego_abandonar_si, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
+                        // El dialogo no detiene la mesa: si la partida acabo mientras estaba abierto (o ya se abandono
+                        // desde otro dialogo igual), no queda nada que abandonar y las cuentas ya estan hechas
+                        if (JuegoBanco.apuestaEnCurso(c) == 0) return;
+                        if (p.terminada()) {             // se guardo acabada sin llegar a liquidarse: cuenta lo que paso de verdad
+                            JuegoBanco.liquidar(c, p);
+                            mostrar(VESTIBULO);
+                            return;
+                        }
                         if (mesa != null) mesa.parar();
                         p.abandonar();
                         JuegoBanco.guardarPartida(c, p);
@@ -235,7 +264,7 @@ final class JuegoPantalla extends FrameLayout {
     /** Flecha de volver de las barras superiores: lo mismo que Atras. */
     ImageView flechaAtras() {
         ImageView v = new ImageView(c);
-        v.setImageDrawable(UiIcons.drawable(UiIcons.BACK, ui.tinta, ui.px(24)));
+        v.setImageDrawable(UiIcons.drawable(UiIcons.BACK, ui.k.tinta, ui.px(24)));
         v.setScaleType(ImageView.ScaleType.CENTER);
         v.setContentDescription(c.getString(R.string.aj_back));
         v.setBackground(ui.onda(0x00000000, ui.px(24)));
@@ -256,7 +285,7 @@ final class JuegoPantalla extends FrameLayout {
         barra.setPadding(ui.px(4), ui.px(4), ui.px(JuegoMarcador.RESERVA_DP), ui.px(4));
         barra.setMinimumHeight(ui.px(56));
         barra.addView(flechaAtras(), new LinearLayout.LayoutParams(ui.px(48), ui.px(48)));
-        TextView t = ui.texto(titulo, 20, ui.tinta, true);
+        TextView t = ui.texto(titulo, 20, ui.k.tinta, true);
         t.setMaxLines(1);
         t.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f);
@@ -299,9 +328,11 @@ final class JuegoPantalla extends FrameLayout {
             LinearLayout fila = new LinearLayout(c);
             fila.setOrientation(LinearLayout.HORIZONTAL);
             for (int k = 0; k < columnas; k++) {
-                View v = i + k < celdas.size() ? celdas.get(i + k) : new View(c);
-                if (i + k >= celdas.size()) v.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f);
+                boolean relleno = i + k >= celdas.size();
+                View v = relleno ? new View(c) : celdas.get(i + k);
+                if (relleno) v.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+                // La celda de relleno, sin alto: una vista vacia con WRAP se quedaria con todo el alto disponible
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, relleno ? 0 : JuegoUi.WRAP, 1f);
                 if (k > 0) lp.leftMargin = ui.px(sepDp);
                 fila.addView(v, lp);
             }
@@ -310,17 +341,13 @@ final class JuegoPantalla extends FrameLayout {
         return todo;
     }
 
-    /** Rotulo de grupo sobre el fondo, como los de las paginas de ajustes. */
-    TextView rotuloGrupo(String s) {
-        TextView t = ui.texto(s, 13, ui.tenue, true);
-        t.setPadding(ui.px(4), ui.px(14), ui.px(4), ui.px(8));
-        return t;
-    }
-
-    /** Como se lee una carta en voz alta: "mas 3", "menos 2", "mas o menos 4". */
-    static String dicho(Context c, JuegoCarta carta) {
-        int res = carta.tipo == JuegoCarta.POSITIVA ? R.string.juego_dicho_mas
-                : carta.tipo == JuegoCarta.NEGATIVA ? R.string.juego_dicho_menos : R.string.juego_dicho_doble;
+    /**
+     * Como se nombra una carta de mano a un lector de pantalla, siempre con numeros normales: "Suma 3", "Resta 2",
+     * "Doble 4: suma o resta".
+     */
+    static String nombre(Context c, JuegoCarta carta) {
+        int res = carta.tipo == JuegoCarta.POSITIVA ? R.string.juego_a11y_suma
+                : carta.tipo == JuegoCarta.NEGATIVA ? R.string.juego_a11y_resta : R.string.juego_a11y_doble;
         return c.getString(res, carta.valor);
     }
 
@@ -339,6 +366,7 @@ final class JuegoPantalla extends FrameLayout {
         abandonar = null;
         sinCreditos = null;
         pista = null;
+        final JuegoCristal k = ui.k;
         LinearLayout col = ui.columna();
         col.setPadding(ui.px(16), ui.px(16), ui.px(16), ui.px(24));
 
@@ -346,74 +374,68 @@ final class JuegoPantalla extends FrameLayout {
         String nombre = c.getString(R.string.juego_nombre);
         LinearLayout cab = ui.columna();
         cab.setPadding(ui.px(4), ui.px(12), ui.px(JuegoMarcador.RESERVA_DP - 16), ui.px(8));
-        AurebeshTextView marca = new AurebeshTextView(c, 13, ui.tenue);
+        AurebeshTextView marca = new AurebeshTextView(c, 13, k.tenue);
         marca.setText(nombre.toLowerCase(java.util.Locale.ROOT));
         marca.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         cab.addView(marca, ui.bloque(0));
-        cab.addView(ui.texto(nombre, 28, ui.tinta, true), ui.bloque(8));
-        cab.addView(ui.texto(c.getString(R.string.juego_lema), 15, ui.tenue, false), ui.bloque(6));
+        cab.addView(ui.texto(nombre, 28, k.tinta, true), ui.bloque(8));
+        cab.addView(ui.texto(c.getString(R.string.juego_lema), 15, k.tenue, false), ui.bloque(6));
         col.addView(cab, ui.bloque(0));
 
         // Creditos y marcador de partidas
-        LinearLayout banco = ui.tarjeta();
+        LinearLayout banco = ui.panel();
         banco.setOrientation(LinearLayout.HORIZONTAL);
         banco.setGravity(Gravity.CENTER_VERTICAL);
-        banco.setPadding(ui.px(20), ui.px(14), ui.px(20), ui.px(16));
-        LinearLayout izq = ui.columna();
-        izq.addView(ui.texto(c.getString(R.string.juego_creditos), 13, ui.pal.secondary, true), ui.bloque(0));
+        ui.dentro(banco, 20, 16, 20, 18);
         int creditos = JuegoBanco.creditos(c);
-        saldo = ui.texto(String.valueOf(creditos), 38, ui.pal.text, true);
-        saldo.setTypeface(ui.negrita);
-        saldo.setLineSpacing(0, 1f);
-        saldo.setIncludeFontPadding(false);
-        izq.addView(saldo, ui.bloque(2));
+        saldo = ui.cifra(28, k.tinta);
+        saldo.poner(creditos);
+        LinearLayout izq = ui.dato(c.getString(R.string.juego_creditos), saldo, Gravity.LEFT);
         izq.setContentDescription(c.getResources().getQuantityString(R.plurals.juego_a11y_creditos, creditos, creditos));
-        izq.setFocusable(true);
         banco.addView(izq, new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f));
-        LinearLayout der = ui.columna();
-        der.setGravity(Gravity.END);
-        TextView ganadas = ui.texto(c.getString(R.string.juego_ganadas, JuegoBanco.ganadas(c)), 14, ui.pal.text, false);
-        ganadas.setGravity(Gravity.END);
-        der.addView(ganadas, ui.bloque(0));
-        TextView perdidas = ui.texto(c.getString(R.string.juego_perdidas, JuegoBanco.perdidas(c)), 14, ui.pal.secondary, false);
-        perdidas.setGravity(Gravity.END);
-        der.addView(perdidas, ui.bloque(2));
-        banco.addView(der, new LinearLayout.LayoutParams(JuegoUi.WRAP, JuegoUi.WRAP));
+        cifraGanadas = ui.cifra(14, k.tinta);
+        cifraGanadas.poner(JuegoBanco.ganadas(c));
+        LinearLayout ganadas = ui.dato(c.getString(R.string.juego_ganadas_t), cifraGanadas, Gravity.RIGHT);
+        ganadas.setContentDescription(c.getString(R.string.juego_ganadas, JuegoBanco.ganadas(c)));
+        banco.addView(ganadas, new LinearLayout.LayoutParams(JuegoUi.WRAP, JuegoUi.WRAP));
+        cifraPerdidas = ui.cifra(14, k.tenue);
+        cifraPerdidas.poner(JuegoBanco.perdidas(c));
+        LinearLayout perdidas = ui.dato(c.getString(R.string.juego_perdidas_t), cifraPerdidas, Gravity.RIGHT);
+        perdidas.setContentDescription(c.getString(R.string.juego_perdidas, JuegoBanco.perdidas(c)));
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(JuegoUi.WRAP, JuegoUi.WRAP);
+        pp.leftMargin = ui.px(18);
+        banco.addView(perdidas, pp);
         col.addView(banco, ui.bloque(8));
 
         // Jugar: la partida a medias, la apuesta nueva o el aviso de que no quedan creditos
         final JuegoPartida enCurso = JuegoBanco.partidaEnCurso(c);
-        LinearLayout juego = ui.tarjeta();
-        juego.setPadding(ui.px(20), ui.px(16), ui.px(20), ui.px(18));
+        LinearLayout juego = ui.panel();
+        ui.dentro(juego, 20, 16, 20, 18);
         if (enCurso != null) {
             int enJuego = JuegoBanco.apuestaEnCurso(c);
-            juego.addView(ui.texto(c.getString(R.string.juego_en_curso_titulo), 17, ui.pal.text, true), ui.bloque(0));
+            juego.addView(ui.texto(c.getString(R.string.juego_en_curso_titulo), 17, k.tinta, true), ui.bloque(0));
             juego.addView(ui.texto(c.getString(R.string.juego_en_curso, JuegoRival.nombre(enCurso.nivel()), enJuego,
-                    enCurso.rondasGanadas(JuegoPartida.HUMANO), enCurso.rondasGanadas(JuegoPartida.RIVAL)), 14, ui.pal.secondary, false), ui.bloque(4));
+                    enCurso.rondasGanadas(JuegoPartida.HUMANO), enCurso.rondasGanadas(JuegoPartida.RIVAL)), 14, k.tenue, false), ui.bloque(4));
             continuar = ui.boton(c.getString(R.string.juego_continuar_partida), true);
             continuar.setOnClickListener(new OnClickListener() {
                 @Override public void onClick(View v) { mostrar(MESA); }
             });
             juego.addView(continuar, ui.bloque(14));
-            abandonar = ui.texto(c.getString(R.string.juego_abandonar), 15, ui.pal.accentText, true);
-            abandonar.setGravity(Gravity.CENTER);
-            abandonar.setMinHeight(ui.px(48));
-            abandonar.setBackground(ui.onda(0x00000000, ui.px(12)));
+            abandonar = ui.enlace(c.getString(R.string.juego_abandonar));
             abandonar.setContentDescription(c.getString(R.string.juego_abandonar_titulo));
-            JuegoUi.comoBoton(abandonar);
             abandonar.setOnClickListener(new OnClickListener() {
                 @Override public void onClick(View v) { confirmarAbandono(enCurso); }
             });
             juego.addView(abandonar, ui.bloque(4));
         } else if (creditos < JuegoBanco.APUESTA_MINIMA) {
-            sinCreditos = ui.texto(c.getString(R.string.juego_sin_creditos_titulo), 17, ui.pal.text, true);
+            sinCreditos = ui.texto(c.getString(R.string.juego_sin_creditos_titulo), 17, k.tinta, true);
             juego.addView(sinCreditos, ui.bloque(0));
-            juego.addView(ui.texto(c.getString(R.string.juego_sin_creditos, JuegoBanco.APUESTA_MINIMA), 14, ui.pal.secondary, false), ui.bloque(4));
-            pista = ui.texto(c.getString(R.string.juego_sin_creditos_pista), 13, ui.pal.secondary, false);
+            juego.addView(ui.texto(c.getString(R.string.juego_sin_creditos, JuegoBanco.APUESTA_MINIMA), 14, k.tenue, false), ui.bloque(4));
+            pista = ui.texto(c.getString(R.string.juego_sin_creditos_pista), 13, k.tenue, false);
             pista.setTypeface(pista.getTypeface(), android.graphics.Typeface.ITALIC);
             juego.addView(pista, ui.bloque(12));
         } else {
-            juego.addView(ui.texto(c.getString(R.string.juego_apuesta_titulo), 17, ui.pal.text, true), ui.bloque(0));
+            juego.addView(ui.texto(c.getString(R.string.juego_apuesta_titulo), 17, k.tinta, true), ui.bloque(0));
             int[] todas = JuegoBanco.apuestas();
             apuesta = Prefs.ui(c).getInt(UI_APUESTA, 10);
             if (!JuegoBanco.puedeApostar(c, apuesta)) {   // la ultima ya no alcanza: la mayor que si
@@ -424,13 +446,16 @@ final class JuegoPantalla extends FrameLayout {
             fila.setOrientation(LinearLayout.HORIZONTAL);
             for (int i = 0; i < todas.length; i++) {
                 final int cantidad = todas[i];
-                TextView ficha = ui.texto(String.valueOf(cantidad), 17, ui.pal.text, true);
-                ficha.setGravity(Gravity.CENTER);
-                ficha.setMinHeight(ui.px(52));
+                JuegoCifra ficha = ui.cifra(14, k.tintaCarta(JuegoCristal.NEUTRA));
+                ficha.poner(cantidad);
+                ficha.alinear(Gravity.CENTER_HORIZONTAL);
+                ficha.setPadding(ui.px(4), 0, ui.px(4), ui.sombraPx);
                 ficha.setTag(cantidad);
                 boolean alcanza = JuegoBanco.puedeApostar(c, cantidad);
                 ficha.setEnabled(alcanza);
-                ficha.setContentDescription(c.getString(alcanza ? R.string.juego_apuesta_a11y : R.string.juego_apuesta_no_alcanza, cantidad));
+                ficha.setClickable(true);
+                ficha.setFocusable(true);
+                ficha.describir(c.getString(alcanza ? R.string.juego_apuesta_a11y : R.string.juego_apuesta_no_alcanza, cantidad));
                 comoOpcion(ficha);
                 ficha.setOnClickListener(new OnClickListener() {
                     @Override public void onClick(View v) {
@@ -439,15 +464,16 @@ final class JuegoPantalla extends FrameLayout {
                         pintarApuesta();
                     }
                 });
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ui.px(52), 1f);
-                if (i > 0) lp.leftMargin = ui.px(8);
+                // La de tres cifras, algo mas ancha: asi las cinco llevan el numero del mismo tamano y con aire
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ui.px(52) + ui.sombraPx, cantidad >= 100 ? 1.28f : 1f);
+                if (i > 0) lp.leftMargin = ui.px(6);
                 fila.addView(ficha, lp);
                 fichas.add(ficha);
             }
             juego.addView(fila, ui.bloque(12));
-            lineaRival = ui.texto("", 14, ui.pal.text, false);
+            lineaRival = ui.texto("", 14, k.tinta, false);
             juego.addView(lineaRival, ui.bloque(12));
-            lineaPremio = ui.texto("", 13, ui.pal.secondary, false);
+            lineaPremio = ui.texto("", 13, k.tenue, false);
             juego.addView(lineaPremio, ui.bloque(2));
             jugar = ui.boton(c.getString(R.string.juego_jugar), true);
             jugar.setOnClickListener(new OnClickListener() {
@@ -459,7 +485,8 @@ final class JuegoPantalla extends FrameLayout {
         col.addView(juego, ui.bloque(12));
 
         // Mazo, tienda y reglas
-        LinearLayout lista = ui.tarjeta();
+        LinearLayout lista = ui.panel();
+        ui.dentro(lista, 0, 4, 0, 4);
         int compradas = JuegoBanco.compradas(c).size();
         filaMazo = enlace(lista, c.getString(R.string.juego_mazo),
                 c.getResources().getQuantityString(R.plurals.juego_mazo_resumen, compradas, compradas), MAZO);
@@ -475,13 +502,14 @@ final class JuegoPantalla extends FrameLayout {
 
     /** Pone las fichas de apuesta, el rival que toca y lo que se gana o se pierde segun la apuesta elegida. */
     private void pintarApuesta() {
+        JuegoCristal k = ui.k;
         for (int i = 0; i < fichas.size(); i++) {
-            TextView ficha = fichas.get(i);
+            JuegoCifra ficha = fichas.get(i);
             boolean elegida = ((Integer) ficha.getTag()) == apuesta;
-            boolean alcanza = ficha.isEnabled();
             ficha.setSelected(elegida);
-            ficha.setBackground(ui.onda(elegida ? ui.pal.accent : alcanza ? ui.pal.surface2 : AppPalette.blend(ui.pal.card, ui.pal.surface2, 0.45f), ui.px(14)));
-            ficha.setTextColor(elegida ? ui.pal.onAccent : alcanza ? ui.pal.text : AppPalette.blend(ui.pal.card, ui.pal.secondary, 0.6f));
+            // La elegida, tenida con el acento; el resto, cristal neutro (apagadas, rebajadas por el propio cristal)
+            ficha.setBackground(ui.conOnda(k.vidrio(ui.px(16), elegida ? k.relleno : k.cartaNeutra, true), ui.px(16)));
+            ficha.color(elegida ? k.sobreRelleno : k.tintaCarta(JuegoCristal.NEUTRA));
         }
         int nivel = JuegoRival.nivelDeApuesta(apuesta);
         lineaRival.setText(c.getString(R.string.juego_rival, JuegoRival.nombre(nivel), nivel(c, nivel)));
@@ -496,11 +524,11 @@ final class JuegoPantalla extends FrameLayout {
         fila.setPadding(ui.px(20), ui.px(10), ui.px(12), ui.px(10));
         fila.setBackground(ui.onda(0x00000000, ui.px(16)));
         LinearLayout textos = ui.columna();
-        textos.addView(ui.texto(titulo, 16, ui.pal.text, false), ui.bloque(0));
-        textos.addView(ui.texto(resumen, 14, ui.pal.secondary, false), ui.bloque(1));
+        textos.addView(ui.texto(titulo, 16, ui.k.tinta, false), ui.bloque(0));
+        textos.addView(ui.texto(resumen, 14, ui.k.tenue, false), ui.bloque(1));
         fila.addView(textos, new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f));
         ImageView flecha = new ImageView(c);
-        flecha.setImageDrawable(UiIcons.drawable(UiIcons.CHEVRON_RIGHT, ui.pal.secondary, ui.px(22)));
+        flecha.setImageDrawable(UiIcons.drawable(UiIcons.CHEVRON_RIGHT, ui.k.tenue, ui.px(22)));
         flecha.setScaleType(ImageView.ScaleType.CENTER);
         flecha.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         fila.addView(flecha, new LinearLayout.LayoutParams(ui.px(24), ui.px(24)));
@@ -515,7 +543,7 @@ final class JuegoPantalla extends FrameLayout {
 
     private void separador(LinearLayout parent) {
         View v = new View(c);
-        v.setBackgroundColor(ui.pal.divider);
+        v.setBackgroundColor(AppPalette.alpha(ui.k.tenue, ui.k.contraste ? 0xFF : 0x47));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(JuegoUi.MATCH, Math.max(1, ui.px(1)));
         lp.leftMargin = ui.px(20);
         lp.rightMargin = ui.px(20);
@@ -545,13 +573,16 @@ final class JuegoPantalla extends FrameLayout {
         LinearLayout[] col = new LinearLayout[1];
         View vista = pagina(c.getString(R.string.juego_reglas), col);
         for (int i = 0; i < REGLAS_TITULOS.length; i++) {
-            LinearLayout t = ui.tarjeta();
-            t.setPadding(ui.px(20), ui.px(14), ui.px(20), ui.px(16));
-            t.addView(ui.texto(c.getString(REGLAS_TITULOS[i]), 16, ui.pal.text, true), ui.bloque(0));
+            LinearLayout t = ui.panel();
+            ui.dentro(t, 20, 16, 20, 18);
+            TextView titulo = ui.texto(c.getString(REGLAS_TITULOS[i]), 17, ui.k.tinta, true);
+            t.addView(titulo, ui.bloque(0));
             String cuerpo = i == 5 ? c.getString(REGLAS_TEXTOS[i], JuegoBanco.PRECIO_CARTA)
                     : i == 6 ? c.getString(REGLAS_TEXTOS[i], JuegoBanco.CREDITOS_INICIALES) : c.getString(REGLAS_TEXTOS[i]);
-            t.addView(ui.texto(cuerpo, 14, ui.pal.secondary, false), ui.bloque(4));
-            if (i == 4) t.addView(muestras(), ui.bloque(12));
+            TextView texto = ui.texto(cuerpo, 15, ui.k.tinta, false);
+            texto.setLineSpacing(0, 1.3f);
+            t.addView(texto, ui.bloque(6));
+            if (i == 4) t.addView(muestras(), ui.bloque(14));
             col[0].addView(t, ui.bloque(i == 0 ? 4 : 12));
         }
         return vista;
@@ -562,16 +593,14 @@ final class JuegoPantalla extends FrameLayout {
         LinearLayout fila = new LinearLayout(c);
         fila.setOrientation(LinearLayout.HORIZONTAL);
         fila.setGravity(Gravity.CENTER_HORIZONTAL);
-        fila.setPadding(0, ui.px(10), 0, ui.px(10));
-        fila.setBackground(ui.onda(ui.fondo, ui.px(12)));    // las cartas son del color de la tarjeta: van sobre el fondo
         JuegoCarta[] cartas = {null, JuegoCarta.positiva(3), JuegoCarta.negativa(2), JuegoCarta.doble(4)};
         for (int i = 0; i < cartas.length; i++) {
             JuegoCartaView v = new JuegoCartaView(ui);
             if (cartas[i] == null) v.ponerPrincipal(7);
             else v.poner(cartas[i], false);
-            v.setContentDescription(cartas[i] == null ? c.getString(R.string.juego_a11y_carta_principal, 7)
-                    : c.getString(R.string.juego_a11y_carta, dicho(c, cartas[i])));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ui.px(64), JuegoUi.WRAP);
+            v.setContentDescription(cartas[i] == null ? c.getString(R.string.juego_a11y_carta_n, 7) : nombre(c, cartas[i]));
+            v.setFocusable(true);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ui.px(68), JuegoUi.WRAP);
             if (i > 0) lp.leftMargin = ui.px(6);
             fila.addView(v, lp);
         }
