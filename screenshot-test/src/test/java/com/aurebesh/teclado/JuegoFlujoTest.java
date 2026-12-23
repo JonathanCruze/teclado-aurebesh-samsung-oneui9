@@ -105,7 +105,9 @@ public class JuegoFlujoTest {
                 mesa.cartelBoton.performClick();
             } else {
                 assertTrue(p.esperaHumano());
-                assertTrue("con el turno, los botones estan encendidos", mesa.terminar.isEnabled() && mesa.plantar.isEnabled());
+                assertTrue("con el turno, terminar esta encendido", mesa.terminar.isEnabled());
+                assertEquals("y plantarse, salvo que sea perder la ronda (mas de 20, o por debajo del oponente)",
+                        p.total(H) <= JuegoPartida.OBJETIVO && !p.plantarsePierde(), mesa.plantar.isEnabled());
                 assertTrue("y el anillo del turno esta en el panel del jugador", mesa.panel[H].activo() && !mesa.panel[RIVAL].activo());
                 JuegoPartida.Jugada j = JuegoArnes.referencia(p.situacion(H));
                 if (j.tipo == JuegoPartida.Jugada.CARTA) {

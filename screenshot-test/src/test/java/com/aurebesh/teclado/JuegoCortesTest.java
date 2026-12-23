@@ -124,7 +124,9 @@ public class JuegoCortesTest {
         assertEquals(donde + ": Terminar encendido solo con el turno", humano, mesa.terminar.isEnabled());
         // Con mas de 20 plantarse seria perder la ronda, que es lo que entonces dice el boton grande: "Plantarse" se apaga
         boolean pasado = humano && p.total(H) > JuegoPartida.OBJETIVO;
-        assertEquals(donde + ": Plantarse encendido solo con el turno y con 20 o menos", humano && !pasado, mesa.plantar.isEnabled());
+        // Y por debajo de lo que el oponente ya tiene en la mesa, plantarse seria darle la ronda: tambien apagado
+        assertEquals(donde + ": Plantarse encendido solo con el turno, con 20 o menos y sin ir por debajo del oponente",
+                humano && !pasado && !p.plantarsePierde(), mesa.plantar.isEnabled());
         assertEquals(donde + ": el boton grande dice lo que hace", app.getString(pasado ? R.string.juego_rendir : R.string.juego_terminar), mesa.terminar.getText().toString());
         for (int i = 0; i < JuegoPartida.MANO; i++) {
             assertEquals(donde + ": carta " + i + " gastada", p.usada(H, i), mesa.cartas[i].gastada());

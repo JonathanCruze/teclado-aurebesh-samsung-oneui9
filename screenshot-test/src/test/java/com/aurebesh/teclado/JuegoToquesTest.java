@@ -265,20 +265,22 @@ public class JuegoToquesTest {
         String[] pantallas = {"w411dp-h914dp-port-420dpi", "w411dp-h960dp-port-420dpi", "w360dp-h400dp-port-420dpi"};
         for (String pantalla : pantallas) {
             RuntimeEnvironment.setQualifiers("es-rMX-" + pantalla);
-            // El oponente, plantado con 19 y a una ronda de ganar; el jugador se planta con 16: pierde la partida
-            JuegoMesa m = turnoDelJugador("p3,n2,d4,p5", "0000", "9,7", "10,9", true, 0, 2);
+            // El oponente, plantado con 17; el jugador, a una ronda de ganar, se planta con 18 y gana la partida. (Es una
+            // partida guardada con las reglas de antes: ahora la ronda se acaba sola en cuanto se supera a un plantado.)
+            JuegoMesa m = turnoDelJugador("p3,n2,d4,p5", "0000", "10,8", "9,8", true, 2, 0);
             JuegoPartida p = m.partida();
+            assertTrue(pantalla + ": por delante del plantado, «Plantarse» esta encendido", m.plantar.isEnabled());
             Rect boton = JuegoMedidasArnes.enPantalla(m.plantar);
             float x = boton.exactCenterX(), y = boton.exactCenterY();
             JuegoVistaArnes.tocarDosVeces(act(), x, y, DOBLE_MS);
             JuegoVistaArnes.disponer(act());
-            assertTrue(pantalla + ": la partida acaba", p.terminada() && p.ganador() == EL);
+            assertTrue(pantalla + ": la partida acaba", p.terminada() && p.ganador() == H);
             assertTrue(pantalla + ": la prueba prueba algo: «Continuar» sale justo donde se toco «Plantarse»", JuegoMedidasArnes.enPantalla(m.cartelBoton).contains(Math.round(x), Math.round(y)));
             assertEquals(pantalla + ": el segundo toque no se lleva al vestibulo sin haber visto el resultado", JuegoPantalla.MESA, juego.pantalla());
             assertTrue(juego.mesa == m && m.cartelVisible());
-            assertEquals(app.getString(R.string.juego_fin_perdida), m.cartelTitulo.getText().toString());
-            assertEquals("con los creditos perdidos a la vista", View.VISIBLE, m.cartelCreditos.getVisibility());
-            assertTrue(m.cartelCreditos.getText().toString().startsWith(app.getString(R.string.juego_cambio_menos, 25)));
+            assertEquals(app.getString(R.string.juego_fin_ganada), m.cartelTitulo.getText().toString());
+            assertEquals("con los creditos ganados a la vista", View.VISIBLE, m.cartelCreditos.getVisibility());
+            assertTrue(m.cartelCreditos.getText().toString().startsWith(app.getString(R.string.juego_cambio_mas, 25)));
             // Pasada la guarda, «Continuar» lleva al vestibulo
             JuegoVistaArnes.pasar(JuegoMesa.GUARDA_MS);
             JuegoVistaArnes.tocar(act(), x, y);

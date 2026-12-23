@@ -139,7 +139,8 @@ public class JuegoMedidasTest {
                                 : clava ? app.getString(R.string.juego_a11y_clava, nombre) : nombre, m.cartas[i].getContentDescription().toString());
             }
             assertEquals("botones encendidos solo en el turno del jugador. " + d, mio, m.terminar.isEnabled());
-            assertEquals(d, mio, m.plantar.isEnabled());
+            // "Plantarse" se apaga ademas cuando seria perder la ronda: con mas de 20, o por debajo del oponente
+            assertEquals(d, mio && p.total(JuegoPartida.HUMANO) <= JuegoPartida.OBJETIVO && !p.plantarsePierde(), m.plantar.isEnabled());
         }
         for (int j = 0; j < 2; j++) {
             if (p.plantado(j) && p.total(j) != JuegoPartida.OBJETIVO) assertTrue("plantado (sin 20 justos) = cerrado. " + d, m.panel[j].cerrado());
