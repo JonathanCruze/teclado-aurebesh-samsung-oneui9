@@ -163,11 +163,21 @@ final class JuegoPantalla extends FrameLayout {
                 mostrar(VESTIBULO);
                 return true;
             case REGLAS:
-                mostrar(VESTIBULO);
+                // Abiertas desde la mesa, se vuelve a la misma partida (si sigue en curso)
+                mostrar(reglasDesdeMesa && JuegoBanco.partidaEnCurso(c) != null ? MESA : VESTIBULO);
                 return true;
             default:
                 return false;
         }
+    }
+
+    /** Las reglas se abrieron desde la mesa: al volver se vuelve a ella, no al vestibulo. */
+    private boolean reglasDesdeMesa;
+
+    /** Abre las reglas desde la mesa, a mitad de partida: la partida queda guardada y Atras vuelve a ella. */
+    void reglasDesdeLaMesa() {
+        mostrar(REGLAS);
+        reglasDesdeMesa = true;
     }
 
     /** La pantalla puesta: {@link #VESTIBULO}, {@link #MESA}, {@link #TIENDA}, {@link #MAZO} o {@link #REGLAS}. */
@@ -178,6 +188,7 @@ final class JuegoPantalla extends FrameLayout {
     /** Pone esa pantalla, recien construida. La mesa sin partida en curso se queda en el vestibulo. */
     void mostrar(int cual) {
         if (cual != VESTIBULO) rescateSinDecir = false;      // al salir del vestibulo, el aviso del rescate ya esta dicho
+        reglasDesdeMesa = false;
         if (mesa != null) mesa.parar();
         JuegoSonido.callar();                            // al cambiar de pantalla no queda ningun sonido esperando turno
         removeAllViews();

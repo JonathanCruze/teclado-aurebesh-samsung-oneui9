@@ -81,10 +81,13 @@ final class JuegoMesa extends ViewGroup {
     final JuegoTanteo tanteo;
     /**
      * Lo que va al lado de cada panel en vertical, en la columna que deja libre: junto al del oponente, su mano
-     * boca abajo; junto al del jugador, la apuesta, en fichas (entonces la barra no la repite).
+     * boca abajo ({@link #manoRival}); junto al del jugador, dos accesos para no salir de la partida ({@link #acceso}:
+     * las reglas y el sonido).
      */
-    final JuegoLado[] lado = new JuegoLado[2];
-    private final Rect[] rLado = {new Rect(), new Rect()};
+    final JuegoLado manoRival;
+    final JuegoAcceso[] acceso = new JuegoAcceso[2];
+    private final Rect rMano = new Rect();
+    private final Rect[] rAcceso = {new Rect(), new Rect()};
     final JuegoCartaView[] cartas = new JuegoCartaView[JuegoPartida.MANO];
     final Button terminar, plantar;
     /** El cristal de cada boton (0 = Plantarse, 1 = Terminar turno): lleva su liquido, que mueve el reloj de la mesa. */
@@ -174,17 +177,28 @@ final class JuegoMesa extends ViewGroup {
         panel[YO] = new JuegoTablero(ui, YO);
         panel[YO].partida(p, c.getString(R.string.juego_tu));
         addView(panel[YO]);
-        lado[EL] = new JuegoLado(ui, JuegoLado.MANO, EL);
-        lado[YO] = new JuegoLado(ui, JuegoLado.APUESTA, YO);
-        lado[YO].apuesta(apuesta);
-        for (int j = 0; j < 2; j++) {
-            lado[j].partida(p);
-            addView(lado[j]);
-        }
-        // La mano del oponente ya la cuenta la descripcion de su panel; la apuesta lleva la suya
-        lado[EL].setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        lado[YO].setFocusable(true);
-        lado[YO].setContentDescription(c.getString(R.string.juego_titulo_apuesta, apuesta));
+        manoRival = new JuegoLado(ui, EL);
+        manoRival.partida(p);
+        addView(manoRival);
+        // La mano del oponente ya la cuenta la descripcion de su panel
+        manoRival.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        // Los accesos: las reglas (se vuelve a esta misma partida) y el sonido
+        acceso[JuegoAcceso.REGLAS] = new JuegoAcceso(ui, JuegoAcceso.REGLAS);
+        acceso[JuegoAcceso.REGLAS].setContentDescription(c.getString(R.string.juego_reglas));
+        acceso[JuegoAcceso.REGLAS].setOnClickListener(new OnClickListener() {
+            @Override public void onClick(View v) { JuegoMesa.this.casa.reglasDesdeLaMesa(); }
+        });
+        acceso[JuegoAcceso.SONIDO] = new JuegoAcceso(ui, JuegoAcceso.SONIDO);
+        acceso[JuegoAcceso.SONIDO].setOnClickListener(new OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean si = !JuegoBanco.sonido(c);
+                JuegoSonido.encender(JuegoMesa.this.casa.actividad, si);     // al encender suena un toque: se oye que funciona
+                sonidoPuesto(si);
+                v.announceForAccessibility(c.getString(si ? R.string.juego_sonido_si : R.string.juego_sonido_no));
+            }
+        });
+        sonidoPuesto(JuegoBanco.sonido(c));
+        for (JuegoAcceso a : acceso) addView(a);
         tanteo = new JuegoTanteo(ui);
         tanteo.nombres(c.getString(R.string.juego_tu), rival);
         tanteo.fijar(p.rondasGanadas(YO), p.rondasGanadas(EL));
@@ -708,7 +722,7 @@ final class JuegoMesa extends ViewGroup {
         boolean decidida = acabada && !p.abandonada();
         int delante = acabada ? ganador : ventaja();
         for (int j = 0; j < 2; j++) {
-            lado[j].invalidate();
+            if (j == EL) manoRival.invalidate();
             int tipo = tipoMarca(j, decidida, ganador);
             String turno = activo != j ? "" : c.getString(j == YO ? R.string.juego_turno_tu : R.string.juego_turno_rival);
             panel[j].estado(activo == j, ganador == j, textoMarca(j, tipo), tipo, turno,
@@ -878,21 +892,20 @@ final class JuegoMesa extends ViewGroup {
         android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
         float normal = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, ABANDONAR_SP, dm);
         float minimo = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, ABANDONAR_MIN_SP, dm);
-        boolean conApuesta = datoApuesta.getVisibility() != GONE;
-        int sitio = w - barra.getPaddingLeft() - barra.getPaddingRight() - ui.px(48) - datoRonda.getMeasuredWidth()
-                - (conApuesta ? datoApuesta.getMeasuredWidth() : 0) - ui.px(ABANDONAR_APARTE_DP);
+        int sitio = w - barra.getPaddingLeft() - barra.getPaddingRight() - ui.px(48) - datoRonda.getMeasuredWidth() - datoApuesta.getMeasuredWidth()
+                - ui.px(ABANDONAR_APARTE_DP);
         android.graphics.Paint pincel = new android.graphics.Paint(abandonar.getPaint());
         pincel.setTextSize(normal);
         float texto = pincel.measureText(abandonar.getText().toString());
         int[] respiros = BARRA_RESPIROS[BARRA_RESPIROS.length - 1];
         for (int i = 0; i < BARRA_RESPIROS.length; i++) {
             int[] r = BARRA_RESPIROS[i];
-            if (ui.px(r[0]) + (conApuesta ? ui.px(r[1]) : 0) + 2 * ui.px(rellenoAbandonar(r)) + Math.ceil(texto) + 1 <= sitio) {
+            if (ui.px(r[0]) + ui.px(r[1]) + 2 * ui.px(rellenoAbandonar(r)) + Math.ceil(texto) + 1 <= sitio) {
                 respiros = r;
                 break;
             }
         }
-        float hueco = sitio - ui.px(respiros[0]) - (conApuesta ? ui.px(respiros[1]) : 0) - 2 * ui.px(rellenoAbandonar(respiros)) - 1;
+        float hueco = sitio - ui.px(respiros[0]) - ui.px(respiros[1]) - 2 * ui.px(rellenoAbandonar(respiros)) - 1;
         float px = normal;
         if (texto > hueco && texto > 0) px = Math.max(minimo, (float) Math.floor(px * hueco / texto * 2f) / 2f);
         ((LinearLayout.LayoutParams) datoRonda.getLayoutParams()).leftMargin = ui.px(respiros[0]);
@@ -902,6 +915,12 @@ final class JuegoMesa extends ViewGroup {
         int lado = ui.px(rellenoAbandonar(respiros));
         if (abandonar.getPaddingLeft() != lado) abandonar.setPadding(lado, abandonar.getPaddingTop(), lado, 0);
         if (abandonar.getTextSize() != px) abandonar.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px);
+    }
+
+    /** Deja el acceso del sonido como esta el sonido: su dibujo y lo que dice a un lector de pantalla. */
+    private void sonidoPuesto(boolean si) {
+        acceso[JuegoAcceso.SONIDO].encendido(si);
+        acceso[JuegoAcceso.SONIDO].setContentDescription(c.getString(R.string.juego_sonido) + ". " + c.getString(si ? R.string.juego_sonido_si : R.string.juego_sonido_no));
     }
 
     /** El aire, en dp, a cada lado del rotulo de "Abandonar" dentro de su pastilla con esos respiros de la barra. */
@@ -975,7 +994,8 @@ final class JuegoMesa extends ViewGroup {
         lateral = false;
         pareados = false;
         rTanteo.setEmpty();
-        for (int j = 0; j < 2; j++) rLado[j].setEmpty();
+        rMano.setEmpty();
+        for (int j = 0; j < 2; j++) rAcceso[j].setEmpty();
         boolean ancha = w >= ui.px(600) && w >= h * 1.05f;
         if (!ancha && w >= ui.px(600) && h >= ui.px(600)) {
             // Ancha pero algo mas alta que ancha (un plegable desplegado en su postura natural): se prueban las dos
@@ -987,7 +1007,8 @@ final class JuegoMesa extends ViewGroup {
             ancha = apilados > 0f && panel[YO].cartaEn(rPanel[YO].width(), rPanel[YO].height()) >= apilados * JUNTOS_GANAN;
             pareados = false;
             rTanteo.setEmpty();
-            for (int j = 0; j < 2; j++) rLado[j].setEmpty();
+            rMano.setEmpty();
+            for (int j = 0; j < 2; j++) rAcceso[j].setEmpty();
         }
         if (ancha) for (int j = 0; j < 2; j++) panel[j].sinFila(false);
         if (ancha && h < ui.px(600)) medirApaisada(w, h, lado, barraH, abajo);
@@ -995,13 +1016,11 @@ final class JuegoMesa extends ViewGroup {
         else medirVertical(w, h, lado, barraH, abajo);
         // Con los paneles uno encima del otro, los nombres del tanteo salen de la fila: cada uno, del lado de su panel
         tanteo.escalonado(!pareados && !rTanteo.isEmpty());
-        // La apuesta se dice una sola vez: si va en fichas junto al panel del jugador, la barra no la lleva
-        int verApuesta = rLado[YO].isEmpty() ? VISIBLE : GONE;
-        if (datoApuesta.getVisibility() != verApuesta) datoApuesta.setVisibility(verApuesta);
         ajustarBarra(w);
         medir(barra, w, barraH);
         if (pareados && ancha) tanteoEnLaBarra(w, barraH);
-        for (int j = 0; j < 2; j++) medir(this.lado[j], rLado[j].width(), rLado[j].height());
+        medir(manoRival, rMano.width(), rMano.height());
+        for (int j = 0; j < 2; j++) medir(acceso[j], rAcceso[j].width(), rAcceso[j].height());
 
         for (int j = 0; j < 2; j++) medir(panel[j], rPanel[j].width(), rPanel[j].height());
         for (int i = 0; i < cartas.length; i++) medir(cartas[i], rCartas[i].width(), rCartas[i].height());
@@ -1070,11 +1089,13 @@ final class JuegoMesa extends ViewGroup {
     static final int DESPLAZA_DP = 50, DESPLAZA_BORDE_DP = 18;
     static final float DESPLAZA_PARTE = 0.14f;
     /**
-     * La columna que cada panel deja libre no se queda vacia: junto al del oponente va su mano boca abajo y junto al
-     * del jugador, su mazo ({@link JuegoLado}). Entre la columna y el panel quedan {@link #LADO_HUECO_DP} dp; con
-     * menos de {@link #LADO_MIN_DP} dp de columna no se ponen (y el panel del oponente lleva su mano dentro).
+     * La columna que cada panel deja libre no se queda vacia: junto al del oponente va su mano boca abajo
+     * ({@link JuegoLado}) y junto al del jugador, los accesos a las reglas y al sonido ({@link JuegoAcceso}), uno
+     * encima del otro y separados {@link #ACCESO_HUECO_DP} dp. Entre la columna y el panel quedan
+     * {@link #LADO_HUECO_DP} dp; con menos de {@link #LADO_MIN_DP} dp de columna no se ponen (y el panel del oponente
+     * lleva su mano dentro).
      */
-    static final int LADO_HUECO_DP = 8, LADO_MIN_DP = 26;
+    static final int LADO_HUECO_DP = 8, LADO_MIN_DP = 26, ACCESO_HUECO_DP = 8;
     /** Alto del tanteo entre los dos paneles, en dp: la fila de puntos con el nombre del oponente encima de los suyos y el del jugador debajo; y con poco alto. */
     static final int TANTEO_DP = 60, TANTEO_BAJO_DP = 48;
     /**
@@ -1145,10 +1166,16 @@ final class JuegoMesa extends ViewGroup {
         y += tanteoH + g;
         rPanel[YO].set(px0, y, px0 + pw, y + panelH);
         if (lados) {
-            // En la columna que cada panel deja libre: a la izquierda del del oponente, su mano; a la derecha del del jugador, su mazo
+            // En la columna que cada panel deja libre: a la izquierda del del oponente, su mano; a la derecha del del
+            // jugador, los dos accesos, uno encima del otro y centrados a la altura de su panel. Cada acceso mide
+            // 48 dp para el dedo (su cristal, 40): centrado en la columna, sin pisar el panel ni salirse de la pantalla
             int hl = ui.px(LADO_HUECO_DP), m = ui.px(6);
-            rLado[EL].set(px0, rPanel[EL].top + m, px0 + corre - hl, rPanel[EL].bottom - sombra - m);
-            rLado[YO].set(px0 + pw + hl, rPanel[YO].top + m, px0 + zona, rPanel[YO].bottom - sombra - m);
+            rMano.set(px0, rPanel[EL].top + m, px0 + corre - hl, rPanel[EL].bottom - sombra - m);
+            int lado48 = ui.px(48), entre = ui.px(ACCESO_HUECO_DP);
+            int cxA = px0 + pw + hl + (corre - hl) / 2;
+            int xA = Math.max(rPanel[YO].right, Math.min(cxA - lado48 / 2, w - lado48));
+            int yA = (rPanel[YO].top + rPanel[YO].bottom - sombra) / 2 - (2 * lado48 + entre) / 2;
+            for (int j = 0; j < 2; j++) rAcceso[j].set(xA, yA + j * (lado48 + entre), xA + lado48, yA + j * (lado48 + entre) + lado48);
         }
         y += panelH - sombra + g - halo;
         manoEnFila(x, y, ancho, mano);
@@ -1286,10 +1313,13 @@ final class JuegoMesa extends ViewGroup {
         poner(plantar, rPlantar);
         poner(terminar, rTerminar);
         poner(tanteo, rTanteo);
+        poner(manoRival, rMano);
+        int verMano = rMano.isEmpty() ? INVISIBLE : VISIBLE;
+        if (manoRival.getVisibility() != verMano) manoRival.setVisibility(verMano);
         for (int j = 0; j < 2; j++) {
-            poner(lado[j], rLado[j]);
-            int ver = rLado[j].isEmpty() ? INVISIBLE : VISIBLE;
-            if (lado[j].getVisibility() != ver) lado[j].setVisibility(ver);
+            poner(acceso[j], rAcceso[j]);
+            int ver = rAcceso[j].isEmpty() ? GONE : VISIBLE;      // sin columna no estan: ni se ven ni los ofrece un lector de pantalla
+            if (acceso[j].getVisibility() != ver) acceso[j].setVisibility(ver);
         }
         int verTanteo = rTanteo.isEmpty() ? INVISIBLE : VISIBLE;
         if (tanteo.getVisibility() != verTanteo) tanteo.setVisibility(verTanteo);

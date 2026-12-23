@@ -368,7 +368,7 @@ public class JuegoAspectoTest {
 
         // Vestibulo: saldo, ganadas, perdidas y las cinco fichas de apuesta
         assertEquals("160", juego.saldo.getText().toString());
-        assertEquals(3, espiar(juego.saldo).formas);
+        assertEquals("sus tres cifras y, delante, el signo de los creditos (el glifo de la tecla $ del teclado)", 4, espiar(juego.saldo).formas);
         assertEquals("0", juego.cifraGanadas.getText().toString());
         assertEquals(5, juego.fichas.size());
         int[] apuestas = JuegoBanco.apuestas();

@@ -645,9 +645,8 @@ public class JuegoMesaTest {
         assertEquals(2, m.partida().enMano(EL));
         assertNull("el panel del jugador no ensena mano boca abajo", m.panel[H].rectDorso(0));
         assertNull("ni el del oponente, que la lleva al lado", m.panel[EL].rectDorso(0));
-        JuegoLado lado = m.lado[EL];
+        JuegoLado lado = m.manoRival;
         assertEquals(View.VISIBLE, lado.getVisibility());
-        assertEquals(JuegoLado.MANO, lado.que());
         assertTrue("a la izquierda de su panel", lado.getRight() <= m.panel[EL].getLeft() && lado.getLeft() >= 0);
         assertTrue("a su altura", lado.getTop() >= m.panel[EL].getTop() && lado.getBottom() <= m.panel[EL].getBottom());
         Bitmap b = foto(lado);
