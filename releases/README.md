@@ -1,7 +1,7 @@
 # APK publicado
 
-`TecladoAurebesh.apk` es la versión instalable de **Teclado Aurebesh 3.0** (versionCode 50), firmada con la clave del proyecto,
-para Android 8.0 o superior y optimizada para Samsung Galaxy con One UI 9.0. Pesa alrededor de 2 MB; el modelo de inteligencia no va
+`TecladoAurebesh.apk` es la versión instalable de **Teclado Aurebesh 3.1** (versionCode 51), firmada con la clave del proyecto,
+para Android 8.0 o superior y optimizada para Samsung Galaxy con One UI 9.0. Pesa alrededor de 2,5 MB; el modelo de inteligencia no va
 dentro y solo se descarga si lo pides desde Ajustes.
 
 ## Instalar
@@ -27,4 +27,4 @@ sha256sum TecladoAurebesh.apk
 ```
 En Windows: `certutil -hashfile TecladoAurebesh.apk SHA256`. El resultado debe coincidir con la línea siguiente.
 
-SHA-256: `1e0efe22557e0d12c83cf8ae4f47705ab7b90cdd8864d1fbdf6e998310ee743e`
+SHA-256: `24b519724f50cb30f5cb87fbf6eeac0ada4158309c4db42fedd84ef91d243464`

@@ -12,12 +12,12 @@
 
 <p align="center">
   <a href="https://github.com/JonathanCruze/teclado-aurebesh-samsung-oneui9/raw/main/releases/TecladoAurebesh.apk">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20%20DESCARGAR%20APK%20%E2%80%94%20Teclado%20Aurebesh%203.0-1B2838?style=for-the-badge&logoColor=white&labelColor=1B2838&color=7FD3F0" alt="Descargar APK">
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20%20DESCARGAR%20APK%20%E2%80%94%20Teclado%20Aurebesh%203.1-1B2838?style=for-the-badge&logoColor=white&labelColor=1B2838&color=7FD3F0" alt="Descargar APK">
   </a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-3.0-7FD3F0?style=flat-square" alt="versión 3.0">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-3.1-7FD3F0?style=flat-square" alt="versión 3.1">
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square" alt="Android 8+">
   <img src="https://img.shields.io/badge/Samsung-One%20UI%209.0-1428A0?style=flat-square" alt="Samsung One UI 9.0">
   <img src="https://img.shields.io/badge/sin%20anuncios-%E2%9C%93-2E7D32?style=flat-square" alt="sin anuncios">
@@ -39,7 +39,7 @@
 ## Instalar en tres pasos (sin saber qué es GitHub)
 
 1. **Descarga el APK** desde el teléfono con el botón grande de arriba. Si el navegador pregunta, elige *Descargar de todas formas*:
-   es un archivo de ~2 MB firmado por este proyecto.
+   es un archivo de ~2,5 MB firmado por este proyecto.
 2. **Abre el archivo** desde la barra de notificaciones o desde *Mis archivos › Descargas*. Si Android dice que no permite instalar
    apps desconocidas, toca **Ajustes** en ese aviso y activa *Permitir de esta fuente* para el navegador; vuelve atrás y toca **Instalar**.
 3. **Abre Teclado Aurebesh** y sigue la tarjeta **Ponlo en 3 pasos**: activar el teclado en los ajustes del teléfono, elegirlo
@@ -62,6 +62,61 @@ Para actualizar, descarga el nuevo APK e instálalo encima: conserva tus ajustes
 > nada, el código está en este repositorio, el APK va firmado con la clave del proyecto (nueva desde la 2.9) y su huella SHA-256 está en
 > [releases/README.md](releases/README.md) para comprobar que el archivo es el publicado aquí. Instálala solo si la
 > descargaste de esta página.
+
+### Novedades de la 3.1
+Todo en el juego de cartas «Veinte» (la segunda pantalla, deslizando a la izquierda):
+
+- **Modo chill, para jugar sin prisa antes de dormir.** Un interruptor en la pantalla principal del juego que cambia
+  varias cosas a la vez:
+  - *Sin nada en juego:* partidas sin apuesta contra el oponente más tranquilo, que no tocan tus créditos ni cuentan
+    como ganadas o perdidas.
+  - *A la luz de unas brasas:* el juego entero se pinta casi negro, en ámbar y rojo, sea cual sea el tema del teclado.
+    Ningún color lleva azul —la luz que más despierta— y las superficies grandes llevan poco verde. Medido sobre la
+    mesa frente a los temas oscuros: el azul queda en la práctica a cero y, contando también el verde, unas dieciséis
+    veces menos, con menos de la mitad de luz en total. Es una estimación para comparar paletas, no una medida de la
+    luz de tu teléfono: bajar el brillo sigue siendo lo que más ayuda.
+  - *Sin interrupciones:* no hay carteles que cerrar; la ronda siguiente y la partida siguiente empiezan solas.
+  - *Se apaga contigo:* si dejas de tocar, a los 40 segundos la mesa empieza a oscurecerse y medio minuto después
+    queda a oscuras y quieta. Un toque la devuelve. La app nunca mantiene la pantalla encendida.
+  - *En silencio:* su sonido va aparte, apagado de entrada y, si lo enciendes, a menos de un tercio de fuerza.
+- **Regla nueva: contra un plantado, la ronda se decide sola.** Si el oponente se planta con menos de lo que tú ya
+  tienes en la mesa, la ronda es tuya al momento: ya no te llega otra carta que pueda pasarte. Y si es él quien está
+  plantado, ganas en cuanto lo superas sin pasarte de 20, sin tener que acordarte de plantarte. Vale igual para los
+  dos: por eso «Plantarse» se apaga mientras vas por debajo del oponente, porque sería darle la ronda. El veterano y
+  el maestro no se plantan nunca por debajo de ti; el aprendiz sí, y es una de las maneras de ganarle.
+- **Una mesa que se entiende de un vistazo.** Cada jugador tiene su panel hacia su lado de la mesa —el oponente
+  arriba a la derecha, tú abajo a la izquierda—, con su contador grande y sus cartas en una rejilla de 3 × 3. Junto
+  al panel del oponente, su mano boca abajo; junto al tuyo, dos accesos: las reglas (se abren sin perder la partida,
+  y Atrás vuelve a ella) y el sonido. Entre los dos paneles, el tanteo: tres puntos por jugador que se van rellenando.
+  Los nombres van escritos en Aurebesh. «Cómo se juega» tiene una tarjeta nueva, «Cómo leer la mesa».
+- **El estado de cada uno, sin dudas.** Cada panel lleva una sola marca que se distingue por color, dibujo y texto:
+  de quién es el turno, plantado, 20 justos, más de 20, se pasó, ganaste, perdiste o empate. El panel de quien gana la
+  ronda lleva su anillo verde, y el de quien la pierde, el de aviso.
+- **Botones cómodos y sin sustos.** «Terminar turno» ocupa el 60 % del ancho y 64 dp de alto; «Abandonar» es un botón
+  fino, apartado arriba; la apuesta va en una ficha del color del tema. Si en tu turno pasas de 20, el botón grande
+  dice «Perder la ronda» y «Plantarse» se apaga hasta que restes con una carta. Un toque doble ya no elige el signo
+  de una carta doble, ni cierra el cartel de fin de ronda sin leerlo, ni compra una carta en la tienda, ni toca lo
+  que aparece debajo al cambiar de pantalla, al encender el modo chill o al cerrar un aviso.
+- **Cristal liso con líquido.** Además de los paneles, llevan líquido dentro las cartas de la mano y los dos botones.
+  El fondo es una malla de degradados con los colores de tu tema, y la carta doble pasa del azul al rojo en un
+  fundido, sin línea que la parta. Sigue deteniéndose fuera de la mesa, con las animaciones apagadas y en ahorro de
+  batería.
+- **Una pista sutil.** A la carta de tu mano que, jugada ahora, te deja en 20 justos le brilla el borde. Es la jugada
+  que más partidas decide.
+- **Sonido, sin música.** Trece efectos sobrios, hechos para no cansar: lo que más se repite cambia un poco de fuerza
+  y de tono cada vez. Se apagan con un interruptor en el vestíbulo o desde la propia mesa.
+- **El azar, auditado.** Las cartas del mazo se revisaron con más de dos millones de robos simulados: salen como de un
+  mazo bien barajado, igual para ti que para el oponente, y el oponente no ve nada que no esté a la vista. La
+  auditoría queda como prueba fija del proyecto.
+- **Precios y créditos.** Las cartas dobles (±) cuestan 175 créditos; las que restan siguen a 120. Si te quedas sin
+  créditos para la apuesta mínima, se reponen solos a 75 (ya no hay botón escondido). Los créditos llevan su signo, el
+  de la tecla «$» del teclado, en el saldo, en la apuesta y en la tienda.
+- **Plegables y pantalla de tapa.** El Fold desplegado en vertical pone los dos paneles uno junto al otro, con las
+  cartas más grandes. Los accesos a las reglas y al sonido están también ahí y en la pantalla de tapa, y en la tapa
+  «Jugar» cabe sin tener que desplazar.
+- **Detalles del inicio.** La apuesta que eliges se recuerda aunque salgas sin jugar; el mazo completo dice cómo
+  cambiar una carta; lo que la tienda dice al comprar queda siempre a la vista.
+- El rival se llama «Oponente» en todos los niveles.
 
 ### Novedades de la 3.0
 - **La app, fácil de recorrer.** El buscador va arriba y entiende lo que uno escribe («corrector», «vibrar»,
