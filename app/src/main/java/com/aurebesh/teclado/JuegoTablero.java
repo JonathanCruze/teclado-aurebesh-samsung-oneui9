@@ -89,6 +89,7 @@ final class JuegoTablero extends View {
     private ValueAnimator anim;
     // ... y la marca de la ronda recien ganada
     private int ganadasVistas;
+    private boolean conRondas = true;                    // ensena sus tres marcas de rondas (no, si la mesa ya ensena el tanteo)
     private int marcaNueva = -1;
     private float tGesto = 1f;
     private ValueAnimator gesto;
@@ -195,7 +196,7 @@ final class JuegoTablero extends View {
     /** El gesto de la ronda recien ganada: su marca se rellena con un bote y un aro que se abre. Sin animaciones, se rellena y ya. */
     private void celebrar(int cual) {
         if (gesto != null) gesto.cancel();
-        if (!JuegoUi.animaciones() || !isAttachedToWindow()) return;
+        if (!conRondas || !JuegoUi.animaciones() || !isAttachedToWindow()) return;   // sin marcas, el gesto lo da el tanteo
         marcaNueva = cual;
         tGesto = 0f;
         final ValueAnimator a = ValueAnimator.ofFloat(0f, 1f);
@@ -240,6 +241,20 @@ final class JuegoTablero extends View {
 
     /** True si va por detras en la ronda: su contador se pinta con menos luz. */
     boolean detras() { return detras; }
+
+    /**
+     * La mesa decide si el panel ensena sus tres marcas de rondas: con el tanteo a la vista no, que las rondas se
+     * digan una sola vez. Sin marcas, la mano boca abajo del rival ocupa su sitio.
+     */
+    void conRondas(boolean si) {
+        if (conRondas == si) return;
+        conRondas = si;
+        if (!si && gesto != null) gesto.cancel();
+        invalidate();
+    }
+
+    /** True si este panel ensena ahora sus marcas de rondas. */
+    boolean conRondas() { return conRondas; }
 
     /** Las rondas ganadas que ensenan sus marcas rellenas. */
     int rondas() { return p == null ? 0 : p.rondasGanadas(jugador); }
@@ -652,9 +667,10 @@ final class JuegoTablero extends View {
         float hm = dm * 0.36f;
         for (int i = 0; i < rRonda.length; i++) {
             float x = x0 + i * (dm + hm);
-            rRonda[i].set(x, cyB - dm / 2f, x + dm, cyB + dm / 2f);
+            if (conRondas) rRonda[i].set(x, cyB - dm / 2f, x + dm, cyB + dm / 2f);
+            else rRonda[i].set(x0, cyB, x0, cyB);         // sin marcas: no ocupan sitio
         }
-        float finMarcas = rRonda[rRonda.length - 1].right;
+        float finMarcas = conRondas ? rRonda[rRonda.length - 1].right : x0 - 8 * d;
         hayDorsos = false;
         if (rival) {
             float mg = Math.max(3 * d, mw * 0.18f);
@@ -670,7 +686,8 @@ final class JuegoTablero extends View {
             if (anchoM >= 11 * d) {
                 hayDorsos = true;
                 for (int i = 0; i < rDorso.length; i++) {
-                    float x = tope - manoW + i * (anchoM + mg);
+                    // Con las marcas, la mano va a la derecha de la fila; sin ellas, empieza donde empezaban
+                    float x = (conRondas ? tope - manoW : x0) + i * (anchoM + mg);
                     rDorso[i].set(x, cyB - altoM / 2f, x + anchoM, cyB + altoM / 2f);
                 }
             }
@@ -733,7 +750,7 @@ final class JuegoTablero extends View {
 
         // --- Las tres marcas de rondas: rellenas las ganadas; la recien ganada, con su gesto
         int ganadas = p.rondasGanadas(jugador);
-        for (int i = 0; i < rRonda.length; i++) {
+        for (int i = 0; conRondas && i < rRonda.length; i++) {
             float cx = rRonda[i].centerX(), cy = rRonda[i].centerY(), radio = dm / 2f;
             if (i < ganadas) {
                 float bote = 1f;

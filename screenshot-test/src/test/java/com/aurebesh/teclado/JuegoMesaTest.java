@@ -223,13 +223,27 @@ public class JuegoMesaTest {
     }
 
     @Test
-    public void lasMarcasDeRondasSonGrandesYSeRellenanConLasGanadas() {
+    public void lasRondasSeDicenUnaSolaVezElTanteoOLasMarcasGrandes() {
         JuegoMesa m = estado(Themes.NOCHE.id, H, "9,7", "8,4", false, 1, 2);
         float dp = dp();
         JuegoCristal k = JuegoVistaArnes.paginador(abierta.get()).juego().ui.k;
         int[] ganadas = {1, 2};
+        // Con el tanteo a la vista (el telefono en vertical) los paneles no llevan marcas: seria decirlo dos veces
+        assertEquals(View.VISIBLE, m.tanteo.getVisibility());
         for (int j = 0; j < 2; j++) {
             JuegoTablero t = m.panel[j];
+            assertFalse("con el tanteo a la vista, el panel " + j + " no lleva marcas de rondas", t.conRondas());
+            assertEquals("pero sigue sabiendo las rondas (las dice a un lector de pantalla)", ganadas[j], t.rondas());
+            for (int i = 0; i < JuegoPartida.RONDAS_PARA_GANAR; i++) assertTrue("sin marcas no ocupan sitio", t.rectRonda(i).isEmpty());
+            Bitmap sin = foto(t);
+            t.conRondas(true);
+            assertTrue("y con ellas el panel se pinta distinto: ahora no estaban", distintos(sin, foto(t), new RectF(0, 0, t.getWidth(), t.getHeight())) > 200);
+        }
+        // Donde no hay tanteo (los paneles uno junto al otro en una pantalla pequena) la mesa las pone: grandes, y
+        // rellenas las ganadas
+        for (int j = 0; j < 2; j++) {
+            JuegoTablero t = m.panel[j];
+            assertTrue(t.conRondas());
             assertEquals(ganadas[j], t.rondas());
             Bitmap b = foto(t);
             RectF anterior = null;
@@ -262,7 +276,7 @@ public class JuegoMesaTest {
     }
 
     @Test
-    public void alGanarUnaRondaSuMarcaSeRellenaConUnGestoYElTanteoCambia() {
+    public void alGanarUnaRondaElTanteoCambiaConUnPulso() throws Exception {
         JuegoMesa m = mesa(Themes.NOCHE.id);
         m.terminar.performClick();
         JuegoVistaArnes.hastaJugador(m);
@@ -277,17 +291,53 @@ public class JuegoMesaTest {
             m.cartas[0].performClick();                  // +3: 20 justos; el rival, plantado con 17: gana la ronda
             assertTrue(m.cartelVisible());
             assertEquals(1, m.panel[H].rondas());
-            assertTrue("la marca recien ganada hace su gesto", m.panel[H].celebrando());
-            assertFalse("la del otro, no", m.panel[EL].celebrando());
-            assertTrue("y la ficha del tanteo da su pulso", m.tanteo.pulsando());
+            assertFalse("con el tanteo a la vista los paneles no llevan marcas: el gesto lo da el tanteo", m.panel[H].celebrando() || m.panel[EL].celebrando());
+            assertTrue("la ficha del tanteo da su pulso", m.tanteo.pulsando());
             assertEquals(1, m.tanteo.rondas(H));
             assertEquals(H, m.tanteo.delante());
+            // Con los fotogramas parados cada espera da un solo fotograma: el primero arranca el pulso y el segundo,
+            // pasado su tiempo, lo acaba. El punto medio se pone a mano
+            org.robolectric.shadows.ShadowLooper.shadowMainLooper().idleFor(java.time.Duration.ofMillis(260));
+            java.lang.reflect.Field ft = JuegoTanteo.class.getDeclaredField("t");
+            ft.setAccessible(true);
+            ft.setFloat(m.tanteo, 0.5f);
+            Bitmap medio = foto(m.tanteo);
+            org.robolectric.shadows.ShadowLooper.shadowMainLooper().idleFor(java.time.Duration.ofMillis(1200));
+            assertFalse("el pulso es breve", m.tanteo.pulsando());
+            Bitmap fin = foto(m.tanteo);
+            RectF r = new RectF(m.tanteo.rectFicha(H));
+            r.inset(-r.width() / 2f, -r.height() / 2f);
+            assertTrue("a medio pulso la ficha no se pinta como al acabar", distintos(medio, fin, r) > 20);
+        } finally {
+            org.robolectric.shadows.ShadowChoreographer.setPaused(false);
+        }
+    }
+
+    /** Donde no hay tanteo (la tapa), la ronda ganada se ve en la marca del panel, que se rellena con su gesto. */
+    @Test
+    @Config(qualifiers = "es-rMX-w360dp-h400dp-420dpi")
+    public void sinTanteoLaMarcaRecienGanadaHaceSuGesto() {
+        JuegoMesa m = mesa(Themes.NOCHE.id);
+        assertEquals(View.INVISIBLE, m.tanteo.getVisibility());
+        assertTrue("sin tanteo, cada panel lleva sus marcas", m.panel[H].conRondas() && m.panel[EL].conRondas());
+        m.terminar.performClick();
+        JuegoVistaArnes.hastaJugador(m);
+        m.terminar.performClick();
+        JuegoVistaArnes.hastaJugador(m);
+        assertEquals(17, m.partida().total(H));
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true);     // los fotogramas, uno a uno
+        try {
+            m.cartas[0].performClick();                  // +3: 20 justos; el rival, plantado con 17: gana la ronda
+            assertEquals(1, m.panel[H].rondas());
+            assertTrue("la marca recien ganada hace su gesto", m.panel[H].celebrando());
+            assertFalse("la del otro, no", m.panel[EL].celebrando());
             org.robolectric.shadows.ShadowLooper.shadowMainLooper().idleFor(java.time.Duration.ofMillis(300));
             Bitmap medio = foto(m.panel[H]);
             org.robolectric.shadows.ShadowLooper.shadowMainLooper().idleFor(java.time.Duration.ofMillis(1200));
-            assertFalse("el gesto es breve", m.panel[H].celebrando() || m.tanteo.pulsando());
+            assertFalse("el gesto es breve", m.panel[H].celebrando());
             Bitmap fin = foto(m.panel[H]);
             RectF r = new RectF(m.panel[H].rectRonda(0));
+            assertFalse(r.isEmpty());
             r.inset(-r.width(), -r.height());
             assertTrue("a medio gesto la marca no se pinta como al acabar", distintos(medio, fin, r) > 20);
         } finally {
@@ -537,7 +587,11 @@ public class JuegoMesaTest {
             if (dorso) quedan++;
         }
         assertEquals("de dorso, tantas como le quedan", m.partida().enMano(EL), quedan);
-        assertTrue("no pisan las marcas de rondas", m.panel[EL].rectDorso(0).left >= m.panel[EL].rectRonda(2).right + 8 * dp);
+        // Con el tanteo a la vista no hay marcas de rondas: la mano boca abajo empieza donde empezaban ellas
+        assertFalse(m.panel[EL].conRondas());
+        assertEquals(m.panel[EL].rectInfo().left, m.panel[EL].rectDorso(0).left, 0.5f);
+        m.panel[EL].conRondas(true);
+        assertTrue("con marcas, no las pisan", m.panel[EL].rectDorso(0).left >= m.panel[EL].rectRonda(2).right + 8 * dp);
         assertTrue(m.panel[EL].getContentDescription().toString().contains(app.getString(R.string.juego_a11y_mano_rival, 2)));
     }
 
@@ -639,8 +693,13 @@ public class JuegoMesaTest {
                 for (int i = 0; i < 9; i++) assertFalse(caso + ": el contador no pisa la rejilla", RectF.intersects(contador, t.rectHueco(i)));
                 RectF nombre = t.rectNombre();
                 assertFalse(caso + ": el contador no pisa el nombre", RectF.intersects(contador, nombre));
+                assertEquals(caso + ": las rondas se dicen una sola vez: marcas en el panel solo donde no hay tanteo", !conTanteo, t.conRondas());
                 for (int i = 0; i < 3; i++) {
                     RectF r = t.rectRonda(i);
+                    if (!t.conRondas()) {
+                        assertTrue(caso + ": sin marcas, no ocupan sitio", r.isEmpty());
+                        continue;
+                    }
                     assertTrue(caso + ": marcas de rondas de 10 dp o mas, dentro de su mitad", r.width() >= 10 * dp && r.left >= info.left - 0.5f && r.right <= info.right + 0.5f && r.bottom <= info.bottom + 0.5f);
                     assertFalse(caso + ": las marcas no pisan el contador", RectF.intersects(r, contador));
                     assertFalse(caso + ": ni el nombre", RectF.intersects(r, nombre));
@@ -654,7 +713,7 @@ public class JuegoMesaTest {
                     if (t.rectDorso(0) != null) for (int i = 0; i < 4; i++) {
                         assertFalse(caso + ": la mano boca abajo no pisa el contador", RectF.intersects(t.rectDorso(i), contador));
                         assertFalse(caso + ": ni la marca", RectF.intersects(t.rectDorso(i), marca));
-                        assertFalse(caso + ": ni las marcas de rondas", RectF.intersects(t.rectDorso(i), t.rectRonda(2)));
+                        if (t.conRondas()) assertFalse(caso + ": ni las marcas de rondas", RectF.intersects(t.rectDorso(i), t.rectRonda(2)));
                     }
                 } else if (t.rectTurno() != null) {
                     assertFalse(caso + ": la senal de turno no pisa el contador", RectF.intersects(t.rectTurno(), contador));
@@ -776,5 +835,37 @@ public class JuegoMesaTest {
         assertTrue(m.signoMasCarta.rectCarta().width() >= 60 * dp);
         m.signoCancelar.performClick();
         assertFalse(m.eligiendoSigno());
+    }
+
+    /** La ronda y la apuesta pesan en la barra, y "Abandonar" es un boton que se ve como tal, apartado a la derecha. */
+    @Test
+    public void laBarraDaPesoALaRondaYLaApuestaYAbandonarEsUnBoton() {
+        for (String tema : new String[]{Themes.NOCHE.id, Themes.ESTELAR.id}) {
+            JuegoMesa m = mesa(tema);
+            float dp = dp();
+            assertTrue("cifra de la ronda de " + m.cifraRonda.getHeight() / dp + " dp de alto: 20", m.cifraRonda.getHeight() >= Math.round(JuegoMesa.CIFRA_BARRA_DP * dp) - 1);
+            assertTrue("y la de la apuesta", m.cifraApuesta.getHeight() >= Math.round(JuegoMesa.CIFRA_BARRA_DP * dp) - 1);
+            assertEquals(20f, JuegoMesa.CIFRA_BARRA_DP, 0f);
+            // Abandonar: una pastilla de cristal con 48 dp para el dedo, a la derecha y sin pisar los datos
+            View ab = m.abandonar;
+            assertEquals(app.getString(R.string.juego_abandonar), m.abandonar.getText().toString());
+            assertTrue("48 dp para el dedo", ab.getHeight() >= Math.round(48 * dp) && ab.getWidth() >= Math.round(48 * dp));
+            assertTrue("dentro de la barra", ab.getTop() >= 0 && ab.getBottom() <= m.barra.getHeight());
+            assertTrue("apartado: a la derecha de la ronda y la apuesta, con aire", ab.getLeft() >= m.cifraApuesta.getRight() + Math.round(24 * dp)
+                    || ab.getLeft() >= ((View) m.cifraApuesta.getParent()).getRight() + Math.round(24 * dp));
+            assertTrue(ab.getBackground() instanceof android.graphics.drawable.InsetDrawable);
+            Bitmap b = foto(m.barra);
+            float cy = ab.getBottom() - dp - JuegoUi.PASTILLA_DP * dp / 2f;      // el centro de la pastilla, que va abajo en su vista
+            int dentro = b.getPixel(Math.round(ab.getLeft() + 8 * dp), Math.round(cy));
+            int fuera = b.getPixel(Math.round(ab.getLeft() + 8 * dp), Math.round(ab.getTop() + 2 * dp));
+            assertTrue(tema + ": la pastilla se pinta: no es solo texto (" + Integer.toHexString(dentro) + " frente a " + Integer.toHexString(fuera) + ")", distancia(dentro, fuera) > 8);
+            // A la altura de la pastilla del marcador de pagina (su centro, a 38 dp de arriba)
+            assertEquals(tema + ": la pastilla, a la altura del marcador de pagina", 38f, cy / dp, 2.5f);
+            // Su rotulo se lee sobre el cristal
+            JuegoCristal k = m.k();
+            assertTrue(AppPalette.contrast(m.abandonar.getCurrentTextColor(), JuegoCristal.sobre(k.cartaNeutra, k.fondo)) >= 4.5);
+            cerrar();
+            limpiar();
+        }
     }
 }

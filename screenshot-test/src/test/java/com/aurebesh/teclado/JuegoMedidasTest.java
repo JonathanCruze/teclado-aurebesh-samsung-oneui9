@@ -331,7 +331,6 @@ public class JuegoMedidasTest {
     public void enAltoContrasteNoHayBrumaGranoNiHalo() {
         float dp = 2.625f;
         JuegoCristal k = new JuegoCristal(new AppPalette(Themes.CONTRASTE), dp);
-        assertNull("sin grano", k.grano.getShader());
         int[] tipos = {JuegoCarta.POSITIVA, JuegoCarta.NEGATIVA, JuegoCristal.NEUTRA};
         for (int tipo : tipos) {
             RectF r = new RectF(30, 30, 30 + 80 * dp, 30 + 112 * dp);
@@ -393,21 +392,63 @@ public class JuegoMedidasTest {
         w.close();
     }
 
-    // ------------------------------------------------------------------ d) el grano se crea una vez
+    // ------------------------------------------------------------------ d) el cristal es liso: sin grano
 
+    /** El mayor salto de color entre dos puntos vecinos del interior de la captura (sin los bordes, que si cambian). */
+    private static int mayorSalto(Bitmap b, int margen) {
+        int salto = 0;
+        for (int y = margen; y < b.getHeight() - margen - 1; y++) {
+            for (int x = margen; x < b.getWidth() - margen - 1; x++) {
+                int p = b.getPixel(x, y), q = b.getPixel(x + 1, y), r = b.getPixel(x, y + 1);
+                for (int c = 0; c < 24; c += 8) {
+                    salto = Math.max(salto, Math.abs(((p >> c) & 0xFF) - ((q >> c) & 0xFF)));
+                    salto = Math.max(salto, Math.abs(((p >> c) & 0xFF) - ((r >> c) & 0xFF)));
+                }
+            }
+        }
+        return salto;
+    }
+
+    /**
+     * El cristal se ve liso, como cristal: ni un panel, ni un boton, ni una carta sin cifra, ni la pagina llevan
+     * motas. Entre dos puntos vecinos de su interior el color cambia, como mucho, lo que cambia un degradado suave.
+     */
     @Test
-    public void elGranoSeCreaUnaVezPorCristalYNoEnCadaDibujo() {
-        limpiar();
-        assertNotNull(JuegoMedidasArnes.estado(app, 25, JuegoPartida.FASE_DECIDIR, H, false, 1, JuegoPartida.NADIE,
-                new JuegoMedidasArnes.Lado("p3,n2,d4,p5", "0000", "7,6", false), new JuegoMedidasArnes.Lado("p2,n1,p1,p4", "1100", "9,8,p2,n1", true)));
-        JuegoMesa m = mesa(Themes.NOCHE.id);
-        JuegoCristal k = JuegoVistaArnes.paginador(abierta.get()).juego().ui.k;
-        android.graphics.Shader grano = k.grano.getShader();
-        assertTrue("el grano es un mapa de bits repetido", grano instanceof android.graphics.BitmapShader);
-        Bitmap b = Bitmap.createBitmap(m.getWidth(), m.getHeight(), Bitmap.Config.ARGB_8888);
-        Canvas cv = new Canvas(b);
-        for (int i = 0; i < 50; i++) m.draw(cv);
-        assertSame("tras 50 dibujos de la mesa el grano es el mismo objeto", grano, k.grano.getShader());
+    public void elCristalYLaPaginaSonLisosSinGrano() {
+        float dp = 2.625f;
+        for (Themes.Theme tema : Themes.ALL) {
+            JuegoCristal k = new JuegoCristal(new AppPalette(tema), dp);
+            int w = Math.round(240 * dp), h = Math.round(120 * dp), margen = Math.round(26 * dp);
+            int[] capas = {k.panel, k.panelVivo, k.cartaNeutra, k.relleno};
+            for (int capa : capas) {
+                JuegoCristal.Vidrio v = k.vidrio(20 * dp, capa, true);
+                v.setBounds(0, 0, w, h);
+                v.setState(new int[]{android.R.attr.state_enabled, android.R.attr.state_window_focused});
+                Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+                Canvas cv = new Canvas(b);
+                cv.drawColor(k.fondo | 0xFF000000);
+                v.draw(cv);
+                int salto = mayorSalto(b, margen);
+                assertTrue(tema.id + ": el cristal " + Integer.toHexString(capa) + " tiene motas (salto de " + salto + " niveles entre vecinos)", salto <= 3);
+            }
+            // Una carta de cada color, sin nada escrito: su esmerilado es bruma y resplandor, no grano
+            for (int capa : new int[]{k.azul, k.rojo, k.cartaNeutra}) {
+                RectF r = new RectF(20, 20, 20 + 87 * dp, 20 + 126 * dp);
+                Bitmap b = Bitmap.createBitmap(Math.round(r.right + 20), Math.round(r.bottom + 20), Bitmap.Config.ARGB_8888);
+                Canvas cv = new Canvas(b);
+                cv.drawColor(k.fondo | 0xFF000000);
+                k.lamina(cv, r, k.radioCarta(r), capa, false);
+                int salto = mayorSalto(b, Math.round(20 + 12 * dp));
+                assertTrue(tema.id + ": la carta " + Integer.toHexString(capa) + " tiene motas (salto de " + salto + ")", salto <= 4);
+            }
+            // Y la pagina
+            android.graphics.drawable.Drawable f = k.fondoPagina();
+            f.setBounds(0, 0, 540, 1200);
+            Bitmap pagina = Bitmap.createBitmap(540, 1200, Bitmap.Config.ARGB_8888);
+            f.draw(new Canvas(pagina));
+            int salto = mayorSalto(pagina, 0);
+            assertTrue(tema.id + ": la pagina tiene motas (salto de " + salto + ")", salto <= 3);
+        }
     }
 
     // ------------------------------------------------------------------ a) lo que si se lee bajo el velo

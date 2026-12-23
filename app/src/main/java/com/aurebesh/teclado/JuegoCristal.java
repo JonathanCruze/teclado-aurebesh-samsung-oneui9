@@ -90,7 +90,7 @@ final class JuegoCristal {
     final int brilloTinte;       // el brillo sobre los cristales de color (cartas azules y rojas, boton principal): mas leve
     final int sombra;
     final float cantoPx;
-    /** La escarcha del cristal: la bruma lechosa de arriba, el resplandor por dentro del canto y el grano fino. */
+    /** La escarcha del cristal: la bruma lechosa de arriba y el resplandor por dentro del canto. Lisa: sin grano. */
     final int brumaTinte, brumaNeutra, sombraAbajo;
     final int[] resplandor = new int[3];
     /** Hasta donde baja la bruma, en fraccion del alto de la carta: se acaba antes de donde empieza la cifra. */
@@ -139,9 +139,6 @@ final class JuegoCristal {
     private final Paint letra = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint brilloDeTinte = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint bruma = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final Paint grano = new Paint(Paint.ANTI_ALIAS_FLAG);
-    /** El grano de las cartas de color: no aclara en media (bajo la cifra blanca no puede restarle contraste). */
-    private final Paint granoTinte = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final LinearGradient brilloUnidad, brilloTinteUnidad, cantoUnidad;
     private final LinearGradient brumaTinteUnidad, brumaNeutraUnidad;
     private final Matrix encaje = new Matrix();
@@ -189,7 +186,7 @@ final class JuegoCristal {
             // ajusta despues a la de los cuatro de arriba: dan color a la pagina sin cambiarle la claridad
             float[] hsv = new float[3];
             android.graphics.Color.colorToHSV(t.accent, hsv);
-            float viveza = oscuro ? Math.max(0.55f, Math.min(hsv[1] + 0.15f, 0.85f)) : Math.max(0.22f, Math.min(hsv[1] * 0.45f, 0.32f));
+            float viveza = oscuro ? Math.max(0.68f, Math.min(hsv[1] + 0.28f, 0.95f)) : Math.max(0.28f, Math.min(hsv[1] * 0.60f, 0.40f));
             float[] giros = {MALLA_GIRO, 360f - MALLA_GIRO, 0f};
             for (int i = 0; i < 3; i++) {
                 int cuerpo = android.graphics.Color.HSVToColor(new float[]{(hsv[0] + giros[i]) % 360f, viveza, oscuro ? 0.55f : 0.97f});
@@ -368,7 +365,7 @@ final class JuegoCristal {
             ro = AppPalette.blend(oscuro ? 0xFFDB3B43 : 0xFFD2333B, pal.onBg, 0.10f);
             // Casi opacas: la carta tiene que recortarse 3:1 de la pagina y a la vez dejar leer el blanco de encima,
             // y entre las dos cosas no queda margen para que ademas su color dependa de lo que tenga debajo. El
-            // esmerilado (bruma, grano y resplandor) va encima del color
+            // esmerilado (bruma y resplandor) va encima del color
             alfa = 0xF0;
         }
         azul = legible(az, alfa);
@@ -445,8 +442,6 @@ final class JuegoCristal {
         brumaNeutraUnidad = new LinearGradient(0f, 0f, 0f, 1f,
                 new int[]{brumaNeutra, AppPalette.alpha(BLANCO, (brumaNeutra >>> 24) / 2), 0x00FFFFFF, 0x00000000, AppPalette.alpha(NEGRO, (sombraAbajo >>> 24) / 2)},
                 new float[]{0f, 0.13f, BRUMA_FIN, 0.68f, 1f}, Shader.TileMode.CLAMP);
-        grano.setShader(contraste ? null : granoFino(oscuro ? 0x1A : 0x2E, oscuro ? 0x12 : 0x0A));
-        granoTinte.setShader(contraste ? null : granoFino(oscuro ? 0x0C : 0x14, oscuro ? 0x26 : 0x2A));
         brilloUnidad = new LinearGradient(0f, 0f, 1f, 1f, new int[]{brilloArriba, 0x00FFFFFF, brilloAbajo},
                 new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP);
         // El brillo de las cartas de color muere antes de la cifra (0,34 de la diagonal): bajo el blanco, color limpio
@@ -575,23 +570,6 @@ final class JuegoCristal {
         System.arraycopy(a, 0, out, 0, a.length);
         System.arraycopy(b, 0, out, a.length, b.length);
         return out;
-    }
-
-    /**
-     * El grano del cristal esmerilado: motas claras (hasta esa opacidad; 0 = ninguna) y oscuras muy leves, de un
-     * pixel, repetidas. Siempre las mismas.
-     */
-    private static Shader granoFino(int claro, int sombra) {
-        int n = 96;
-        int[] px = new int[n * n];
-        java.util.Random azar = new java.util.Random(20);
-        for (int i = 0; i < px.length; i++) {
-            int v = azar.nextInt(256);
-            if (v < 96) px[i] = claro == 0 ? 0 : (azar.nextInt(claro + 1) << 24) | 0xFFFFFF;
-            else if (v > 190) px[i] = azar.nextInt(sombra + 1) << 24;
-        }
-        Bitmap b = Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888);
-        return new android.graphics.BitmapShader(b, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
     }
 
     /**
@@ -729,8 +707,8 @@ final class JuegoCristal {
     }
 
     /**
-     * El acabado de una lamina ya rellena: la escarcha (bruma lechosa arriba, grano fino y resplandor por dentro del
-     * canto), el brillo diagonal y el canto. En las laminas pequenas (las cartas boca abajo del rival) solo el
+     * El acabado de una lamina ya rellena: la escarcha (bruma lechosa arriba y resplandor por dentro del canto), el
+     * brillo diagonal y el canto. El cristal es liso: no lleva grano. En las laminas pequenas (las cartas boca abajo del rival) solo el
      * brillo y el canto: ahi la escarcha seria ruido.
      */
     private void acabado(Canvas cv, RectF r, float radio, boolean deColor) {
@@ -740,7 +718,6 @@ final class JuegoCristal {
             encajar(b, r);
             bruma.setShader(b);
             cv.drawRoundRect(r, radio, radio, bruma);
-            cv.drawRoundRect(r, radio, radio, deColor ? granoTinte : grano);
             trazo.setStrokeWidth(cantoPx);
             int vueltas = Math.min(r.width(), r.height()) >= 44f * dp ? 3 : 1;   // en una carta pequena, un solo trazo
             for (int i = 0; i < vueltas; i++) {
@@ -1150,31 +1127,27 @@ final class JuegoCristal {
      *
      * <p>Cada punto de la pagina es una media de esos colores hecha en luz (no en los valores del color), asi que su
      * luminancia cae siempre entre la del mas oscuro y la del mas claro: nada de lo escrito encima pierde el
-     * contraste con el que se corrigio. Se calcula una vez por tamano, en un mapa de bits a un octavo, y se amplia;
-     * un grano minimo encima evita que el degradado haga escalones en una pantalla.
+     * contraste con el que se corrigio. Se calcula una vez por tamano, en un mapa de bits a un octavo, y se amplia
+     * con filtro: liso, sin grano.
      */
     static final class Fondo extends Drawable {
         private static final int REDUCCION = 8;
         /** Los puntos de la malla: x, y (en fraccion de la pagina), color (indice de {@link #malla}), fuerza y alcance (en diagonales). */
         static final float[][] PUNTOS = {
-                {0.96f, 0.03f, 6, 5.0f, 0.28f},      // el acento, arriba a la derecha
-                {0.04f, 0.10f, 4, 4.0f, 0.25f},      // un vecino del acento, arriba a la izquierda
+                {0.96f, 0.03f, 6, 6.5f, 0.28f},      // el acento, arriba a la derecha
+                {0.04f, 0.10f, 4, 5.5f, 0.25f},      // un vecino del acento, arriba a la izquierda
                 {0.50f, 0.30f, 3, 1.6f, 0.18f},      // acento y glifo (la tercera mancha), en el centro alto
-                {-0.04f, 0.48f, 2, 4.5f, 0.24f},     // el tono de tecla (la segunda mancha), a media altura a la izquierda
-                {1.04f, 0.56f, 5, 4.5f, 0.25f},      // el otro vecino, a media altura a la derecha
-                {0.44f, 0.76f, 1, 2.6f, 0.20f},      // el acento de la primera mancha, en el centro bajo
-                {0.96f, 1.00f, 4, 4.0f, 0.25f},      // el primer vecino otra vez, abajo a la derecha
-                {0.02f, 1.00f, 6, 4.5f, 0.26f},      // y el acento, abajo a la izquierda
+                {-0.04f, 0.48f, 2, 5.0f, 0.24f},     // el tono de tecla (la segunda mancha), a media altura a la izquierda
+                {1.04f, 0.56f, 5, 6.0f, 0.25f},      // el otro vecino, a media altura a la derecha
+                {0.44f, 0.76f, 1, 3.0f, 0.20f},      // el acento de la primera mancha, en el centro bajo
+                {0.96f, 1.00f, 4, 5.5f, 0.25f},      // el primer vecino otra vez, abajo a la derecha
+                {0.02f, 1.00f, 6, 6.0f, 0.26f},      // y el acento, abajo a la izquierda
         };
         private final JuegoCristal k;
         private final Paint p = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
-        private final Paint grano = new Paint();
         private Bitmap guardado;
 
-        Fondo(JuegoCristal k) {
-            this.k = k;
-            if (k.malla.length > 1) grano.setShader(granoFino(k.oscuro ? 0x06 : 0x0A, k.oscuro ? 0x0A : 0x05));
-        }
+        Fondo(JuegoCristal k) { this.k = k; }
 
         private static double aLuz(int v) {
             double c = v / 255.0;
@@ -1229,7 +1202,6 @@ final class JuegoCristal {
             if (guardado == null || (!lisa && (guardado.getWidth() != Math.max(1, b.width() / REDUCCION)
                     || guardado.getHeight() != Math.max(1, b.height() / REDUCCION)))) pintar(b.width(), b.height());
             cv.drawBitmap(guardado, null, b, p);
-            if (!lisa) cv.drawRect(b, grano);
         }
 
         /** El mapa de bits pequeno de la malla ya calculada (para las pruebas); null si aun no se ha pintado. */
@@ -1297,7 +1269,7 @@ final class JuegoCristal {
         /** True si ahora mismo esta apagado (la vista que lo lleva de fondo no se puede usar). */
         boolean apagado() { return apagado; }
 
-        /** El liquido que se mueve dentro de este cristal (null = ninguno): se pinta bajo el brillo, el grano y el canto. */
+        /** El liquido que se mueve dentro de este cristal (null = ninguno): se pinta bajo el brillo y el canto. */
         Vidrio liquido(Liquido l) {
             liquido = l;
             invalidateSelf();
@@ -1354,7 +1326,6 @@ final class JuegoCristal {
             // se mide contra el cristal liso
             if (liquido != null && !apagado) liquido.pintar(cv, r, forma);
             if (k.brilloArriba != 0) cv.drawRoundRect(r, radio, radio, brillo);
-            if (!k.contraste) cv.drawRoundRect(r, radio, radio, k.grano);   // el grano del esmerilado, tambien en paneles y botones
             float m = k.cantoPx / 2f;
             canto.setStrokeWidth(k.cantoPx);
             caja.set(r.left + m, r.top + m, r.right - m, r.bottom - m);
@@ -1386,7 +1357,7 @@ final class JuegoCristal {
     /**
      * El liquido del cristal: dentro de un panel, unas manchas del color del tema que se mueven muy despacio y se
      * funden unas con otras como algo viscoso. Se pinta entre el relleno del cristal y su esmerilado, asi que se ve a
-     * traves del grano y del brillo.
+     * traves del brillo.
      *
      * <p>Es barato a proposito. Las manchas se dibujan sumadas en un mapa de bits minusculo y se amplian con un
      * filtro que convierte esa suma en una sola forma de borde blando (desenfocar y contrastar: donde dos manchas

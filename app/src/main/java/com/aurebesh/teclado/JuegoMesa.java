@@ -124,25 +124,28 @@ final class JuegoMesa extends ViewGroup {
         barra = ui.fila();
         barra.setPadding(ui.px(4), 0, ui.px(JuegoMarcador.RESERVA_DP), 0);
         barra.addView(casa.flechaAtras(), new LinearLayout.LayoutParams(ui.px(48), ui.px(48)));
-        cifraRonda = ui.cifra(13, k.tinta);
+        cifraRonda = ui.cifra(CIFRA_BARRA_DP, k.tinta);
         datoRonda = ui.dato(c.getString(R.string.juego_ronda), cifraRonda, Gravity.LEFT);
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(JuegoUi.WRAP, JuegoUi.WRAP);
         rp.leftMargin = ui.px(BARRA_RESPIROS[0][0]);
         barra.addView(datoRonda, rp);
-        cifraApuesta = ui.cifra(13, k.tinta);
+        cifraApuesta = ui.cifra(CIFRA_BARRA_DP, k.tinta);
         datoApuesta = ui.dato(c.getString(R.string.juego_apuesta), cifraApuesta, Gravity.LEFT);
         LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(JuegoUi.WRAP, JuegoUi.WRAP);
         ap.leftMargin = ui.px(BARRA_RESPIROS[0][1]);
         barra.addView(datoApuesta, ap);
         barra.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
-        abandonar = ui.enlace(c.getString(R.string.juego_abandonar));
+        abandonar = ui.botonPastilla(c.getString(R.string.juego_abandonar), ABANDONAR_BAJA_DP);
         abandonar.setTextSize(ABANDONAR_SP);
         abandonar.setMaxLines(1);
         abandonar.setContentDescription(c.getString(R.string.juego_abandonar_titulo));
         abandonar.setOnClickListener(new OnClickListener() {
             @Override public void onClick(View v) { JuegoMesa.this.casa.confirmarAbandono(p); }
         });
-        barra.addView(abandonar, new LinearLayout.LayoutParams(JuegoUi.WRAP, ui.px(48)));
+        // Abajo en la barra y con su pastilla un poco mas baja: a la altura de la pastilla del marcador de pagina
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(JuegoUi.WRAP, ui.px(48));
+        bp.gravity = Gravity.BOTTOM;
+        barra.addView(abandonar, bp);
         addView(barra);
 
         panel[EL] = new JuegoTablero(ui, EL);
@@ -761,6 +764,10 @@ final class JuegoMesa extends ViewGroup {
 
     // ------------------------------------------------------------------ medida y disposicion
 
+    /** Alto, en dp, de las cifras de la ronda y de la apuesta en la barra: son datos de la partida, no letra pequena. */
+    static final float CIFRA_BARRA_DP = 20f;
+    /** Cuanto baja, en dp, la pastilla de "Abandonar" dentro de su vista (ver {@link JuegoUi#botonPastilla}). */
+    static final int ABANDONAR_BAJA_DP = 6;
     /** Tamano de letra de "Abandonar", en sp, y el mas pequeno al que encoge si la barra no da para mas. */
     private static final float ABANDONAR_SP = 14f, ABANDONAR_MIN_SP = 10f;
     /**
@@ -788,17 +795,19 @@ final class JuegoMesa extends ViewGroup {
         int[] respiros = BARRA_RESPIROS[BARRA_RESPIROS.length - 1];
         for (int i = 0; i < BARRA_RESPIROS.length; i++) {
             int[] r = BARRA_RESPIROS[i];
-            if (ui.px(r[0]) + ui.px(r[1]) + 2 * ui.px(r[2]) + Math.ceil(texto) + 1 <= sitio) {
+            if (ui.px(r[0]) + ui.px(r[1]) + 2 * ui.px(r[2] + 4) + Math.ceil(texto) + 1 <= sitio) {
                 respiros = r;
                 break;
             }
         }
-        float hueco = sitio - ui.px(respiros[0]) - ui.px(respiros[1]) - 2 * ui.px(respiros[2]) - 1;
+        float hueco = sitio - ui.px(respiros[0]) - ui.px(respiros[1]) - 2 * ui.px(respiros[2] + 4) - 1;
         float px = normal;
         if (texto > hueco && texto > 0) px = Math.max(minimo, (float) Math.floor(px * hueco / texto * 2f) / 2f);
         ((LinearLayout.LayoutParams) datoRonda.getLayoutParams()).leftMargin = ui.px(respiros[0]);
         ((LinearLayout.LayoutParams) datoApuesta.getLayoutParams()).leftMargin = ui.px(respiros[1]);
-        if (abandonar.getPaddingLeft() != ui.px(respiros[2])) abandonar.setPadding(ui.px(respiros[2]), 0, ui.px(respiros[2]), 0);
+        // Dentro de la pastilla el rotulo lleva algo mas de aire que el respiro de la barra
+        int lado = ui.px(respiros[2] + 4);
+        if (abandonar.getPaddingLeft() != lado) abandonar.setPadding(lado, abandonar.getPaddingTop(), lado, 0);
         if (abandonar.getTextSize() != px) abandonar.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px);
     }
 
@@ -1101,6 +1110,8 @@ final class JuegoMesa extends ViewGroup {
         poner(tanteo, rTanteo);
         int verTanteo = rTanteo.isEmpty() ? INVISIBLE : VISIBLE;
         if (tanteo.getVisibility() != verTanteo) tanteo.setVisibility(verTanteo);
+        // Las rondas se dicen una sola vez: con el tanteo a la vista, los paneles no llevan sus marcas
+        for (int j = 0; j < 2; j++) panel[j].conRondas(verTanteo != VISIBLE);
         poner(signo, rSigno);
         poner(cartel, rCartel);
     }
