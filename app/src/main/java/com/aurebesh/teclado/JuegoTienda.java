@@ -23,6 +23,12 @@ import java.util.List;
  * resta y no para una doble, las dobles se apagan y las otras no). Sin saldo para ninguna, la cabecera dice cuanto
  * falta para la mas barata e invita a jugar; tocar una carta que no alcanza dice cuanto falta para esa.
  *
+ * <p><b>Los tableros.</b> Justo debajo de la cabecera, los tres tableros de la mesa ({@link JuegoBanco#precioTablero}), cada
+ * uno con su miniatura ({@link JuegoMiniatura}), su nombre, una linea que dice como es y su estado: el precio, "Usar" si
+ * ya se tiene o "En uso", con una palomita, el que esta puesto. En una pantalla ancha van en tres columnas; en un
+ * telefono, uno debajo de otro. Se toca la fila entera: comprar pasa por la misma hoja que las cartas y deja el tablero
+ * puesto; usar otro lo cambia en el acto. Con el modo zen encendido, una linea recuerda que ese modo lleva su propia mesa.
+ *
  * <p><b>La compra.</b> Tocar una carta abre una hoja inferior de cristal con la carta en grande, lo que hace en
  * una linea, el precio, el saldo que quedaria y los botones Comprar y Cancelar (Atras tambien la cierra). Al
  * comprar, la hoja se cierra, el saldo baja contando, la insignia de la carta sube y aparece el acceso a "Mi
@@ -58,20 +64,32 @@ final class JuegoTienda {
     final List<JuegoCifra> precios = new ArrayList<>();
     final List<JuegoCifra> insignias = new ArrayList<>();
 
+    /** Los tableros, por su numero: la fila que se toca, su miniatura y las tres formas de su estado (solo se ve una). */
+    final View[] filaTablero = new View[JuegoBanco.TABLEROS];
+    final JuegoMiniatura[] miniTablero = new JuegoMiniatura[JuegoBanco.TABLEROS];
+    final JuegoCifra[] precioTablero = new JuegoCifra[JuegoBanco.TABLEROS];
+    final TextView[] usarTablero = new TextView[JuegoBanco.TABLEROS], enUsoTablero = new TextView[JuegoBanco.TABLEROS];
+    static final int[] NOMBRE_TABLERO = {R.string.juego_tablero_clasico, R.string.juego_tablero_vintage, R.string.juego_tablero_zen};
+    static final int[] QUE_TABLERO = {R.string.juego_tablero_clasico_que, R.string.juego_tablero_vintage_que, R.string.juego_tablero_zen_que};
+
     // La hoja inferior de compra
     final FrameLayout velo;
     final LinearLayout hoja;
     final JuegoCartaView hojaCarta;
+    final JuegoMiniatura hojaMini;
     final TextView hojaTitulo, hojaHace;
     final JuegoCifra hojaPrecio, hojaQueda, hojaTienes;
     final Button hojaComprar;
     final Button hojaCancelar;
-    private JuegoCarta hojaDe;
+    private JuegoCarta hojaDe;                           // lo que vende la hoja: una carta o, si es null, un tablero
+    private int hojaTablero = -1;
     /** Que cuenta ahora el aviso de la cabecera. */
-    private static final int NOTA_NADA = 0, NOTA_FALTAN = 1, NOTA_COMPRADA = 2, NOTA_TOPE = 3;
+    private static final int NOTA_NADA = 0, NOTA_FALTAN = 1, NOTA_COMPRADA = 2, NOTA_TOPE = 3, NOTA_TABLERO = 4;
     private int notaTipo = NOTA_NADA;
     /** La carta que se toco sin saldo para ella: el aviso de "te faltan" habla de esa; null = de la mas barata. */
     private JuegoCarta faltaDe;
+    /** Lo mismo con el tablero que se toco sin saldo (-1 = ninguno). */
+    private int faltaTablero = -1;
     private int saldoPintado = -1;
 
     JuegoTienda(JuegoPantalla casa) {
@@ -126,6 +144,7 @@ final class JuegoTienda {
         col[0].addView(cabecera, ui.bloque(4));
 
         int columnas = casa.anchoColumna() >= ui.px(520) ? 6 : 3;
+        col[0].addView(tableros(columnas == 6), ui.bloque(12));
         col[0].addView(seccion(R.string.juego_tienda_restan, R.string.juego_tienda_restan_sub, JuegoCarta.NEGATIVA, columnas), ui.bloque(12));
         col[0].addView(seccion(R.string.juego_tienda_dobles_t, R.string.juego_tienda_dobles_sub, JuegoCarta.DOBLE, columnas), ui.bloque(12));
 
@@ -148,6 +167,9 @@ final class JuegoTienda {
         hojaCarta = new JuegoCartaView(ui);
         hojaCarta.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         arriba.addView(hojaCarta, new LinearLayout.LayoutParams(ui.px(104), JuegoUi.WRAP));
+        hojaMini = new JuegoMiniatura(ui, JuegoBanco.TABLERO_VINTAGE);
+        hojaMini.setVisibility(View.GONE);
+        arriba.addView(hojaMini, new LinearLayout.LayoutParams(ui.px(132), JuegoUi.WRAP));
         LinearLayout textos = ui.columna();
         hojaTitulo = ui.texto("", 20, k.tinta, true);
         textos.addView(hojaTitulo, ui.bloque(0));
@@ -210,6 +232,166 @@ final class JuegoTienda {
         panel.addView(e, ui.bloque(3));
         panel.addView(casa.rejilla(celdas(tipo), columnas, 8), ui.bloque(12));
         return panel;
+    }
+
+    // ------------------------------------------------------------------ los tableros
+
+    /** Lo que mide de ancho la miniatura de una fila, en dp. */
+    private static final int MINI_DP = 84;
+
+    /** La seccion de los tableros: en tres columnas en una pantalla ancha o, en un telefono, uno debajo de otro. */
+    private View tableros(boolean ancha) {
+        LinearLayout panel = ui.panel();
+        ui.dentro(panel, 12, 14, 12, ancha ? 14 : 8);
+        TextView t = ui.etiqueta(c.getString(R.string.juego_tableros));
+        t.setPadding(ui.px(6), 0, ui.px(6), 0);
+        panel.addView(t, ui.bloque(0));
+        TextView e = ui.texto(c.getString(casa.chill() ? R.string.juego_tableros_zen : R.string.juego_tableros_sub), 13.5f, k.tenue, false);
+        e.setPadding(ui.px(6), 0, ui.px(6), 0);
+        panel.addView(e, ui.bloque(3));
+        List<View> celdas = new ArrayList<>();
+        for (int i = 0; i < JuegoBanco.TABLEROS; i++) celdas.add(tablero(i, ancha));
+        panel.addView(casa.rejilla(celdas, ancha ? JuegoBanco.TABLEROS : 1, ancha ? 8 : 0), ui.bloque(ancha ? 8 : 4));
+        if (ancha) for (int i = 0; i < celdas.size(); i++) celdas.get(i).getLayoutParams().height = JuegoUi.MATCH;     // las tres, igual de altas
+        return panel;
+    }
+
+    /** Un tablero en venta: se toca entero. */
+    private View tablero(final int cual, boolean columna) {
+        LinearLayout l = columna ? ui.columna() : ui.fila();
+        l.setPadding(ui.px(6), ui.px(8), ui.px(6), ui.px(8));
+        l.setMinimumHeight(ui.px(48));
+        l.setBackground(ui.onda(0x00000000, ui.px(14)));
+        JuegoMiniatura mini = new JuegoMiniatura(ui, cual);
+        l.addView(mini, new LinearLayout.LayoutParams(columna ? JuegoUi.MATCH : ui.px(MINI_DP), JuegoUi.WRAP));
+
+        LinearLayout textos = ui.columna();
+        TextView nombre = ui.texto(c.getString(NOMBRE_TABLERO[cual]), 16, k.tinta, true);
+        textos.addView(nombre, ui.bloque(0));
+        textos.addView(ui.texto(c.getString(QUE_TABLERO[cual]), 13.5f, k.tenue, false), ui.bloque(1));
+
+        // Su estado: el precio en su pastilla, "Usar" tenido del acento o "En uso", sin pastilla y con una palomita
+        FrameLayout estado = new FrameLayout(c);
+        JuegoCifra precio = ui.cifra(12, k.tintaCarta(JuegoCristal.NEUTRA));
+        precio.creditos(true);
+        precio.poner(JuegoBanco.precioTablero(cual));
+        precio.apagadaDe(k.tintaApagada(k.cartaNeutra, k.tintaCarta(JuegoCristal.NEUTRA), 3.3));
+        precio.setBackground(ui.pastilla(k.cartaNeutra));
+        precio.alinear(Gravity.CENTER_HORIZONTAL);
+        precio.setPadding(ui.px(12), 0, ui.px(12), 0);
+        precio.setMinimumHeight(ui.px(30));
+        TextView usar = ui.texto(c.getString(R.string.juego_tablero_usar), 14, k.sobreRelleno, true);
+        usar.setBackground(ui.pastilla(k.relleno));
+        usar.setPadding(ui.px(16), 0, ui.px(16), 0);
+        TextView enUso = ui.texto(c.getString(R.string.juego_tablero_en_uso), 14, k.tinta, true);
+        int lado = Math.round(enUso.getTextSize() * 1.2f);
+        android.graphics.drawable.Drawable palomita = UiIcons.drawable(UiIcons.CHECK, k.tinta, lado);
+        palomita.setBounds(0, 0, lado, lado);
+        enUso.setCompoundDrawables(palomita, null, null, null);
+        enUso.setCompoundDrawablePadding(ui.px(4));
+        View[] formas = {precio, usar, enUso};
+        for (int i = 0; i < formas.length; i++) {
+            if (formas[i] instanceof TextView) {
+                TextView tv = (TextView) formas[i];
+                tv.setGravity(Gravity.CENTER);
+                tv.setMinHeight(ui.px(30));
+                tv.setMaxLines(1);
+            }
+            estado.addView(formas[i], new FrameLayout.LayoutParams(JuegoUi.WRAP, JuegoUi.WRAP, Gravity.CENTER_VERTICAL | (columna ? Gravity.LEFT : Gravity.RIGHT)));
+        }
+
+        if (columna) {
+            // Las tres columnas, con el nombre y la linea del mismo alto: los estados quedan a la misma altura
+            l.addView(textos, new LinearLayout.LayoutParams(JuegoUi.MATCH, 0, 1f));
+            ((LinearLayout.LayoutParams) textos.getLayoutParams()).topMargin = ui.px(10);
+            LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(JuegoUi.WRAP, JuegoUi.WRAP);
+            ep.topMargin = ui.px(8);
+            l.addView(estado, ep);
+        } else {
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f);
+            tp.leftMargin = ui.px(12);
+            l.addView(textos, tp);
+            // El estado va a la derecha si el nombre mas largo cabe a su lado en una linea; si no (360 dp o la letra grande), debajo del texto
+            int estadoW = 0, libre = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+            for (int i = 0; i < formas.length; i++) {
+                formas[i].measure(libre, libre);
+                estadoW = Math.max(estadoW, formas[i].getMeasuredWidth());
+            }
+            float largo = 0f;
+            for (int i = 0; i < NOMBRE_TABLERO.length; i++) largo = Math.max(largo, nombre.getPaint().measureText(c.getString(NOMBRE_TABLERO[i])));
+            int sitio = casa.anchoColumna() - ui.px(2 * 12 + 2 * 6 + MINI_DP + 12 + 8) - estadoW;
+            if (largo <= sitio) {
+                LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(estadoW, JuegoUi.WRAP);
+                ep.leftMargin = ui.px(8);
+                l.addView(estado, ep);
+            } else {
+                for (int i = 0; i < formas.length; i++) ((FrameLayout.LayoutParams) formas[i].getLayoutParams()).gravity = Gravity.CENTER_VERTICAL | Gravity.LEFT;
+                textos.addView(estado, ui.bloque(6));
+            }
+        }
+        JuegoUi.nadaDentro(l);                           // un lector de pantalla lee la fila entera, no sus piezas
+        l.setClickable(true);
+        l.setFocusable(true);
+        JuegoUi.comoBoton(l);
+        l.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { tocarTablero(cual); }
+        });
+        filaTablero[cual] = l;
+        miniTablero[cual] = mini;
+        precioTablero[cual] = precio;
+        usarTablero[cual] = usar;
+        enUsoTablero[cual] = enUso;
+        return l;
+    }
+
+    /** Pone al dia el estado de los tres tableros con ese saldo. */
+    private void pintarTableros(int creditos) {
+        int puesto = JuegoBanco.tablero(c);
+        for (int i = 0; i < JuegoBanco.TABLEROS; i++) {
+            boolean tiene = JuegoBanco.tieneTablero(c, i), alcanza = creditos >= JuegoBanco.precioTablero(i);
+            precioTablero[i].setVisibility(tiene ? View.GONE : View.VISIBLE);
+            precioTablero[i].setEnabled(alcanza);
+            miniTablero[i].apagar(!tiene && !alcanza);
+            usarTablero[i].setVisibility(tiene && i != puesto ? View.VISIBLE : View.GONE);
+            enUsoTablero[i].setVisibility(i == puesto ? View.VISIBLE : View.GONE);
+            filaTablero[i].setSelected(i == puesto);
+            String nombre = c.getString(NOMBRE_TABLERO[i]), que = c.getString(QUE_TABLERO[i]);
+            filaTablero[i].setContentDescription(i == puesto ? c.getString(R.string.juego_tablero_a11y_en_uso, nombre, que)
+                    : tiene ? c.getString(R.string.juego_tablero_a11y_usar, nombre, que)
+                    : c.getString(R.string.juego_tablero_a11y_precio, nombre, que, JuegoBanco.precioTablero(i)));
+        }
+    }
+
+    /** Toque en un tablero: usarlo, si se tiene; si no, la hoja de compra o cuanto falta. */
+    private void tocarTablero(int cual) {
+        String nombre = c.getString(NOMBRE_TABLERO[cual]);
+        if (JuegoBanco.tieneTablero(c, cual)) {
+            if (JuegoBanco.tablero(c) == cual || !JuegoBanco.ponerTablero(c, cual)) return;
+            JuegoSonido.tocar(c, JuegoSonido.TOQUE);
+            faltaTablero = -1;
+            if (notaTipo == NOTA_TABLERO) notaTipo = NOTA_FALTAN;     // "comprado, ya lo usan..." deja de ser verdad: que pintar() lo quite
+            pintar(false);
+            casa.cambiaBajoElDedo();
+            filaTablero[cual].announceForAccessibility(c.getString(R.string.juego_tablero_puesto, nombre));
+            return;
+        }
+        int creditos = JuegoBanco.creditos(c), cuesta = JuegoBanco.precioTablero(cual);
+        faltaDe = null;
+        faltaTablero = -1;
+        if (!JuegoBanco.puedeComprarTablero(c, cual)) {
+            JuegoSonido.tocar(c, JuegoSonido.NO);
+            faltaTablero = cual;
+            decir(faltan(creditos), false, true);
+            notaTipo = NOTA_FALTAN;
+            pintar(false);
+            casa.cambiaBajoElDedo();                     // la pagina sube a decirlo: bajo el dedo queda otra cosa
+            return;
+        }
+        JuegoSonido.tocar(c, JuegoSonido.TOQUE);
+        hojaDe = null;
+        hojaTablero = cual;
+        hojaMini.poner(cual);
+        abrirHoja(nombre, c.getString(QUE_TABLERO[cual]), nombre, cuesta, creditos, 0);
     }
 
     private List<View> celdas(int tipo) {
@@ -285,29 +467,32 @@ final class JuegoTienda {
             precios.get(i).setEnabled(sePuede);
             cartas.get(i).setContentDescription(c.getString(R.string.juego_tienda_carta_a11y, JuegoPantalla.nombre(c, carta), JuegoBanco.precio(carta), n));
         }
+        pintarTableros(creditos);
+        if (faltaTablero >= 0 && creditos >= JuegoBanco.precioTablero(faltaTablero)) faltaTablero = -1;
         if (faltaDe != null && creditos >= JuegoBanco.precio(faltaDe)) faltaDe = null;   // ya alcanza para la que se toco
         // El aviso de por que no se puede comprar sigue al saldo; el de la carta recien comprada no se pisa
         boolean libre = notaTipo == NOTA_NADA || notaTipo == NOTA_FALTAN || notaTipo == NOTA_TOPE;
-        if (libre && (!alcanza || faltaDe != null)) {
+        if (libre && (!alcanza || faltaDe != null || faltaTablero >= 0)) {
             avisar(faltan(creditos), NOTA_FALTAN);
         } else if (libre && llena) {
             avisar(c.getString(R.string.juego_tienda_tope, JuegoBanco.COMPRADAS_MAX), NOTA_TOPE);
-        } else if (notaTipo != NOTA_COMPRADA) {
+        } else if (notaTipo != NOTA_COMPRADA && notaTipo != NOTA_TABLERO) {
             nota.setVisibility(View.GONE);
             notaTipo = NOTA_NADA;
         }
         // Sin saldo para ninguna (y sin una compra recien hecha que contar): la invitacion a jugar. En modo zen no: se
         // juega sin apuesta y no se gana ningun credito
-        boolean invitar = !casa.chill() && !alcanza && irMazo.getVisibility() != View.VISIBLE;
+        boolean invitar = !casa.chill() && !alcanza && irMazo.getVisibility() != View.VISIBLE && notaTipo != NOTA_TABLERO;
         invitacion.setVisibility(invitar ? View.VISIBLE : View.GONE);
         aJugar.setVisibility(invitar ? View.VISIBLE : View.GONE);
     }
 
     /**
-     * Cuanto falta con ese saldo: para la carta doble que se toco sin que alcanzara ({@link #faltaDe}) o, si no,
+     * Cuanto falta con ese saldo: para el tablero que se toco ({@link #faltaTablero}), para la carta doble que se toco sin que alcanzara ({@link #faltaDe}) o, si no,
      * para la carta mas barata de la tienda (una de las que restan).
      */
     private String faltan(int creditos) {
+        if (faltaTablero >= 0) return c.getString(R.string.juego_tablero_faltan, JuegoBanco.precioTablero(faltaTablero) - creditos, c.getString(NOMBRE_TABLERO[faltaTablero]));
         if (faltaDe != null && faltaDe.eligeSigno() && creditos < JuegoBanco.precio(faltaDe)) {
             return c.getString(R.string.juego_tienda_faltan_doble, JuegoBanco.precio(faltaDe) - creditos);
         }
@@ -321,6 +506,9 @@ final class JuegoTienda {
 
     /** La carta que ofrece la hoja abierta, o null. */
     JuegoCarta hojaDe() { return hojaAbierta() ? hojaDe : null; }
+
+    /** El tablero que ofrece la hoja abierta, o -1. */
+    int hojaTablero() { return hojaAbierta() && hojaDe == null ? hojaTablero : -1; }
 
     /** Atras en la tienda: cierra la hoja si esta abierta. Devuelve si habia algo que cerrar. */
     boolean atras() {
@@ -355,6 +543,7 @@ final class JuegoTienda {
             dibujo.temblar();
             JuegoSonido.tocar(c, JuegoSonido.NO);
             boolean falta = creditos < cuesta;
+            faltaTablero = -1;
             faltaDe = falta ? carta : null;
             decir(falta ? faltan(creditos) : c.getString(R.string.juego_tienda_tope, JuegoBanco.COMPRADAS_MAX), false, true);
             notaTipo = falta ? NOTA_FALTAN : NOTA_TOPE;
@@ -363,22 +552,36 @@ final class JuegoTienda {
         }
         JuegoSonido.tocar(c, JuegoSonido.TOQUE);
         faltaDe = null;
-        if (notaTipo == NOTA_FALTAN) {                   // el aviso de la carta que no alcanzaba ya no viene a cuento
+        faltaTablero = -1;
+        hojaDe = carta;
+        hojaCarta.poner(carta, false);
+        abrirHoja(c.getString(carta.tipo == JuegoCarta.NEGATIVA ? R.string.juego_tienda_titulo_resta : R.string.juego_tienda_titulo_doble, carta.valor),
+                c.getString(carta.tipo == JuegoCarta.NEGATIVA ? R.string.juego_tienda_hace_resta : R.string.juego_tienda_hace_doble, carta.valor),
+                JuegoPantalla.nombre(c, carta), cuesta, creditos, JuegoBanco.copias(c, carta));
+    }
+
+    /**
+     * Abre la hoja de compra de lo que se acaba de tocar ({@link #hojaDe} o, si es null, {@link #hojaTablero}): su titulo, lo
+     * que hace, como lo nombra un lector de pantalla, lo que cuesta y, de una carta, cuantas se tienen ya.
+     */
+    private void abrirHoja(String titulo, String hace, String dicho, int cuesta, int creditos, int n) {
+        if (notaTipo == NOTA_FALTAN) {                   // el aviso de lo que no alcanzaba ya no viene a cuento
             nota.setVisibility(View.GONE);
             notaTipo = NOTA_NADA;
         }
-        hojaDe = carta;
-        int n = JuegoBanco.copias(c, carta);
-        hojaCarta.poner(carta, false);
-        hojaTitulo.setText(c.getString(carta.tipo == JuegoCarta.NEGATIVA ? R.string.juego_tienda_titulo_resta : R.string.juego_tienda_titulo_doble, carta.valor));
-        hojaHace.setText(c.getString(carta.tipo == JuegoCarta.NEGATIVA ? R.string.juego_tienda_hace_resta : R.string.juego_tienda_hace_doble, carta.valor));
+        boolean esCarta = hojaDe != null;
+        hojaCarta.setVisibility(esCarta ? View.VISIBLE : View.GONE);
+        hojaMini.setVisibility(esCarta ? View.GONE : View.VISIBLE);
+        ((View) hojaTienes.getParent()).setVisibility(esCarta ? View.VISIBLE : View.GONE);     // un tablero se compra una vez
+        hojaTitulo.setText(titulo);
+        hojaHace.setText(hace);
         hojaPrecio.poner(cuesta);
         ((View) hojaPrecio.getParent()).setContentDescription(c.getString(R.string.juego_tienda_precio) + ": " + cuesta);
         hojaQueda.poner(creditos - cuesta);
         ((View) hojaQueda.getParent()).setContentDescription(c.getString(R.string.juego_tienda_te_queda) + ": " + (creditos - cuesta));
         hojaTienes.poner("\u00d7" + n);
         ((View) hojaTienes.getParent()).setContentDescription(c.getString(R.string.juego_tienda_tienes, n));
-        String todo = c.getString(R.string.juego_tienda_hoja_a11y, JuegoPantalla.nombre(c, carta), cuesta, creditos - cuesta);
+        String todo = c.getString(R.string.juego_tienda_hoja_a11y, dicho, cuesta, creditos - cuesta);
         hojaComprar.setContentDescription(todo);
         velo.setVisibility(View.VISIBLE);
         casa.cambiaBajoElDedo();                         // "Comprar" sale donde estaba la carta: el segundo toque de un toque doble no la compra
@@ -406,7 +609,11 @@ final class JuegoTienda {
     /** El boton Comprar de la hoja: compra, cierra y lo cuenta (el saldo baja contando y la insignia sube). */
     private void comprar() {
         JuegoCarta carta = hojaDe;
-        if (!hojaAbierta() || carta == null) return;
+        if (!hojaAbierta()) return;
+        if (carta == null) {
+            comprarTablero();
+            return;
+        }
         boolean hecha = JuegoBanco.comprar(c, carta);
         cerrarHoja();
         if (hecha) {
@@ -424,6 +631,21 @@ final class JuegoTienda {
         } else {
             pintar(false);
         }
+    }
+
+    /** Lo mismo con un tablero: se compra, queda puesto y la cabecera lo dice. */
+    private void comprarTablero() {
+        int cual = hojaTablero;
+        boolean hecha = JuegoBanco.comprarTablero(c, cual);
+        cerrarHoja();
+        if (!hecha) {
+            pintar(false);
+            return;
+        }
+        JuegoSonido.tocar(c, JuegoSonido.COMPRA);
+        decir(c.getString(R.string.juego_tablero_comprado, c.getString(NOMBRE_TABLERO[cual])), false, false);
+        notaTipo = NOTA_TABLERO;
+        pintar(true);
     }
 
     private void decir(String s, boolean conMazo, boolean aviso) {

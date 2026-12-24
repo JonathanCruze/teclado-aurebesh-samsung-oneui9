@@ -6,7 +6,8 @@ import android.view.View;
 
 /**
  * La mano boca abajo del oponente cuando la mesa esta en vertical: va al lado de su panel, en la columna que el
- * panel deja libre, con sus cuatro cartas una debajo de otra (las que ya gasto, su hueco). Solo ensena: no se toca.
+ * panel deja libre, con sus cuatro cartas una debajo de otra (las que ya gasto, su hueco). Con la mesa de frente va
+ * encima de su panel y en una fila. Solo ensena: no se toca.
  */
 final class JuegoLado extends View {
 
@@ -39,19 +40,34 @@ final class JuegoLado extends View {
         float d = ui.dp, w = getWidth(), h = getHeight();
         if (w <= 0 || h <= 0) return;
         int n = rCarta.length;
+        if (w > h) {
+            colocarFila(w, h);
+            return;
+        }
         float hueco = Math.max(3 * d, Math.min(7 * d, h * 0.028f));
         float ch = Math.min((h - (n - 1) * hueco) / n, w / JuegoUi.PROPORCION);
         float cw = ch * JuegoUi.PROPORCION;
         // Si las cartas no llenan el alto (una columna muy estrecha), el aire se reparte entre ellas
         hueco = Math.max(hueco, Math.min((h - n * ch) / (n - 1), ch * 0.5f));
         float y = (h - (n * ch + (n - 1) * hueco)) / 2f, x = (w - cw) / 2f;
-        // En calma las que gasto no dejan hueco: las que le quedan van juntas, en el centro de la columna
-        boolean juntas = k.calma && p != null;
+        // Con lo minimo las que gasto no dejan hueco: las que le quedan van juntas, en el centro de la columna
+        boolean juntas = k.minimo && p != null;
         if (juntas) y += (n - p.enMano(jugador)) * (ch + hueco) / 2f;
         for (int i = 0; i < n; i++) {
             rCarta[i].set(x, y, x + cw, y + ch);
             if (!juntas || !p.usada(jugador, i)) y += ch + hueco;
         }
+    }
+
+    /** Lo que separa dos cartas de la mano puesta en fila, en dp. */
+    static final int FILA_HUECO_DP = 8;
+
+    /** En una fila, centradas. */
+    private void colocarFila(float w, float h) {
+        int n = rCarta.length;
+        float hueco = FILA_HUECO_DP * ui.dp, ch = Math.min(h, (w - (n - 1) * hueco) / n / JuegoUi.PROPORCION), cw = ch * JuegoUi.PROPORCION;
+        float x = (w - n * cw - (n - 1) * hueco) / 2f, y = (h - ch) / 2f;
+        for (int i = 0; i < n; i++) rCarta[i].set(x + i * (cw + hueco), y, x + i * (cw + hueco) + cw, y + ch);
     }
 
     @Override
@@ -60,7 +76,7 @@ final class JuegoLado extends View {
         colocar();
         for (int i = 0; i < rCarta.length; i++) {
             if (p.usada(jugador, i)) {
-                if (!k.calma) k.hueco(cv, rCarta[i]);    // en calma, la que gasto deja de estar y ya
+                if (!k.minimo) k.hueco(cv, rCarta[i]);    // con lo minimo, la que gasto deja de estar y ya
             } else k.dorso(cv, rCarta[i]);
         }
     }

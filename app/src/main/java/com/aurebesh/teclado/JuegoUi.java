@@ -55,10 +55,23 @@ final class JuegoUi {
     private boolean ayuda;
 
     JuegoUi(Context c, AppPalette pal) {
+        this(c, pal, JuegoCristal.ACABADO_CRISTAL);
+    }
+
+    /**
+     * Las mismas piezas con ese acabado: estas, si ya lo llevan; si no, unas nuevas. Es lo que usa la mesa
+     * para pintar con el acabado de su tablero sin que cambie el resto del juego.
+     */
+    JuegoUi conAcabado(int acabado) {
+        // (el retro trae ademas sus propios colores)
+        return k.calma || k.acabado == acabado ? this : new JuegoUi(c, acabado == JuegoCristal.ACABADO_RETRO ? JuegoRetro.paleta(pal) : pal, acabado);
+    }
+
+    private JuegoUi(Context c, AppPalette pal, int acabado) {
         this.c = c;
         this.pal = pal;
         dp = c.getResources().getDisplayMetrics().density;
-        k = new JuegoCristal(pal, dp);
+        k = new JuegoCristal(pal, dp, acabado);
         medio = k.medio;
         negrita = k.negrita;
         sombraPx = k.sombra != 0 ? Math.round(3f * dp) : 0;
@@ -169,10 +182,10 @@ final class JuegoUi {
         return l;
     }
 
-    /** Panel de cristal: columna con esquina de 20 dp, canto, brillo y sombra blanda. En calma, solo la columna: sin caja. */
+    /** Panel de cristal: columna con esquina de 20 dp, canto, brillo y sombra blanda. Con lo minimo, solo la columna: sin caja. */
     LinearLayout panel() {
         LinearLayout l = columna();
-        if (k.calma) return l;
+        if (k.minimo) return l;
         l.setBackground(k.vidrio(px(20), k.panel, true));
         return l;
     }
@@ -208,17 +221,17 @@ final class JuegoUi {
 
     /** Colores de un boton segun sea principal o secundario; apagado se ve rebajado. */
     void vestir(Button b, boolean principal) {
-        int encima = principal ? k.sobreRelleno : k.tintaCarta(JuegoCristal.NEUTRA);
-        b.setBackground(conOnda(k.vidrio(px(16), principal ? k.relleno : k.cartaNeutra, true), px(16)));
+        int encima = principal ? k.sobreRelleno : k.sobreBoton;
+        b.setBackground(conOnda(k.vidrio(px(16), principal ? k.relleno : k.botonNeutro, true), px(16)));
         int[][] estados = {{-android.R.attr.state_enabled}, {}};
-        b.setTextColor(new ColorStateList(estados, new int[]{k.tintaApagada(principal ? k.relleno : k.cartaNeutra, encima), encima}));
+        b.setTextColor(new ColorStateList(estados, new int[]{k.tintaApagada(principal ? k.relleno : k.botonNeutro, encima), encima}));
     }
 
     /** El cristal con la onda de pulsacion del tema encima, recortada a su forma. */
     Drawable conOnda(JuegoCristal.Vidrio v, float radioPx) {
         GradientDrawable forma = new GradientDrawable();
         forma.setColor(0xFFFFFFFF);
-        forma.setCornerRadius(radioPx);
+        forma.setCornerRadius(k.retro != null ? k.retro.esquina(radioPx) : radioPx);
         Drawable mascara = v.sombraPx() > 0 ? new InsetDrawable(forma, 0, 0, 0, v.sombraPx()) : forma;
         // Sobre el cristal del acento, la onda que deja leer el rotulo mientras se pulsa
         return new RippleDrawable(ColorStateList.valueOf(v.capa() == k.relleno ? k.ondaRelleno : pal.ripple), v, mascara);
@@ -257,14 +270,15 @@ final class JuegoUi {
      * quedar a la altura de lo que tenga al lado).
      */
     TextView botonPastilla(CharSequence s, int bajaDp) {
-        TextView t = texto(s, 13, k.tintaCarta(JuegoCristal.NEUTRA), true);
+        boolean callada = k.minimo && !k.calma;          // en una mesa minima, solo un velo de cristal y el rotulo tenue
+        TextView t = texto(s, 13, callada ? k.tenue : k.sobreBoton, true);
         t.setTypeface(medio);
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(px(48));
         t.setMinWidth(px(48));
         int borde = (px(48) - px(PASTILLA_DP)) / 2, baja = px(Math.max(0, Math.min(bajaDp, 7)));
         t.setPadding(px(12), 2 * baja, px(12), 0);       // el rotulo, en el centro de la pastilla y no de la vista
-        t.setBackground(new InsetDrawable(conOnda(k.vidrio(px(PASTILLA_DP) / 2f, k.cartaNeutra, false), px(PASTILLA_DP) / 2f),
+        t.setBackground(new InsetDrawable(conOnda(k.vidrio(px(PASTILLA_DP) / 2f, callada ? k.panel : k.botonNeutro, false), px(PASTILLA_DP) / 2f),
                 0, borde + baja, 0, borde - baja));
         comoBoton(t);
         return t;
@@ -283,6 +297,11 @@ final class JuegoUi {
         v.setOnTouchListener(new View.OnTouchListener() {
             @Override public boolean onTouch(View x, android.view.MotionEvent e) { return true; }
         });
+    }
+
+    /** Las piezas de un grupo que se lee entero (lo dice la descripcion del grupo): un lector de pantalla no se para en ellas. */
+    static void nadaDentro(ViewGroup g) {
+        for (int i = 0; i < g.getChildCount(); i++) g.getChildAt(i).setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
     }
 
     /** Hace que los lectores de pantalla lean la vista como un boton. */

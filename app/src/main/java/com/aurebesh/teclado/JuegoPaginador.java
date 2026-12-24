@@ -233,9 +233,11 @@ final class JuegoPaginador extends ViewGroup {
      * paleta (oscura y calida) sea cual sea el tema de la app, y al volver a la principal vuelven los de la app.
      */
     private void aspecto() {
-        boolean chill = pagina == JUEGO && juego != null && juego.chill();
-        marcador.tema(chill ? juego.ui : ui);
-        (chill ? juego.ui.pal : pal).applyBarsToWindow(actividad.getWindow());
+        // (y con la mesa del Vintage puesta, que trae sus colores, lo mismo)
+        JuegoUi suya = pagina == JUEGO && juego != null ? juego.uiDeLaPagina() : ui;
+        boolean propia = suya != ui && (juego.chill() || suya != juego.ui);
+        marcador.tema(propia ? suya : ui);
+        (propia ? suya.pal : pal).applyBarsToWindow(actividad.getWindow());
     }
 
     /** El marcador se apaga con la mesa del modo chill (y vuelve con ella): a oscuras no queda nada encendido. */

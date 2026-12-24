@@ -62,6 +62,9 @@ final class JuegoBanco {
     private static final String K_CHILL = "chill";           // el modo chill; ausente = apagado
     private static final String K_SONIDO_CHILL = "sonido_chill";   // el sonido en modo chill; ausente = apagado
     private static final String K_LIBRE = "libre";           // hay una partida sin apuesta en curso (modo chill)
+    private static final String K_TABLEROS = "tableros";     // los tableros comprados, un bit por tablero (el 1 y el 2)
+    private static final String K_TABLERO = "tablero";       // el tablero elegido; ausente = el clasico
+    private static final int TODOS_LOS_TABLEROS = (1 << 1) | (1 << 2);
 
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE);
@@ -382,6 +385,64 @@ final class JuegoBanco {
     static synchronized boolean ponerMazo(Context c, List<JuegoCarta> mazo) {
         if (!mazoValido(mazo, coleccion(c))) return false;
         prefs(c).edit().putString(K_MAZO, JuegoCarta.codigoLista(JuegoCarta.ordenadas(mazo))).apply();
+        return true;
+    }
+
+    // ------------------------------------------------------------------ tableros
+
+    /**
+     * Los tableros de la mesa. El clasico viene de fabrica; el vintage y el zen se compran en la tienda, una sola
+     * vez, y desde entonces se elige cualquiera de los que se tienen para las partidas con apuesta. (El modo zen no
+     * mira esta eleccion: su mesa es siempre la suya.)
+     */
+    static final int TABLERO_CLASICO = 0, TABLERO_VINTAGE = 1, TABLERO_ZEN = 2;
+    /** Cuantos tableros hay. */
+    static final int TABLEROS = 3;
+    /** Lo que cuesta en la tienda cada tablero que se vende. */
+    static final int PRECIO_VINTAGE = 400, PRECIO_ZEN = 600;
+
+    /** Lo que cuesta ese tablero en la tienda; el clasico no se vende (ni uno que no existe): 0. */
+    static int precioTablero(int tablero) {
+        return tablero == TABLERO_VINTAGE ? PRECIO_VINTAGE : tablero == TABLERO_ZEN ? PRECIO_ZEN : 0;
+    }
+
+    /** Si el jugador tiene ese tablero: el clasico siempre, los otros si los compro. */
+    static synchronized boolean tieneTablero(Context c, int tablero) {
+        if (tablero == TABLERO_CLASICO) return true;
+        if (tablero != TABLERO_VINTAGE && tablero != TABLERO_ZEN) return false;
+        return (leerInt(prefs(c), K_TABLEROS, 0, 0, TODOS_LOS_TABLEROS) & (1 << tablero)) != 0;
+    }
+
+    /** Si ese tablero se puede comprar ahora: se vende, no se tiene ya y hay saldo para su precio. */
+    static synchronized boolean puedeComprarTablero(Context c, int tablero) {
+        return precioTablero(tablero) > 0 && !tieneTablero(c, tablero) && creditos(c) >= precioTablero(tablero);
+    }
+
+    /**
+     * Compra ese tablero por lo que cuesta ({@link #precioTablero}) y lo deja puesto. Devuelve false, sin tocar
+     * nada, si no se puede ({@link #puedeComprarTablero}).
+     */
+    static synchronized boolean comprarTablero(Context c, int tablero) {
+        if (!puedeComprarTablero(c, tablero)) return false;
+        int tengo = leerInt(prefs(c), K_TABLEROS, 0, 0, TODOS_LOS_TABLEROS) & TODOS_LOS_TABLEROS;
+        prefs(c).edit()
+                .putInt(K_CREDITOS, creditos(c) - precioTablero(tablero))
+                .putInt(K_TABLEROS, tengo | (1 << tablero))
+                .putInt(K_TABLERO, tablero)
+                .apply();
+        return true;
+    }
+
+    /** El tablero elegido para las partidas con apuesta; el clasico si no se eligio ninguno o el guardado no se tiene. */
+    static synchronized int tablero(Context c) {
+        int t = leerInt(prefs(c), K_TABLERO, TABLERO_CLASICO, 0, TABLEROS - 1);
+        return tieneTablero(c, t) ? t : TABLERO_CLASICO;
+    }
+
+    /** Elige el tablero de las partidas con apuesta. Devuelve false, sin tocar nada, si no se tiene. */
+    static synchronized boolean ponerTablero(Context c, int tablero) {
+        if (!tieneTablero(c, tablero)) return false;
+        prefs(c).edit().putInt(K_TABLERO, tablero).apply();
         return true;
     }
 

@@ -89,6 +89,12 @@ final class JuegoCifra extends View {
 
     int color() { return color; }
 
+    /** El color con el que se pinta apagada, si no vale el de siempre. */
+    void apagadaDe(int nuevo) {
+        colorApagado = nuevo;
+        invalidate();
+    }
+
     /** Alto visible de las cifras, en dp. */
     void alto(float dps) {
         alto = dps * ui.dp;

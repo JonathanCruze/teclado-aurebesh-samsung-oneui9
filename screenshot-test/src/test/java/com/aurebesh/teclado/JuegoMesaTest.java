@@ -63,11 +63,21 @@ public class JuegoMesaTest {
         android.animation.ValueAnimator.class.getMethod("setDurationScale", float.class).invoke(null, escala);
     }
 
+    /** El tablero con el que se juegan las partidas de la prueba: el clasico, si no pide otro. */
+    private int tablero = JuegoBanco.TABLERO_CLASICO;
+
+    private void conTablero(int cual) {
+        tablero = cual;
+        if (cual == JuegoBanco.TABLERO_CLASICO) app.getSharedPreferences(JuegoBanco.ARCHIVO, 0).edit().remove("tablero").commit();
+        else app.getSharedPreferences(JuegoBanco.ARCHIVO, 0).edit().putInt("tableros", 6).putInt("tablero", cual).commit();
+    }
+
     private void limpiar() {
         cerrar();
         Prefs.get(app).edit().clear().apply();
         Prefs.ui(app).edit().clear().apply();
         JuegoBanco.borrarTodo(app);
+        conTablero(tablero);
         JuegoPantalla.azarFijo = new Random(3);
     }
 
@@ -161,6 +171,7 @@ public class JuegoMesaTest {
 
     @Test
     public void cadaPanelLlevaSuInformacionAUnLadoYSusCartasEnUnaRejillaDeTresPorTres() {
+        conTablero(JuegoBanco.TABLERO_VINTAGE);
         // El jugador, con cinco cartas en la mesa (3, 2, 4, 1 y 2): llenan la primera fila y dos huecos de la segunda
         JuegoMesa m = estado(Themes.NOCHE.id, H, "3,2,4,1,2", "10,9", true, 1, 2);
         float dp = dp();
@@ -235,9 +246,19 @@ public class JuegoMesaTest {
 
     @Test
     public void lasRondasSeDicenUnaSolaVezElTanteoOLasMarcasGrandes() {
+        lasRondasSeDicenUnaSolaVez();
+    }
+
+    @Test
+    public void conElTableroVintageLasRondasTambienSeDicenUnaSolaVez() {
+        conTablero(JuegoBanco.TABLERO_VINTAGE);
+        lasRondasSeDicenUnaSolaVez();
+    }
+
+    private void lasRondasSeDicenUnaSolaVez() {
         JuegoMesa m = estado(Themes.NOCHE.id, H, "9,7", "8,4", false, 1, 2);
         float dp = dp();
-        JuegoCristal k = JuegoVistaArnes.paginador(abierta.get()).juego().ui.k;
+        JuegoCristal k = m.k();
         int[] ganadas = {1, 2};
         // Con el tanteo a la vista (el telefono en vertical) los paneles no llevan marcas: seria decirlo dos veces
         assertEquals(View.VISIBLE, m.tanteo.getVisibility());
@@ -247,6 +268,8 @@ public class JuegoMesaTest {
             assertEquals("pero sigue sabiendo las rondas (las dice a un lector de pantalla)", ganadas[j], t.rondas());
             for (int i = 0; i < JuegoPartida.RONDAS_PARA_GANAR; i++) assertTrue("sin marcas no ocupan sitio", t.rectRonda(i).isEmpty());
             assertTrue("ni lleva la fila donde irian: la mesa ensena fuera el tanteo y la mano del oponente", t.sinFila());
+            assertEquals(tablero == JuegoBanco.TABLERO_CLASICO, t.franja());
+            if (t.franja()) continue;                    // una franja no lleva marcas en ningun caso: siempre va con el tanteo
             Bitmap sin = foto(t);
             t.sinFila(false);
             t.conRondas(true);
@@ -254,7 +277,7 @@ public class JuegoMesaTest {
         }
         // Donde no hay tanteo (los paneles uno junto al otro en una pantalla pequena) la mesa las pone: grandes, y
         // rellenas las ganadas
-        for (int j = 0; j < 2; j++) {
+        for (int j = 0; j < 2 && !m.deFrente(); j++) {
             JuegoTablero t = m.panel[j];
             assertTrue(t.conRondas());
             assertEquals(ganadas[j], t.rondas());
@@ -266,7 +289,7 @@ public class JuegoMesaTest {
                 if (anterior != null) assertTrue("separadas", r.left >= anterior.right + 3 * dp);
                 anterior = r;
                 int centro = b.getPixel(Math.round(r.centerX()), Math.round(r.centerY()));
-                boolean rellena = distancia(centro, k.acentoTrazo) < 40;
+                boolean rellena = distancia(centro, k.retro != null ? k.retro.visorTinta : k.acentoTrazo) < 40;     // en el Vintage, una lampara encendida
                 assertEquals("jugador " + j + ", marca " + i + (i < ganadas[j] ? ": rellena" : ": hueca") + " (" + Integer.toHexString(centro) + ")", i < ganadas[j], rellena);
                 // La hueca no es invisible: su aro se pinta
                 int borde = b.getPixel(Math.round(r.left + 1.2f * dp), Math.round(r.centerY()));
@@ -289,7 +312,7 @@ public class JuegoMesaTest {
                 RectF r = m.tanteo.rectPunto(j, i);
                 assertTrue("punto del tanteo de " + r.width() / dp + " dp: 14 o mas", r.width() >= 14 * dp && r.height() >= 14 * dp);
                 int centro = bt.getPixel(Math.round(r.centerX()), Math.round(r.centerY()));
-                boolean relleno = distancia(centro, k.acentoTrazo) < 40;
+                boolean relleno = distancia(centro, k.retro != null ? k.retro.visorTinta : k.acentoTrazo) < 40;
                 assertEquals("jugador " + j + ", punto " + i + (i < llevan[j] ? ": relleno" : ": hueco") + " (" + Integer.toHexString(centro) + ")", i < llevan[j], relleno);
                 // El hueco no es invisible: su aro se pinta
                 int borde = bt.getPixel(Math.round(r.left + 1.2f * dp), Math.round(r.centerY()));
@@ -509,7 +532,8 @@ public class JuegoMesaTest {
             assertEquals(JuegoTablero.TURNO, m.panel[H].estadoTipo());
             assertEquals(JuegoTablero.SIN_MARCA, m.panel[H].marcaTipo());
             assertEquals(pastilla, m.panel[H].rectEstado());
-            assertTrue("en su mitad de informacion, debajo del contador", m.panel[H].rectInfo().contains(pastilla) && pastilla.top >= m.panel[H].rectContador().bottom);
+            assertTrue("en su cabecera, a la derecha del contador y debajo del nombre", m.panel[H].rectInfo().contains(pastilla) && pastilla.left >= m.panel[H].rectContador().right
+                    && pastilla.top >= m.panel[H].rectNombre().bottom);
             assertFalse("sin pisar el nombre", RectF.intersects(pastilla, m.panel[H].rectNombre()));
             assertTrue("grande, se ve de un vistazo: " + pastilla.height() / dp() + " dp", pastilla.height() >= 26 * dp() && pastilla.height() <= 34 * dp());
             double mio = JuegoMedidasArnes.medir(JuegoVistaArnes.foto(abierta.get()), JuegoMedidasArnes.enPantalla(m.panel[H], insetPastilla(pastilla))).contraste;
@@ -624,10 +648,11 @@ public class JuegoMesaTest {
 
     @Test
     public void laManoDelJugadorEsGrandeYLaDelRivalSeCuentaDeUnVistazo() {
+        conTablero(JuegoBanco.TABLERO_VINTAGE);
         // Al rival le quedan dos cartas de mano (gasto la primera y la tercera)
         JuegoMesa m = estado(Themes.NOCHE.id, H, "9,7", "8,4", false, 0, 0);
         float dp = dp();
-        JuegoCristal k = JuegoVistaArnes.paginador(abierta.get()).juego().ui.k;
+        JuegoCristal k = m.k();
         for (int i = 0; i < 4; i++) {
             RectF c = m.cartas[i].rectCarta();
             assertTrue("carta de mano de " + c.width() / dp + " dp de ancho: 72 o mas", c.width() >= 72 * dp);
@@ -658,8 +683,8 @@ public class JuegoMesaTest {
             assertTrue("dentro de su columna", r.left >= 0 && r.right <= lado.getWidth() && r.top >= 0 && r.bottom <= lado.getHeight());
             if (anterior != null) assertTrue("una debajo de otra", r.top >= anterior.bottom && r.left == anterior.left);
             anterior = r;
-            // El rombo de acento en el centro solo lo llevan las que quedan
-            boolean dorso = distancia(b.getPixel(Math.round(r.centerX()), Math.round(r.centerY())), k.acentoTrazo) < 40;
+            // El rombo del centro (el laton de este tablero) solo lo llevan las que quedan
+            boolean dorso = distancia(b.getPixel(Math.round(r.centerX()), Math.round(r.centerY())), k.retro.rombo) < 40;
             assertEquals("carta " + i + " del rival: " + (m.partida().usada(EL, i) ? "gastada, hueco" : "le queda, de dorso"), !m.partida().usada(EL, i), dorso);
             if (dorso) quedan++;
         }
@@ -680,7 +705,7 @@ public class JuegoMesaTest {
             assertTrue(t.rectInfo().contains(r));
             if (anterior != null) assertTrue(r.left >= anterior.right);
             anterior = r;
-            if (distancia(dentro.getPixel(Math.round(r.centerX()), Math.round(r.centerY())), k.acentoTrazo) < 40) quedan++;
+            if (distancia(dentro.getPixel(Math.round(r.centerX()), Math.round(r.centerY())), k.retro.rombo) < 40) quedan++;
         }
         assertEquals(m.partida().enMano(EL), quedan);
         // Sin marcas de rondas (el tanteo a la vista), la mano boca abajo empieza donde empezaban ellas
@@ -732,12 +757,14 @@ public class JuegoMesaTest {
 
     @Test
     public void en411x914NoQuedanFranjasVaciasGrandes() {
+        conTablero(JuegoBanco.TABLERO_VINTAGE);
         sinFranjasVacias("411 x 914");
     }
 
     @Test
     @Config(qualifiers = "es-rMX-w411dp-h960dp-420dpi")
     public void en411x960NoQuedanFranjasVaciasGrandes() {
+        conTablero(JuegoBanco.TABLERO_VINTAGE);
         sinFranjasVacias("411 x 960");
         float dp = dp();
         JuegoMesa m = JuegoVistaArnes.paginador(abierta.get()).juego().mesa;
@@ -756,6 +783,16 @@ public class JuegoMesaTest {
 
     @Test
     public void enCualquierPantallaTodoCabeSinDesplazarYNadaSePisa() {
+        todoCabeYNadaSePisa();
+    }
+
+    @Test
+    public void conElTableroVintageTambienTodoCabeYNadaSePisa() {
+        conTablero(JuegoBanco.TABLERO_VINTAGE);
+        todoCabeYNadaSePisa();
+    }
+
+    private void todoCabeYNadaSePisa() {
         // Telefonos en vertical; la tapa de un plegable de concha, entera y con el alto que dejan las barras; pantallas
         // casi cuadradas; una tableta; apaisados; y el plegable grande desplegado en sus dos posturas (la natural,
         // mas alta que ancha, entera y con el alto que dejan las barras)
@@ -794,6 +831,17 @@ public class JuegoMesaTest {
                 zonas.add(m.terminar);
                 for (JuegoCartaView c : m.cartas) zonas.add(c);
             }
+            // Con el tablero clasico llevan siempre las franjas un telefono en vertical con los paneles uno encima del otro
+            // y toda pantalla de 600 dp o mas por los dos lados; con el vintage, nunca
+            boolean grande = m.getWidth() >= Math.round(600 * dp) && m.getHeight() >= Math.round(600 * dp);
+            assertEquals(caso + ": franjas", tablero == JuegoBanco.TABLERO_CLASICO && (grande || !m.pareados()), m.deFrente());
+            if (m.deFrente()) {
+                zonas.add(m.manoRival);
+                for (JuegoAcceso a : m.acceso) if (a.getVisibility() == View.VISIBLE) {
+                    zonas.add(a);
+                    assertTrue(caso + ": accesos de 48 dp", a.getWidth() >= Math.round(48 * dp) && a.getHeight() >= Math.round(48 * dp));
+                }
+            }
             boolean conTanteo = m.tanteo.getVisibility() == View.VISIBLE;
             if (conTanteo && m.tanteo.getTop() >= m.barra.getBottom()) zonas.add(m.tanteo);
             for (int i = 0; i < zonas.size(); i++) {
@@ -819,10 +867,10 @@ public class JuegoMesaTest {
                 JuegoTablero t = m.panel[j];
                 RectF info = t.rectInfo(), contador = t.rectContador();
                 assertTrue(caso + ": huecos de la rejilla legibles: " + t.rectHueco(0).width() / dp + " dp", t.rectHueco(0).width() >= (tapaBaja ? 22 : 26) * dp && t.rectHueco(0).height() >= t.rectHueco(0).width());
-                assertTrue(caso + ": la rejilla, dentro del panel", t.rectHueco(0).left >= 0 && t.rectHueco(0).top >= 0 && t.rectHueco(8).right <= t.getWidth() + 0.5f && t.rectHueco(8).bottom <= t.getHeight());
+                assertTrue(caso + ": la rejilla, dentro del panel", t.rectHueco(0).left >= 0 && t.rectHueco(0).top >= 0 && t.rectHueco(t.huecos() - 1).right <= t.getWidth() + 0.5f && t.rectHueco(t.huecos() - 1).bottom <= t.getHeight());
                 assertTrue(caso + ": el contador, dentro de su mitad y de buen tamano (" + contador.height() / dp + " dp)", contador.left >= info.left - 0.5f && contador.right <= info.right + 0.5f
                         && contador.top >= info.top - 0.5f && contador.bottom <= info.bottom + 0.5f && contador.height() >= 20 * dp);
-                for (int i = 0; i < 9; i++) assertFalse(caso + ": el contador no pisa la rejilla", RectF.intersects(contador, t.rectHueco(i)));
+                for (int i = 0; i < t.huecos(); i++) assertFalse(caso + ": el contador no pisa la rejilla", RectF.intersects(contador, t.rectHueco(i)));
                 RectF nombre = t.rectNombre();
                 assertFalse(caso + ": el contador no pisa el nombre", RectF.intersects(contador, nombre));
                 assertTrue(caso + ": el nombre, entero dentro de su mitad", nombre.width() > 0 && nombre.left >= info.left - 0.5f && nombre.right <= info.right + 0.5f);
@@ -872,7 +920,7 @@ public class JuegoMesaTest {
                     // grande crece y en las pantallas mas bajas llega a taparlos (el resultado y los totales van escritos en el): se mide
                     boolean tapa = Rect.intersects(JuegoMedidasArnes.enPantalla(m.cartel), contador);
                     if (tapa) tapados.add(caso + ", panel " + j);
-                    if (letra == 1f && !tapaBaja) assertFalse(caso + ": el cartel no tapa el contador del panel " + j, tapa);
+                    if ((letra == 1f || m.deFrente()) && !tapaBaja) assertFalse(caso + ": el cartel no tapa el contador del panel " + j, tapa);
                 }
                 for (android.widget.TextView texto : new android.widget.TextView[]{m.cartelTitulo, m.cartelDetalle, m.cartelCreditos, m.cartelBoton}) {
                     assertEquals(caso + ": «" + texto.getText() + "» a la vista", View.VISIBLE, texto.getVisibility());
@@ -900,7 +948,7 @@ public class JuegoMesaTest {
                     && m.abandonar.getLayout().getLineWidth(0) <= m.abandonar.getWidth() - m.abandonar.getTotalPaddingLeft() - m.abandonar.getTotalPaddingRight() + 0.5f);
             if (estado == TURNO_JUGADOR && idioma.startsWith("es")) {
                 informe.append(String.format(Locale.ROOT, "MEDIDA pantalla %-34s %s rejilla %.0f dp, contador %.0f dp, mano %.0f dp, terminar %.0f x %.0f dp, tanteo %s%n", pantalla + " letra " + letra,
-                        m.lateral() ? "apaisada  " : m.pareados() ? "juntos    " : "vertical  ", m.panel[H].rectHueco(0).width() / dp, m.panel[H].rectContador().height() / dp,
+                        m.lateral() ? "apaisada  " : m.pareados() ? "juntos    " : m.deFrente() ? "de frente " : "vertical  ", m.panel[H].rectHueco(0).width() / dp, m.panel[H].rectContador().height() / dp,
                         m.cartas[0].rectCarta().width() / dp, m.terminar.getWidth() / dp, m.terminar.getHeight() / dp, conTanteo ? "si" : "no"));
             }
         }
@@ -913,6 +961,7 @@ public class JuegoMesaTest {
     @Test
     @Config(qualifiers = "es-rMX-w360dp-h640dp-xhdpi")
     public void enUnTelefonoPequenoTodoEncogeConProporcion() {
+        conTablero(JuegoBanco.TABLERO_VINTAGE);
         JuegoMesa m = mesa(Themes.ARENA.id);
         float dp = dp();
         int sombra = JuegoVistaArnes.paginador(abierta.get()).juego().ui.sombraPx;
@@ -1058,6 +1107,7 @@ public class JuegoMesaTest {
      */
     @Test
     public void enElPlegableDesplegadoMasAltoQueAnchoLosPanelesVanJuntosConLasCartasGrandes() {
+        conTablero(JuegoBanco.TABLERO_VINTAGE);
         limpiar();
         RuntimeEnvironment.setQualifiers("es-rMX-w411dp-h914dp-port-420dpi");
         JuegoMesa telefono = estado(Themes.NOCHE.id, H, "3,2,4,1,2", "10,9", true, 1, 2);
@@ -1145,6 +1195,7 @@ public class JuegoMesaTest {
 
     @Test
     public void elTanteoSoloVaALaBarraSiSusNombresSeLeen() {
+        conTablero(JuegoBanco.TABLERO_VINTAGE);
         String[] idiomas = {"es-rMX", "en-rUS", "de-rDE"};
         String[] pantallas = {"w640dp-h360dp-land-xhdpi", "w740dp-h360dp-land-420dpi", "w914dp-h411dp-land-420dpi", "w832dp-h750dp-land-420dpi", "w750dp-h832dp-port-420dpi", "w700dp-h800dp-port-420dpi"};
         int enLaBarra = 0, sinEl = 0;

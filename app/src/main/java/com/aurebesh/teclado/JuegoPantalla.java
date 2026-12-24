@@ -195,7 +195,9 @@ final class JuegoPantalla extends FrameLayout {
     void alMostrar() {
         boolean antes = visible;
         visible = true;
-        if (ui.leerAyuda()) repintar(this);              // las letras de ayuda del teclado han cambiado: las cartas, tambien
+        boolean ayuda = ui.leerAyuda();
+        if (mesa != null) ayuda |= mesa.leerAyuda();     // (la mesa puede llevar piezas propias, con el acabado de su tablero)
+        if (ayuda) repintar(this);              // las letras de ayuda del teclado han cambiado: las cartas, tambien
         if (pantalla == VESTIBULO && !antes) mostrar(VESTIBULO);   // el saldo pudo cambiar mientras no se veia
         if (tienda != null && !antes) tienda.alVolver();           // y la tienda, si era lo que estaba abierto
         JuegoSonido.aLaVista(actividad, true);
@@ -340,11 +342,26 @@ final class JuegoPantalla extends FrameLayout {
         // misma: el modo chill y dejar una partida sin apuesta rehacen el vestibulo, con otras cosas bajo el dedo
         if (dedoArriba != 0 && android.os.SystemClock.uptimeMillis() - dedoArriba < JuegoMesa.GUARDA_MS) cambiaBajoElDedo();
         pantalla = cual;
+        vestirPagina();
         addView(vista, new LayoutParams(JuegoUi.MATCH, JuegoUi.MATCH));
         if (Build.VERSION.SDK_INT >= 28) setAccessibilityPaneTitle(titulo);
         if (cambia && visible) announceForAccessibility(titulo);
         if (visible && mesa != null) mesa.arrancar();
         if (dormia) suenoCambia();                       // la mesa que se apagaba ya no esta: el marcador vuelve
+    }
+
+    /** De quien son los colores de la pagina: de la mesa, si su tablero trae los suyos (el Vintage); si no, de la casa. */
+    JuegoUi uiDeLaPagina() { return mesa != null && mesa.k().retro != null ? mesa.ui() : ui; }
+
+    private JuegoUi vestida;                             // las piezas con las que se pinto por ultima vez el fondo de la pagina
+
+    /** El fondo de la pagina, bajo las barras del sistema tambien, es el de la mesa del Vintage mientras esta puesta. */
+    private void vestirPagina() {
+        JuegoUi quien = uiDeLaPagina();
+        if (vestida == quien || (vestida == null && quien == ui)) return;
+        vestida = quien;
+        setBackground(quien.k.fondoPagina());
+        if (alCambiarAspecto != null) alCambiarAspecto.run();
     }
 
     /** Empieza una partida con esa apuesta y abre la mesa. Devuelve false si esa apuesta no se puede hacer ahora. */
@@ -405,7 +422,10 @@ final class JuegoPantalla extends FrameLayout {
     // ------------------------------------------------------------------ piezas comunes de las pantallas
 
     /** Flecha de volver de las barras superiores: lo mismo que Atras. */
-    ImageView flechaAtras() {
+    ImageView flechaAtras() { return flechaAtras(ui); }
+
+    /** La misma flecha con esas piezas (las de la mesa, que lleva el acabado de su tablero). */
+    ImageView flechaAtras(JuegoUi ui) {
         ImageView v = new ImageView(c);
         v.setImageDrawable(UiIcons.drawable(UiIcons.BACK, ui.k.tinta, ui.px(24)));
         v.setScaleType(ImageView.ScaleType.CENTER);
@@ -885,12 +905,19 @@ final class JuegoPantalla extends FrameLayout {
             TextView titulo = ui.texto(c.getString(REGLAS_TITULOS[i]), 17, ui.k.tinta, true);
             t.addView(titulo, ui.bloque(0));
             // (en el modo chill no hay destello junto al total de quien va por delante: lo de la mesa se cuenta sin el)
-            String cuerpo = i == 3 && chill ? c.getString(R.string.juego_chill_reglas_mesa) : i == 7 && chill ? c.getString(R.string.juego_chill_reglas_paneles) : i == 5 ? c.getString(REGLAS_TEXTOS[i], JuegoBanco.PRECIO_RESTA, JuegoBanco.PRECIO_DOBLE)
+            // (y lo mismo con el tablero Zensational, que tampoco lo lleva)
+            boolean menos = chill || JuegoBanco.tablero(c) == JuegoBanco.TABLERO_ZEN;
+            String cuerpo = i == 3 && menos ? c.getString(R.string.juego_chill_reglas_mesa) : i == 7 && menos ? c.getString(R.string.juego_chill_reglas_paneles) : i == 5 ? c.getString(REGLAS_TEXTOS[i], JuegoBanco.PRECIO_RESTA, JuegoBanco.PRECIO_DOBLE)
                     : i == 6 ? c.getString(REGLAS_TEXTOS[i], JuegoBanco.CREDITOS_INICIALES) : c.getString(REGLAS_TEXTOS[i]);
             TextView texto = ui.texto(cuerpo, 15, chill ? ui.k.tenue : ui.k.tinta, false);
             texto.setLineSpacing(0, 1.3f);
             t.addView(texto, ui.bloque(6));
             if (i == 4) t.addView(muestras(), ui.bloque(14));
+            if (i == 5) {
+                TextView tableros = ui.texto(c.getString(R.string.juego_reglas_6_tableros, JuegoBanco.PRECIO_VINTAGE, JuegoBanco.PRECIO_ZEN), 15, chill ? ui.k.tenue : ui.k.tinta, false);
+                tableros.setLineSpacing(0, 1.3f);
+                t.addView(tableros, ui.bloque(10));
+            }
             col[0].addView(t, ui.bloque(i == 0 ? 4 : 12));
         }
         return vista;

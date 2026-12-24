@@ -61,11 +61,21 @@ public class JuegoLadosTest {
         android.animation.ValueAnimator.class.getMethod("setDurationScale", float.class).invoke(null, escala);
     }
 
+    /** El tablero con el que se juegan las partidas de la prueba: el clasico, si no pide otro. */
+    private int tablero = JuegoBanco.TABLERO_CLASICO;
+
+    private void conTablero(int cual) {
+        tablero = cual;
+        if (cual == JuegoBanco.TABLERO_CLASICO) app.getSharedPreferences(JuegoBanco.ARCHIVO, 0).edit().remove("tablero").commit();
+        else app.getSharedPreferences(JuegoBanco.ARCHIVO, 0).edit().putInt("tableros", 6).putInt("tablero", cual).commit();
+    }
+
     private void limpiar() {
         cerrar();
         Prefs.get(app).edit().clear().apply();
         Prefs.ui(app).edit().clear().apply();
         JuegoBanco.borrarTodo(app);
+        conTablero(tablero);
         JuegoPantalla.azarFijo = new Random(3);
     }
 
@@ -129,6 +139,7 @@ public class JuegoLadosTest {
 
     @Test
     public void enVerticalCadaPanelVaHaciaSuLadoSinPegarseAlBordeYSuColumnaNoQuedaVacia() {
+        conTablero(JuegoBanco.TABLERO_VINTAGE);
         JuegoMesa m = mesa(Themes.NOCHE.id);
         float dp = dp();
         int w = m.getWidth();
@@ -176,6 +187,7 @@ public class JuegoLadosTest {
 
     @Test
     public void juntoAlPanelDelJugadorVanLosAccesosALasReglasYAlSonido() {
+        conTablero(JuegoBanco.TABLERO_VINTAGE);
         JuegoMesa m = mesa(Themes.NOCHE.id);
         float dp = dp();
         int w = m.getWidth();
@@ -415,13 +427,13 @@ public class JuegoLadosTest {
             assertEquals(textos[n], t.estadoTexto());
             RectF r = t.rectEstado(), icono = t.rectIconoEstado();
             assertNotNull(NOMBRES[n] + ": lleva su pastilla", r);
-            // Siempre en el mismo sitio y del mismo alto: debajo del contador, en su mitad de informacion
+            // Siempre en el mismo sitio y del mismo alto: a la derecha del contador, contra el borde de su cabecera
             if (primera == null) primera = r;
-            assertEquals(NOMBRES[n] + ": siempre en el mismo sitio", primera.left, r.left, 0.5f);
+            assertEquals(NOMBRES[n] + ": siempre en el mismo sitio", primera.right, r.right, 0.5f);
             assertEquals(primera.top, r.top, 0.5f);
             assertEquals(primera.height(), r.height(), 0.5f);
             assertTrue(NOMBRES[n] + ": grande, de " + r.height() / dp + " dp de alto", r.height() >= 26 * dp);
-            assertTrue(NOMBRES[n] + ": en su mitad de informacion", t.rectInfo().contains(r) && r.top >= t.rectContador().bottom);
+            assertTrue(NOMBRES[n] + ": en su mitad de informacion", t.rectInfo().contains(r) && r.left >= t.rectContador().right);
             assertTrue(NOMBRES[n] + ": su dibujo va dentro, antes del texto", r.contains(icono) && icono.width() >= 9 * dp && icono.centerX() < r.centerX());
             Bitmap b = foto(t);
             // El color del relleno, entre el borde y el dibujo
@@ -512,7 +524,7 @@ public class JuegoLadosTest {
                 poner(t, JuegoTablero.PLANTADO, s);
                 RectF r = t.rectEstado(), info = t.rectInfo();
                 assertTrue(idioma + " «" + s + "»: la pastilla cabe en su mitad", r.left >= info.left - 0.5f && r.right <= info.right + 0.5f);
-                assertTrue(idioma + " «" + s + "»: no pisa el contador", r.top >= t.rectContador().bottom);
+                assertTrue(idioma + " «" + s + "»: no pisa el contador", r.left >= t.rectContador().right);
             }
         }
     }

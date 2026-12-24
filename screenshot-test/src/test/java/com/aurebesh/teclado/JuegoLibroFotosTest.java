@@ -65,6 +65,8 @@ public class JuegoLibroFotosTest {
         if (chill) {
             // Una partida sin apuesta: la preparada, sin la suya
             app.getSharedPreferences(JuegoBanco.ARCHIVO, 0).edit().remove("apuesta").putBoolean("libre", true).apply();
+        } else {
+            app.getSharedPreferences(JuegoBanco.ARCHIVO, 0).edit().putInt("tableros", 6).putInt("tablero", JuegoBanco.TABLERO_VINTAGE).commit();     // el libro es suyo
         }
         Prefs.get(app).edit().putString(Prefs.THEME, tema).putString(Prefs.HINT_MODE, "on").apply();
         abierta = Robolectric.buildActivity(MainActivity.class).setup();

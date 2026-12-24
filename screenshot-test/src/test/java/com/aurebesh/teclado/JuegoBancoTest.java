@@ -593,4 +593,113 @@ public class JuegoBancoTest {
         assertEquals(0, JuegoBanco.apuestaEnCurso(app));
         assertNull(JuegoBanco.partidaEnCurso(app));
     }
+
+    // ------------------------------------------------------------------ tableros
+
+    private static final int CLASICO = JuegoBanco.TABLERO_CLASICO, VINTAGE = JuegoBanco.TABLERO_VINTAGE, ZEN = JuegoBanco.TABLERO_ZEN;
+
+    @Test
+    public void deFabricaSoloSeTieneElTableroClasico() {
+        assertEquals(CLASICO, JuegoBanco.tablero(app));
+        assertTrue(JuegoBanco.tieneTablero(app, CLASICO));
+        assertFalse(JuegoBanco.tieneTablero(app, VINTAGE));
+        assertFalse(JuegoBanco.tieneTablero(app, ZEN));
+        assertEquals(0, JuegoBanco.precioTablero(CLASICO));
+        assertEquals("los precios que pidio el dueno", 400, JuegoBanco.precioTablero(VINTAGE));
+        assertEquals(600, JuegoBanco.precioTablero(ZEN));
+        for (int raro : new int[]{-1, 3, 31, 32, 33, 1000}) {
+            assertEquals(0, JuegoBanco.precioTablero(raro));
+            assertFalse("uno que no existe no se tiene", JuegoBanco.tieneTablero(app, raro));
+            assertFalse(JuegoBanco.ponerTablero(app, raro));
+        }
+        assertEquals(CLASICO, JuegoBanco.tablero(app));
+    }
+
+    @Test
+    public void unTableroSeCompraConSaldoJustoUnaVezYQuedaPuesto() {
+        saldo(399);
+        assertFalse(JuegoBanco.puedeComprarTablero(app, VINTAGE));
+        assertFalse("sin saldo no se compra", JuegoBanco.comprarTablero(app, VINTAGE));
+        assertEquals(399, JuegoBanco.creditos(app));
+        assertFalse(JuegoBanco.tieneTablero(app, VINTAGE));
+        assertEquals(CLASICO, JuegoBanco.tablero(app));
+
+        saldo(400);
+        assertTrue(JuegoBanco.puedeComprarTablero(app, VINTAGE));
+        assertTrue(JuegoBanco.comprarTablero(app, VINTAGE));
+        assertEquals("con el saldo justo queda en cero", 0, JuegoBanco.creditos(app));
+        assertTrue(JuegoBanco.tieneTablero(app, VINTAGE));
+        assertEquals("comprarlo lo deja puesto", VINTAGE, JuegoBanco.tablero(app));
+
+        saldo(5000);
+        assertFalse("no se compra dos veces", JuegoBanco.comprarTablero(app, VINTAGE));
+        assertFalse("el clasico no se vende", JuegoBanco.comprarTablero(app, CLASICO));
+        for (int raro : new int[]{-1, 3, 33}) assertFalse("ni uno que no existe", JuegoBanco.comprarTablero(app, raro));
+        assertEquals(5000, JuegoBanco.creditos(app));
+
+        assertTrue(JuegoBanco.comprarTablero(app, ZEN));
+        assertEquals(4400, JuegoBanco.creditos(app));
+        assertEquals(ZEN, JuegoBanco.tablero(app));
+        assertTrue("el otro se sigue teniendo", JuegoBanco.tieneTablero(app, VINTAGE));
+    }
+
+    @Test
+    public void seEligeCualquieraDeLosTablerosQueSeTienen() {
+        assertFalse("uno que no se tiene no se puede poner", JuegoBanco.ponerTablero(app, ZEN));
+        assertEquals(CLASICO, JuegoBanco.tablero(app));
+        assertFalse(prefs().contains("tablero"));
+        saldo(1000);
+        assertTrue(JuegoBanco.comprarTablero(app, ZEN));
+        assertTrue(JuegoBanco.ponerTablero(app, CLASICO));
+        assertEquals(CLASICO, JuegoBanco.tablero(app));
+        assertFalse(JuegoBanco.ponerTablero(app, VINTAGE));
+        assertEquals("y no cambia el que estaba", CLASICO, JuegoBanco.tablero(app));
+        assertTrue(JuegoBanco.ponerTablero(app, ZEN));
+        assertEquals(ZEN, JuegoBanco.tablero(app));
+    }
+
+    @Test
+    public void losTablerosEstropeadosSeLeenComoDeFabrica() {
+        prefs().edit().putString("tableros", "seis").putString("tablero", "zen").commit();
+        assertEquals(CLASICO, JuegoBanco.tablero(app));
+        assertFalse(JuegoBanco.tieneTablero(app, VINTAGE));
+        saldo(400);
+        assertTrue("y se puede seguir comprando", JuegoBanco.comprarTablero(app, VINTAGE));
+        assertEquals(VINTAGE, JuegoBanco.tablero(app));
+        for (int raro : new int[]{-1, 7, 8, 64, Integer.MIN_VALUE, Integer.MAX_VALUE}) {
+            JuegoBanco.borrarTodo(app);
+            prefs().edit().putInt("tableros", raro).putInt("tablero", ZEN).commit();
+            assertFalse(String.valueOf(raro), JuegoBanco.tieneTablero(app, VINTAGE));
+            assertFalse(JuegoBanco.tieneTablero(app, ZEN));
+            assertTrue(JuegoBanco.tieneTablero(app, CLASICO));
+            assertEquals(CLASICO, JuegoBanco.tablero(app));
+        }
+        // El elegido guardado no existe, o no se tiene
+        for (int raro : new int[]{-1, 3, 99}) {
+            prefs().edit().putInt("tableros", 6).putInt("tablero", raro).commit();
+            assertEquals(CLASICO, JuegoBanco.tablero(app));
+        }
+        prefs().edit().putInt("tableros", 2).putInt("tablero", ZEN).commit();
+        assertEquals(CLASICO, JuegoBanco.tablero(app));
+        prefs().edit().putInt("tablero", VINTAGE).commit();
+        assertEquals(VINTAGE, JuegoBanco.tablero(app));
+    }
+
+    @Test
+    public void comprarUnTableroNoTocaCartasNiMazoNiPartida() {
+        saldo(1000);
+        assertTrue(JuegoBanco.comprar(app, JuegoCarta.doble(4)));
+        assertNotNull(JuegoBanco.empezar(app, 25, new Random(1)));
+        String compradas = JuegoCarta.codigoLista(JuegoBanco.compradas(app)), mazo = JuegoCarta.codigoLista(JuegoBanco.mazo(app));
+        String partida = JuegoBanco.partidaEnCurso(app).guardar();
+        assertTrue(JuegoBanco.comprarTablero(app, ZEN));
+        assertEquals(1000 - 175 - 25 - 600, JuegoBanco.creditos(app));
+        assertEquals(compradas, JuegoCarta.codigoLista(JuegoBanco.compradas(app)));
+        assertEquals(mazo, JuegoCarta.codigoLista(JuegoBanco.mazo(app)));
+        assertEquals(partida, JuegoBanco.partidaEnCurso(app).guardar());
+        assertEquals(25, JuegoBanco.apuestaEnCurso(app));
+        JuegoBanco.borrarTodo(app);
+        assertFalse("borrarTodo tambien se lleva los tableros", JuegoBanco.tieneTablero(app, ZEN));
+        assertEquals(CLASICO, JuegoBanco.tablero(app));
+    }
 }

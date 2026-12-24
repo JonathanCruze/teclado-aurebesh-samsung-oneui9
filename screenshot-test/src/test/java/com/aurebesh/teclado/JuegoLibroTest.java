@@ -96,6 +96,8 @@ public class JuegoLibroTest {
                 g0 + g1 + 1, JuegoPartida.NADIE, h, r));
         if (zen) app.getSharedPreferences(JuegoBanco.ARCHIVO, 0).edit().remove("apuesta").putBoolean("libre", true).commit();
         JuegoBanco.ponerChill(app, zen);
+        // Con apuesta, el libro es del Vintage Board (el clasico lleva franjas: JuegoFranjasTest)
+        if (!zen) app.getSharedPreferences(JuegoBanco.ARCHIVO, 0).edit().putInt("tableros", 6).putInt("tablero", JuegoBanco.TABLERO_VINTAGE).commit();
         Prefs.get(app).edit().putString(Prefs.THEME, tema).putString(Prefs.HINT_MODE, "on").apply();
         abierta = Robolectric.buildActivity(MainActivity.class).setup();
         JuegoPantalla juego = JuegoVistaArnes.alJuego(abierta.get());

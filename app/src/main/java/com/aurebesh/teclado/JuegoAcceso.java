@@ -63,11 +63,11 @@ final class JuegoAcceso extends View {
     void enPanel(boolean si) {
         if (enPanel == si) return;
         enPanel = si;
-        cristal(si && !k.contraste ? k.calma ? k.panel : 0x00FFFFFF : suelto());
+        cristal(si && !k.contraste ? k.minimo ? k.panel : 0x00FFFFFF : suelto());
     }
 
-    /** El relleno de su cristal fuera de un panel: en calma, el mas leve, para que quede en un susurro. */
-    private int suelto() { return k.calma ? k.panel : k.cartaNeutra; }
+    /** El relleno de su cristal fuera de un panel: con lo minimo, el mas leve, para que quede en un susurro. */
+    private int suelto() { return k.minimo ? k.panel : k.botonNeutro; }
 
     boolean enPanel() { return enPanel; }
 
@@ -94,7 +94,7 @@ final class JuegoAcceso extends View {
     @Override
     protected void onDraw(Canvas cv) {
         float cx = getWidth() / 2f, cy = getHeight() / 2f, d = ui.dp;
-        int tinta = k.calma ? k.tenue : k.tintaCarta(JuegoCristal.NEUTRA);
+        int tinta = k.minimo ? k.tenue : k.sobreBoton;
         lleno.setColor(tinta);
         trazo.setColor(tinta);
         if (que == REGLAS) {

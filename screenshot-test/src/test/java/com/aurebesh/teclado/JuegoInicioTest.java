@@ -177,9 +177,11 @@ public class JuegoInicioTest {
             int recorrido = Math.max(0, sv.getChildAt(0).getHeight() - sv.getHeight());
             for (int i = 0; i < t.cartas.size(); i++) for (float parte : new float[]{0.3f, 0.6f, 0.85f}) {
                 JuegoCartaView carta = t.cartas.get(i);
-                // La pagina, desplazada (hasta donde da su recorrido) para que ese punto de la carta quede a la altura de «Comprar»
+                // La pagina, desplazada (hasta donde da su recorrido) para que ese punto de la carta quede a la altura de
+                // «Comprar» o, el de mas arriba de cada carta, por encima de la hoja, donde queda el velo
                 Rect r = JuegoMedidasArnes.enPantalla(carta);
-                int quiere = sv.getScrollY() + Math.round(r.top + r.height() * parte) - comprar.centerY();
+                int arriba = JuegoMedidasArnes.enPantalla(sv).top;
+                int quiere = sv.getScrollY() + Math.round(r.top + r.height() * parte) - (parte == 0.3f && hoja.top > arriba + 40 ? (arriba + hoja.top) / 2 : comprar.centerY());
                 sv.scrollTo(0, Math.max(0, Math.min(recorrido, quiere)));
                 JuegoVistaArnes.disponer(act);
                 r = JuegoMedidasArnes.enPantalla(carta);

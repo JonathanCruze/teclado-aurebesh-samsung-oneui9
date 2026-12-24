@@ -53,6 +53,8 @@ public class JuegoMesaArreglosTest {
     private ActivityController<MainActivity> abierta;
     private JuegoPantalla juego;
     private String tema = Themes.NOCHE.id;
+    /** El tablero de las partidas de la prueba; los paneles juntos de una pantalla grande (el libro) son del vintage. */
+    private int tablero = JuegoBanco.TABLERO_CLASICO;
 
     @Before
     public void setUp() {
@@ -73,6 +75,7 @@ public class JuegoMesaArreglosTest {
         Prefs.get(app).edit().clear().apply();
         Prefs.ui(app).edit().clear().apply();
         JuegoBanco.borrarTodo(app);
+        if (tablero != JuegoBanco.TABLERO_CLASICO) app.getSharedPreferences(JuegoBanco.ARCHIVO, 0).edit().putInt("tableros", 6).putInt("tablero", tablero).commit();
         JuegoPantalla.azarFijo = new Random(3);
     }
 
@@ -384,6 +387,7 @@ public class JuegoMesaArreglosTest {
      */
     @Test
     public void conLosPanelesJuntosLosAccesosALasReglasYAlSonidoSiguenAManoSinPisarNada() {
+        tablero = JuegoBanco.TABLERO_VINTAGE;
         int casos = 0, enElPanel = 0, juntoALaMano = 0;
         for (String pantalla : JUNTOS) for (float letra : new float[]{1f, 1.3f}) for (String idioma : IDIOMAS) for (int estado = MI_TURNO; estado <= SU_TURNO; estado++) {
             RuntimeEnvironment.setQualifiers(idioma + "-" + pantalla);
@@ -459,6 +463,12 @@ public class JuegoMesaArreglosTest {
      */
     @Test
     public void conLosPanelesJuntosElDibujoDeLosAccesosSeLeeEnLosOchoTemas() {
+        elDibujoDeLosAccesosSeLeeEnLosOchoTemas();               // con el clasico: en la pantalla grande, en las puntas del tanteo
+        tablero = JuegoBanco.TABLERO_VINTAGE;
+        elDibujoDeLosAccesosSeLeeEnLosOchoTemas();
+    }
+
+    private void elDibujoDeLosAccesosSeLeeEnLosOchoTemas() {
         double peor = 99;
         String donde = "";
         for (String pantalla : new String[]{"w750dp-h832dp-port-420dpi", "w914dp-h411dp-land-420dpi", "w360dp-h400dp-port-420dpi"}) for (Themes.Theme t : Themes.ALL) for (int estado : new int[]{MI_TURNO, SU_TURNO}) {
@@ -490,6 +500,7 @@ public class JuegoMesaArreglosTest {
     /** Con un toque de dedo: el sonido cambia y las reglas se abren y vuelven a la misma partida, en todas las pantallas de paneles juntos. */
     @Test
     public void conLosPanelesJuntosLosAccesosFuncionanConElDedo() {
+        tablero = JuegoBanco.TABLERO_VINTAGE;
         for (String pantalla : JUNTOS) {
             RuntimeEnvironment.setQualifiers("es-rMX-" + pantalla);
             JuegoMesa m = turnoDelJugador("10,8", "10,9", true);
@@ -514,6 +525,12 @@ public class JuegoMesaArreglosTest {
      */
     @Test
     public void conLaHojaDeSignoOElCartelLosAccesosNoAsomanAMedias() {
+        losAccesosNoAsomanAMedias();
+        tablero = JuegoBanco.TABLERO_VINTAGE;
+        losAccesosNoAsomanAMedias();
+    }
+
+    private void losAccesosNoAsomanAMedias() {
         List<String> pantallas = new ArrayList<>(java.util.Arrays.asList(JUNTOS));
         pantallas.add("w411dp-h914dp-port-420dpi");
         pantallas.add("w411dp-h960dp-port-420dpi");
@@ -562,7 +579,7 @@ public class JuegoMesaArreglosTest {
             casos++;
         }
         System.out.println("MEDIDA accesos con la hoja de signo o el cartel: " + casos + " casos; quitados mientras tanto en " + quitados + ", tapados enteros en " + tapados + ", enteros sobre el cartel en " + sobreElCartel);
-        assertTrue("en las tres pantallas grandes, con las dos letras, los dos accesos", sobreElCartel == 12);
+        assertEquals("en el libro, en las tres pantallas grandes, con las dos letras, los dos accesos; de frente no llega a ellos", tablero == JuegoBanco.TABLERO_VINTAGE ? 12 : 0, sobreElCartel);
         // Al cerrar la hoja vuelven
         RuntimeEnvironment.setQualifiers("es-rMX-w360dp-h400dp-port-420dpi");
         RuntimeEnvironment.setFontScale(1f);

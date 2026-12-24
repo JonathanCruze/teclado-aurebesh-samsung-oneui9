@@ -316,7 +316,7 @@ public class JuegoFotosTest {
             preparar(25);
             MainActivity a = abrir(tema);
             JuegoMesa mesa = mediaPartida(a);
-            assertTrue("los paneles, uno junto al otro", mesa.pareados());
+            assertTrue("la mesa de frente del tablero clasico", mesa.deFrente() && !mesa.pareados());
             JuegoVistaArnes.guardar(JuegoVistaArnes.foto(a), "13v_mesa_plegable_vertical_" + tema + ".png");
             mesa.cartas[2].performClick();
             JuegoVistaArnes.idle();

@@ -32,6 +32,10 @@ import android.view.animation.LinearInterpolator;
  * junto al otro: apaisado, un plegable, la tapa de uno de concha), la informacion va arriba y la rejilla debajo; y
  * si ademas es bajo, la informacion se queda en dos lineas con el contador a la derecha.
  *
+ * <p>Con el acabado minimo ({@link JuegoCristal#minimo}: el modo zen y el tablero Zensational) el panel ensena solo lo que
+ * hace falta: sin casillas, anillo ni destello, y el estado como un dibujo y su texto. Los comentarios de esta clase lo
+ * llaman "en calma", que es de donde viene; lo que de verdad es solo del modo zen mira {@link JuegoCristal#calma}.
+ *
  * <p>El liquido del cristal no tiene reloj propio: lo mueve el de la mesa ({@link #mover} y {@link #gota}).
  */
 final class JuegoTablero extends View {
@@ -62,7 +66,7 @@ final class JuegoTablero extends View {
     private final Paint lleno = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint trazo = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint texto = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-    private final RectF r = new RectF();
+    private final RectF r = new RectF(), otro = new RectF();
     private final float sp;
 
     private JuegoPartida p;
@@ -75,6 +79,10 @@ final class JuegoTablero extends View {
     private boolean compacto, mini, marcaArriba;
     private float pad, sep, sepX, sw, sh, xHuecos, yHuecos;    // sepX: la separacion entre columnas (la misma, salvo en una pagina del libro)
     private boolean libro;           // una de las dos paginas de una pantalla grande (ver libro())
+    private boolean franja;          // ancha y baja: una cabecera en linea y, debajo, las cartas en una sola fila (ver franja())
+    private boolean aUnLado;         // ... o, en una pantalla grande, la cabecera en columna a la izquierda y la fila a su derecha
+    private boolean enDosLineas;     // ... y, con poco alto y ancho de sobra, esa cabecera con la pastilla en la linea del nombre
+    private float sw9, sh9, sep9, xFila9, yFila9;    // ... y las casillas de esa fila cuando pasa a nueve
     private final RectF rInfo = new RectF();
     private float hNombre, hFilaB, hMarca, gi, dm, mw, mh, altoCifra;
 
@@ -82,6 +90,7 @@ final class JuegoTablero extends View {
     private final RectF rContador = new RectF(), rNombre = new RectF(), rMarca = new RectF(), rTurno = new RectF(), rDestello = new RectF();
     private final RectF[] rRonda = {new RectF(), new RectF(), new RectF()};
     private final RectF[] rDorso = {new RectF(), new RectF(), new RectF(), new RectF()};
+    private final RectF rVisor = new RectF(), rEscala = new RectF();       // con el acabado retro, el visor del total y su escala (vacia si no cabe)
     private boolean hayDorsos, hayTurno, hayMarca, hayDestello;
     private float altoAhora, tamAyuda, xAyuda, yAyuda, altoNombre;
     private java.util.List<Glyphs.Token> nombreLetras = JuegoCristal.letras("");   // el nombre, letra a letra, para escribirlo en Aurebesh
@@ -143,6 +152,7 @@ final class JuegoTablero extends View {
         ultimo = p.total(jugador);
         ganadasVistas = p.rondasGanadas(jugador);
         subir(true);
+        estrechar(true);
         invalidate();
     }
 
@@ -168,7 +178,8 @@ final class JuegoTablero extends View {
         boolean pierde = this.marcaTipo == PASADO || this.marcaTipo == PIERDE;
         anilloColor = ganador ? k.bien : pierde ? k.mal : activo ? k.acentoTrazo : 0;
         anilloGrosor = (ganador ? 3.5f : 2.5f) * ui.dp;
-        if (k.calma) {
+        if (k.retro != null) anilloColor = ganador ? k.retro.filoBien : pierde ? k.retro.filoMal : activo ? k.retro.filoTurno : 0;
+        if (k.minimo) {
             // En calma no hay anillo: ni el rojo de perder ni el dorado de ganar. Quien tiene el turno o gana la ronda
             // recibe un resplandor, que se enciende y se apaga despacio; de quien pierde, solo se retira la luz
             anilloColor = 0;
@@ -178,6 +189,7 @@ final class JuegoTablero extends View {
             subir(false);
         }
         vidrio.anillo(anilloColor, anilloGrosor);
+        estrechar(false);
         if (anim == null && p != null) ultimo = p.total(jugador);
         if (p != null) {
             int ganadas = p.rondasGanadas(jugador);
@@ -265,6 +277,7 @@ final class JuegoTablero extends View {
     void llegada(boolean deLaMano) {
         if (anim != null) anim.cancel();
         if (p == null) return;
+        estrechar(false);
         int total = p.total(jugador);
         if (p.enMesa(jugador) == 0 || !JuegoUi.animaciones() || !isAttachedToWindow()) {
             llega = -1;
@@ -280,7 +293,7 @@ final class JuegoTablero extends View {
         fuerte = total >= JuegoPartida.OBJETIVO;
         t = 0f;
         final ValueAnimator a = ValueAnimator.ofFloat(0f, 1f);
-        a.setDuration(k.calma ? LLEGA_CALMA_MS : fuerte ? 460 : 340);
+        a.setDuration(k.minimo ? LLEGA_CALMA_MS : fuerte ? 460 : 340);
         a.setInterpolator(new LinearInterpolator());
         a.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override public void onAnimationUpdate(ValueAnimator v) {
@@ -400,6 +413,67 @@ final class JuegoTablero extends View {
 
     boolean libro() { return libro; }
 
+    /**
+     * Con true, el panel es una franja a todo el ancho: arriba, en una linea, el contador a
+     * la izquierda y, a la derecha, el nombre con la pastilla de estado debajo; y a todo el ancho, las cartas en una
+     * fila segun llegan. En una pantalla grande sin alto para eso (un plegable desplegado), el nombre, el contador y la
+     * pastilla van en columna a la izquierda y la fila, a su derecha. La fila ensena {@link #FILA} casillas grandes mientras las cartas quepan en ellas (casi todas
+     * las rondas) y las nueve de la mesa en cuanto llega la septima (ver {@link #estrechar}).
+     */
+    void franja(boolean si) {
+        if (franja == si) return;
+        franja = si;
+        if (getWidth() > 0) calcular(getWidth(), getHeight());
+        invalidate();
+    }
+
+    boolean franja() { return franja; }
+
+    /** Lo que tarda la fila de una franja en pasar de seis casillas a nueve, y al reves, en ms. */
+    static final long FILA_MS = 200;
+    // Como esta esa fila: 0 con las seis casillas grandes, 1 con las nueve. Lleva su propio reloj, aparte del de la
+    // carta que llega: si la octava cae antes de que la fila acabe de estrecharse, el cambio sigue donde iba
+    private float nueve;
+    private float nueveHasta;
+    private ValueAnimator animFila;
+
+    /** La fila se estrecha a nueve casillas al llegar la septima carta y vuelve a las seis con la ronda siguiente. */
+    private void estrechar(boolean conPrisa) {
+        final float hasta = p != null && p.enMesa(jugador) > FILA ? 1f : 0f;
+        if (hasta == nueveHasta && !conPrisa) return;
+        nueveHasta = hasta;
+        if (animFila != null) animFila.cancel();
+        animFila = null;
+        if (conPrisa || !franja || !JuegoUi.animaciones() || !isAttachedToWindow()) {
+            nueve = hasta;
+            return;
+        }
+        final float desdeAqui = nueve;
+        final ValueAnimator a = ValueAnimator.ofFloat(0f, 1f);
+        a.setDuration(FILA_MS);
+        a.setInterpolator(new LinearInterpolator());
+        a.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override public void onAnimationUpdate(ValueAnimator v) {
+                float f = (Float) v.getAnimatedValue();
+                nueve = desdeAqui + (hasta - desdeAqui) * f * f * (3f - 2f * f);
+                invalidate();
+            }
+        });
+        a.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator v) {
+                if (animFila != a) return;
+                animFila = null;
+                nueve = hasta;
+                invalidate();
+            }
+        });
+        animFila = a;
+        a.start();
+    }
+
+    /** True mientras la fila de una franja pasa de seis casillas a nueve o al reves (nunca, con las animaciones del sistema apagadas). */
+    boolean estrechando() { return animFila != null; }
+
     void conRondas(boolean si) {
         if (conRondas == si) return;
         conRondas = si;
@@ -408,7 +482,7 @@ final class JuegoTablero extends View {
     }
 
     /** En calma, con el tanteo a la vista (que ya lleva los dos nombres), el panel no repite el suyo. */
-    private boolean sinNombre() { return k.calma && !conRondas; }
+    private boolean sinNombre() { return k.minimo && !conRondas; }
 
     /**
      * En calma la rejilla no se ve: solo sus cartas. Y para que no se queden arriba, sobre un hueco, las filas que
@@ -416,7 +490,7 @@ final class JuegoTablero extends View {
      * demas suben con ella, despacio.
      */
     private float baja() {
-        if (!k.calma || p == null) return 0f;
+        if (!k.minimo || p == null) return 0f;
         if (libro && compacto) return bajaPagina();
         int n = p.enMesa(jugador);
         float filas = filas(n);
@@ -431,7 +505,7 @@ final class JuegoTablero extends View {
      * con siete cartas o mas (que piden la tercera fila) sube a su sitio, despacio; y suben las dos paginas a la vez,
      * aunque la tercera fila sea de una, para que los dos totales se comparen siempre a la misma altura.
      */
-    private float bajaPagina() { return k.calma && libro && compacto ? (1f - subida) * (sh + sep) / 2f : 0f; }
+    private float bajaPagina() { return k.minimo && libro && compacto ? (1f - subida) * (sh + sep) / 2f : 0f; }
 
     // Lo que ha subido ese bloque: 0 en el medio de la pagina, 1 arriba, con sitio para las tres filas
     private float subida;
@@ -439,7 +513,7 @@ final class JuegoTablero extends View {
     private ValueAnimator animSubida;
 
     private void subir(boolean conPrisa) {
-        if (!k.calma || p == null) return;
+        if (!k.minimo || p == null) return;
         final float hasta = Math.max(filas(p.enMesa(JuegoPartida.HUMANO)), filas(p.enMesa(JuegoPartida.RIVAL))) >= LADO ? 1f : 0f;
         if (hasta == subidaHasta && !conPrisa) return;
         subidaHasta = hasta;
@@ -546,14 +620,13 @@ final class JuegoTablero extends View {
     /** True mientras una carta esta llegando y el contador cuenta (nunca, con las animaciones del sistema apagadas). */
     boolean animando() { return anim != null; }
 
-    /** Cuantos huecos tiene la rejilla de cartas. */
-    int huecos() { return JuegoPartida.MESA_MAX; }
+    /** Cuantos huecos ensena ahora: los nueve de la rejilla o, en franja, los de su fila. */
+    int huecos() { return franja && (p == null || p.enMesa(jugador) <= FILA) ? FILA : JuegoPartida.MESA_MAX; }
 
     /** El rectangulo del hueco i de la rejilla (de izquierda a derecha y de arriba abajo) con la ultima medida, en px de la vista. */
     RectF rectHueco(int i) {
         RectF out = new RectF();
-        float x = xHuecos + (i % LADO) * (sw + sepX), y = yHuecos + baja() + (i / LADO) * (sh + sep);
-        out.set(x, y, x + sw, y + sh);
+        ponerHueco(i, huecos(), out);
         return out;
     }
 
@@ -561,6 +634,18 @@ final class JuegoTablero extends View {
     RectF rectContador() {
         colocar();
         return new RectF(rContador);
+    }
+
+    /** Con el acabado retro, el visor del total; null con los demas. */
+    RectF rectVisor() {
+        colocar();
+        return k.retro == null ? null : new RectF(rVisor);
+    }
+
+    /** ... y su escala, vacia donde no cabe. */
+    RectF rectEscala() {
+        colocar();
+        return new RectF(rEscala);
     }
 
     /** La mitad de informacion del panel: donde van el nombre, las marcas, el contador y la marca escrita. */
@@ -628,6 +713,7 @@ final class JuegoTablero extends View {
         if (animMarca != null) animMarca.cancel();
         if (animLuz != null) animLuz.cancel();
         if (animSubida != null) animSubida.cancel();
+        if (animFila != null) animFila.cancel();
         mover(false);
         super.onDetachedFromWindow();
     }
@@ -785,9 +871,128 @@ final class JuegoTablero extends View {
         if (pide > sitio && pide > 0) altoCifra *= sitio / pide;
     }
 
+    /** Una franja: las casillas de su fila mientras las cartas quepan en ellas, y el alto de una carta entre su ancho. */
+    static final int FILA = 6;
+    private static final float FILA_ALTA = 1.5f, FILA_BAJA = 1.25f, FILA9_ALTA = 1.6f;
+
+    /** Desde que ancho, en dp, una franja es la de una pantalla grande; y el alto que alli pide su cabecera encima de la fila. */
+    private static final int FRANJA_GRANDE_DP = 520, CABECERA_GRANDE_DP = 92;
+    /** El alto de una carta entre su ancho: lo menos con la cabecera grande encima, y lo mas con la cabecera a un lado. */
+    private static final float FILA_GRANDE_BAJA = 1.35f, FILA_LADO_ALTA = 1.45f;
+
+    /** El ancho de una de las seis casillas en una franja de ese ancho con la cabecera encima, en px. */
+    private static float casillaDeFila(float w, float d) { return (w - 2 * 14 * d - (FILA - 1) * 6 * d) / FILA; }
+
+    /** El alto, en px y sin su sombra, al que una franja de ese ancho ensena todo a su tamano mayor. */
+    int altoFranja(int w) {
+        float d = ui.dp;
+        return Math.round(casillaDeFila(w, d) * FILA_ALTA + (2 * 14 + 18 + (w >= FRANJA_GRANDE_DP * d ? CABECERA_GRANDE_DP : 70)) * d);
+    }
+
+    /** True si una franja de ese tamano (sin su sombra) lleva la cabecera encima de la fila: siempre en un telefono, y en una pantalla grande si hay alto para cartas grandes. */
+    boolean cabeceraEncima(float w, float h) {
+        float d = ui.dp;
+        return w < FRANJA_GRANDE_DP * d || h >= casillaDeFila(w, d) * FILA_GRANDE_BAJA + (2 * 14 + 18 + CABECERA_GRANDE_DP) * d;
+    }
+
+    /** Lo mas alta que gana en ser una franja de ese ancho con la cabecera a un lado, en px y sin su sombra: con mas, el alto quedaria vacio. */
+    int altoFranjaALado(int w) {
+        float d = ui.dp;
+        return Math.round((((w / 2f - 16 * d) + 4 * d) / (FILA - 2) - 8 * d) * FILA_LADO_ALTA + 72 * d);
+    }
+
+    /**
+     * Una franja con la cabecera en columna a la izquierda (nombre, contador y pastilla) y la fila a su derecha,
+     * centrada en el alto. El centro del panel, por donde se dobla un plegable, cae siempre entre dos cartas: a su
+     * derecha van cuatro de las seis casillas (o seis de las nueve) y las demas a su izquierda. En una ventana ancha y
+     * baja, en cambio, las cartas se juntan a la derecha y la cabecera, mas ancha, pone la pastilla en la linea del
+     * nombre: asi el contador no paga el poco alto.
+     */
+    private void calcularFranjaALado(float w, float h) {
+        float d = ui.dp;
+        pad = 16 * d;
+        sep = 8 * d;
+        float aire = Math.max(11 * d, Math.min(16 * d, h * 0.09f)), centro = w / 2f, mitad = w - pad - centro;
+        int der = FILA - 2, der9 = JuegoPartida.MESA_MAX - 3;
+        float paso = (mitad + sep / 2f) / der;
+        sw = paso - sep;
+        sh = Math.min(h - 2 * aire, sw * FILA_LADO_ALTA);
+        if (sh * JuegoUi.PROPORCION < sw) {
+            // Falta alto: la carta encoge con su proporcion y la fila sigue acabando a ras del relleno
+            sw = sh * JuegoUi.PROPORCION;
+            paso = (mitad - sw / 2f) / (der - 0.5f);
+        }
+        sepX = paso - sw;
+        xHuecos = centro + sepX / 2f - 2 * paso;
+        yHuecos = (h - sh) / 2f;
+        enDosLineas = sepX > 14 * d && w - 2 * pad - FILA * sw - (FILA - 1) * 14 * d >= 230 * d;
+        if (enDosLineas) {
+            sepX = 14 * d;
+            xHuecos = w - pad - FILA * sw - (FILA - 1) * sepX;
+        }
+        sep9 = 6 * d;
+        float paso9 = (mitad + sep9 / 2f) / der9;
+        sw9 = paso9 - sep9;
+        sh9 = Math.min(sh, sw9 * FILA_LADO_ALTA);
+        xFila9 = Math.max(centro + sep9 / 2f - 3 * paso9, enDosLineas ? xHuecos : 0f);
+        if (enDosLineas) {
+            sw9 = (w - pad - xFila9 - (JuegoPartida.MESA_MAX - 1) * sep9) / JuegoPartida.MESA_MAX;
+            sh9 = Math.min(sh, sw9 * FILA_LADO_ALTA);
+        }
+        yFila9 = (h - sh9) / 2f;
+        rInfo.set(pad, aire, Math.min(xHuecos, xFila9) - 12 * d, h - aire);
+        float alt = rInfo.height();
+        gi = Math.max(5 * d, Math.min(12 * d, alt * 0.075f));
+        hNombre = Math.max(18 * d, Math.min(23 * d, alt * 0.15f));
+        hMarca = Math.max(26 * d, Math.min(34 * d, alt * 0.21f));
+        hFilaB = dm = mw = mh = 0f;
+        altoCifra = Math.min((enDosLineas ? alt - hMarca - gi : alt - hNombre - hMarca - 2 * gi) * 0.96f, 92 * d);
+        float sitio = anchoContador(rInfo.width()), pide = Math.max(k.anchoNumero("20", altoCifra), k.anchoNumero("18", altoCifra));
+        if (pide > sitio && pide > 0) altoCifra *= sitio / pide;
+    }
+
+    /** La geometria de una franja (ver {@link #franja}). */
+    private void calcularFranja(float w, float h) {
+        float d = ui.dp;
+        boolean grande = w >= FRANJA_GRANDE_DP * d;
+        compacto = mini = marcaArriba = false;
+        aUnLado = !cabeceraEncima(w, h);
+        if (aUnLado) {
+            calcularFranjaALado(w, h);
+            return;
+        }
+        pad = Math.max(9 * d, Math.min(14 * d, h * 0.07f));
+        sep = 6 * d;
+        gi = Math.max(8 * d, Math.min(18 * d, h * 0.085f));               // de la cabecera a la fila
+        float util = h - 2 * pad - gi;
+        // Las cartas, a todo el ancho; con poco alto encogen para que el contador siga mandando, y el aire se reparte entre ellas
+        sw = Math.max(8 * d, (w - 2 * pad - (FILA - 1) * sep) / FILA);
+        sh = Math.min(sw * FILA_ALTA, grande ? util - CABECERA_GRANDE_DP * d : util * 0.57f);
+        sw = Math.min(sw, sh / FILA_BAJA);
+        sepX = (w - 2 * pad - FILA * sw) / (FILA - 1);
+        xHuecos = xFila9 = pad;
+        yHuecos = h - pad - sh;
+        sep9 = 4 * d;
+        sw9 = (w - 2 * pad - (JuegoPartida.MESA_MAX - 1) * sep9) / JuegoPartida.MESA_MAX;
+        sh9 = Math.min(sh, sw9 * FILA9_ALTA);
+        yFila9 = yHuecos + (sh - sh9) / 2f;
+        rInfo.set(pad + 2 * d, pad, w - pad - 2 * d, yHuecos - gi);
+        float cab = rInfo.height();
+        hNombre = Math.max(16 * d, Math.min(20 * d, cab * 0.32f));
+        hMarca = Math.max(24 * d, Math.min(34 * d, cab * 0.50f));
+        hFilaB = dm = mw = mh = 0f;
+        altoCifra = cab - 2 * d;
+        float sitio = anchoContador(rInfo.width()), pide = Math.max(k.anchoNumero("20", altoCifra), k.anchoNumero("18", altoCifra));
+        if (pide > sitio && pide > 0) altoCifra *= sitio / pide;
+    }
+
     private void calcular(float w, float alto) {
         float d = ui.dp;
         float h = alto - ui.sombraPx;
+        if (franja) {
+            calcularFranja(w, h);
+            return;
+        }
         if (libro) {
             calcularLibro(w, h);
             return;
@@ -806,7 +1011,7 @@ final class JuegoTablero extends View {
             if (espejo()) {
                 // El panel del jugador va en espejo del del oponente: su rejilla pegada a la izquierda y la informacion a la derecha
                 xHuecos = pad;
-                rInfo.set(xHuecos + rejilla + pad + (k.calma ? 2 + CORRE_CALMA_DP : 2) * d, pad, w - pad, h - pad);
+                rInfo.set(xHuecos + rejilla + pad + (k.minimo ? 2 + CORRE_CALMA_DP : 2) * d, pad, w - pad, h - pad);
             } else {
                 xHuecos = w - pad - rejilla;
                 rInfo.set(pad + 2 * d, pad, xHuecos - pad, h - pad);
@@ -819,7 +1024,7 @@ final class JuegoTablero extends View {
             sh = Math.max(sw, Math.min((h - 2 * pad - cabecera(h) - LADO * sep) / LADO, sw * 1.45f));
             float rejilla = LADO * sh + (LADO - 1) * sep;
             xHuecos = (w - (LADO * sw + (LADO - 1) * sep)) / 2f;
-            if (k.calma) xHuecos = pad + 2 * d;          // sin casillas a la vista, las cartas empiezan donde empieza todo lo demas
+            if (k.minimo) xHuecos = pad + 2 * d;          // sin casillas a la vista, las cartas empiezan donde empieza todo lo demas
             yHuecos = h - pad - rejilla;
             rInfo.set(pad + 2 * d, pad, w - pad - 2 * d, yHuecos - sep);
         }
@@ -834,7 +1039,7 @@ final class JuegoTablero extends View {
             gi = 4 * d;
             hNombre = Math.min(22 * d, (alt - gi) * 0.44f);
             hFilaB = alt - hNombre - gi;
-            dm = k.calma ? 10 * d : Math.max(10 * d, Math.min(14 * d, hFilaB * 0.5f));
+            dm = k.minimo ? 10 * d : Math.max(10 * d, Math.min(14 * d, hFilaB * 0.5f));
             mw = 11 * d;
             hMarca = Math.min(hNombre, 24 * d);
             altoCifra = Math.min(hFilaB * 0.82f, 30 * d);
@@ -869,10 +1074,12 @@ final class JuegoTablero extends View {
     private float anchoContador(float anc) {
         float d = ui.dp;
         if (mini) return anc * 0.52f;
+        if (franja && aUnLado) return anc * 0.80f;                  // a su derecha, su cifra de ayuda y, encima, el destello
+        if (franja) return anc * 0.47f;                             // a su derecha, su cifra de ayuda, el nombre y la pastilla
         if (libro && compacto) return anc * 0.38f;                  // a su derecha, la mano del oponente
         if (libro) return anc - 28 * d;                             // los dos totales, siempre del mismo tamano
         if (compacto) return anc * (marcaArriba ? 0.6f : 0.44f);
-        return anc - (k.calma ? jugador == JuegoPartida.HUMANO ? 28 - CORRE_CALMA_DP : 28 : 28) * d;                             // a su derecha, el destello
+        return anc - (k.minimo ? jugador == JuegoPartida.HUMANO ? 28 - CORRE_CALMA_DP : 28 : 28) * d;                             // a su derecha, el destello
     }
 
     @Override
@@ -901,9 +1108,9 @@ final class JuegoTablero extends View {
 
     /** El ancho que pide la pastilla de ese estado: su dibujo, su texto (en negrita) y su relleno. */
     private float anchoPastilla(String s, float alto, int tipo) {
-        texto.setTypeface(k.calma ? ui.medio : k.negrita);
+        texto.setTypeface(k.minimo ? ui.medio : k.negrita);
         texto.setTextSize(tamPastilla(alto));
-        if (k.calma) return texto.measureText(s) + ladoIcono(alto) + huecoIcono(alto) + 1f;   // sin relleno: solo su dibujo y su texto
+        if (k.minimo) return texto.measureText(s) + ladoIcono(alto) + huecoIcono(alto) + 1f;   // sin relleno: solo su dibujo y su texto
         return texto.measureText(s) + ladoIcono(alto) + huecoIcono(alto) + alto * 0.84f;
     }
 
@@ -926,8 +1133,8 @@ final class JuegoTablero extends View {
         String pTexto = hayMarca ? marca : turno;
         int pTipo = hayMarca ? marcaTipo : TURNO;
         // En calma, una sola cosa dicha por panel; en una pagina del libro, una sola pastilla: el turno lo sigue diciendo el anillo
-        if (turnoEnMarca || (k.calma && hayMarca) || (libro && compacto)) hayTurno = false;
-        hayDestello = delante && !k.calma;               // en calma basta con los totales
+        if (turnoEnMarca || (k.minimo && hayMarca) || (libro && compacto)) hayTurno = false;
+        hayDestello = delante && !k.minimo;               // con lo minimo basta con los totales
 
         // --- El contador: a su tamano o, si el total no cabe (tres cifras, un negativo), encogido
         float a = altoCifra;
@@ -943,6 +1150,10 @@ final class JuegoTablero extends View {
         float cyA = rInfo.top + hNombre / 2f + bajaPagina();
         float cyB = mini ? rInfo.bottom - hFilaB / 2f : rInfo.top + hNombre + gi + hFilaB / 2f;
 
+        if (franja) {
+            colocarFranja(a, anchoCifra, radio, hayPastilla ? pTexto : null, pTipo);
+            return;
+        }
         if (mini) {
             // Dos lineas: nombre y pastilla; marcas a la izquierda y contador a la derecha
             tamAyuda = ayuda ? Math.max(10f * d, a * 0.36f) : 0f;
@@ -989,7 +1200,7 @@ final class JuegoTablero extends View {
             float y = (arriba + abajo - bloque) / 2f;
             // En una pagina ancha del libro, entre las rondas y el total cabe siempre la mano del oponente (y en la del
             // jugador el total va a la misma altura)
-            if (libro && !k.calma) y = Math.max(y, arriba + mh + gi);
+            if (libro && !k.minimo) y = Math.max(y, arriba + mh + gi);
             rContador.set(x0, y, x0 + anchoCifra, y + a);
             xAyuda = x0 + 1 * d;
             yAyuda = y + bloque;
@@ -1006,7 +1217,7 @@ final class JuegoTablero extends View {
                 rDestello.offset(0f, sube);
                 yAyuda += sube;
                 if (hayPastilla) rMarca.offsetTo(x0, Math.min(rInfo.bottom - rMarca.height(), yAyuda + 8 * d));
-            } else if (k.calma) {
+            } else if (k.minimo) {
                 // Una pagina del libro mas ancha que alta: aqui el nombre y las rondas no los dice nadie mas. En vez de
                 // repartidos de arriba abajo, van juntos: el nombre y las rondas sobre el contador y el estado debajo
                 float sube = Math.max(0f, rContador.top - 2 * gi - hFilaB - hNombre - rInfo.top - gi);
@@ -1015,6 +1226,8 @@ final class JuegoTablero extends View {
                 if (hayPastilla) rMarca.offsetTo(x0, Math.min(rInfo.bottom - rMarca.height(), yAyuda + 8 * d));
             }
         }
+
+        if (k.retro != null) colocarVisor(ayuda);
 
         // --- Fila del nombre: a su derecha, la senal de turno (en un panel estrecho, la marca escrita, que tiene preferencia)
         float altoN = Math.min(13f * d, hNombre * 0.60f);                  // alto de letra del nombre, que va en Aurebesh
@@ -1093,7 +1306,7 @@ final class JuegoTablero extends View {
                 hayDorsos = true;
                 for (int i = 0, van = 0; i < rDorso.length; i++) {
                     // En calma las que le quedan van juntas: las gastadas no dejan hueco
-                    if (k.calma) {
+                    if (k.minimo) {
                         float xv = (conRondas ? tope - manoW : x0) + van * (anchoM + mg);
                         rDorso[i].set(xv, cyB - altoM / 2f, xv + anchoM, cyB + altoM / 2f);
                         if (p == null || !p.usada(jugador, i)) van++;
@@ -1105,6 +1318,54 @@ final class JuegoTablero extends View {
                 }
             }
         }
+    }
+
+    /**
+     * La cabecera de una franja: a la izquierda el contador, con su cifra de ayuda a la derecha y, encima de ella, el
+     * destello; a la derecha, el nombre arriba y la pastilla de estado debajo ({@code dice}: su texto, o null). Con la
+     * cabecera a un lado de la fila, las tres cosas en columna: el nombre, el contador y la pastilla.
+     */
+    private void colocarFranja(float a, float anchoCifra, float radio, String dice, int tipo) {
+        float d = ui.dp, x0 = rInfo.left, x1 = rInfo.right, cy = !aUnLado ? rInfo.centerY()
+                : enDosLineas ? rInfo.bottom - a / 2f : (rInfo.top + hNombre + rInfo.bottom - hMarca) / 2f;
+        String total = String.valueOf(p == null ? 0 : p.total(jugador));
+        rContador.set(x0, cy - a / 2f, x0 + anchoCifra, cy + a / 2f);
+        tamAyuda = ui.ayuda() ? Math.max(12f * d, Math.min(20f * d, a * 0.28f)) : 0f;
+        xAyuda = rContador.right + 7 * d;
+        yAyuda = rContador.bottom;
+        rDestello.set(xAyuda, rContador.top, xAyuda + 2 * radio, rContador.top + 2 * radio);
+        // Las rondas y la mano boca abajo del oponente las ensena la mesa, fuera
+        for (int i = 0; i < rRonda.length; i++) rRonda[i].set(x0, cy, x0, cy);
+        hayDorsos = false;
+        if (aUnLado) {
+            float anchoP = dice == null ? 0f : Math.min(anchoPastilla(dice, hMarca, tipo), rInfo.width()), sitioN = rInfo.width(), yN = rInfo.top + hNombre / 2f;
+            if (enDosLineas) {
+                rMarca.set(x1 - anchoP, rInfo.top, x1, rInfo.top + hMarca);
+                sitioN = Math.max(0f, sitioN - anchoP - 10 * d);
+                yN = rInfo.top + hMarca / 2f;
+            } else rMarca.set(x0, rInfo.bottom - hMarca, x0 + anchoP, rInfo.bottom);
+            float altoN = Math.min(14f * d, hNombre * 0.66f), anchoN = k.anchoLetras(nombreLetras, altoN);
+            if (anchoN > sitioN && anchoN > 0f) {
+                altoN *= sitioN / anchoN;
+                anchoN = sitioN;
+            }
+            altoNombre = altoN;
+            rNombre.set(x0, yN - altoN * 0.62f, x0 + anchoN, yN + altoN * 0.62f);
+            return;
+        }
+        float x = xAyuda + Math.max(2 * radio, tamAyuda > 0f ? anchoTexto(total, tamAyuda) : 0f) + 10 * d, sitio = Math.max(0f, x1 - x);
+        if (dice != null) {
+            float ancho = Math.min(anchoPastilla(dice, hMarca, tipo), sitio);
+            rMarca.set(x1 - ancho, rInfo.bottom - hMarca, x1, rInfo.bottom);
+        }
+        float altoN = Math.min(Math.min(13f * d, hNombre * 0.66f), (rInfo.height() - hMarca - 5 * d) / 1.24f), anchoN = k.anchoLetras(nombreLetras, altoN);
+        if (anchoN > sitio && anchoN > 0f) {
+            altoN *= sitio / anchoN;
+            anchoN = sitio;
+        }
+        altoNombre = altoN;
+        float yN = rInfo.top + altoN * 0.62f + 1 * d;
+        rNombre.set(x1 - anchoN, yN - altoN * 0.62f, x1, yN + altoN * 0.62f);
     }
 
     /** Lo que ocupan, en una pagina del libro, las tres marcas de rondas con el aire que las separa del nombre. */
@@ -1128,7 +1389,7 @@ final class JuegoTablero extends View {
         float g = 6 * d, n = rDorso.length;
         float cw = Math.min(mw, (rInfo.width() - cifra - 14 * d - (n - 1) * g) / n), ch = cw / JuegoUi.PROPORCION;
         // En calma las gastadas no dejan hueco: las que le quedan van juntas, contra el borde
-        boolean juntas = k.calma && p != null;
+        boolean juntas = k.minimo && p != null;
         float quedan = juntas ? p.enMano(jugador) : n;
         float xd = rInfo.right - quedan * cw - (quedan - 1) * g, y = rInfo.bottom + bajaPagina() - ch;
         for (int i = 0; i < n; i++) {
@@ -1151,7 +1412,7 @@ final class JuegoTablero extends View {
         hayDorsos = rival;
         if (!rival) return;
         float y = cyB + dm / 2f + gi, ch = mh;
-        if (k.calma) {
+        if (k.minimo) {
             y = yAyuda + 8 * d + hMarca + 12 * d;
             ch = Math.max(24 * d, Math.min(ch, rInfo.bottom - y));      // con poco alto, algo menor
         }
@@ -1159,7 +1420,7 @@ final class JuegoTablero extends View {
         x = rInfo.left;
         for (int i = 0; i < rDorso.length; i++) {
             rDorso[i].set(x, y, x + cw, y + ch);
-            if (!k.calma || p == null || !p.usada(jugador, i)) x += cw + 8 * d;      // en calma las gastadas no dejan hueco
+            if (!k.minimo || p == null || !p.usada(jugador, i)) x += cw + 8 * d;      // con lo minimo las gastadas no dejan hueco
         }
     }
 
@@ -1169,7 +1430,7 @@ final class JuegoTablero extends View {
     protected void onDraw(Canvas cv) {
         if (p == null || sw <= 0) return;
         // Con el liquido parado, o mientras algo se anima (una carta que llega, una marca que se gana), se pinta directamente
-        if (!moviendo || anim != null || gesto != null || animMarca != null || getWidth() <= 0 || getHeight() <= 0) {
+        if (!moviendo || anim != null || gesto != null || animMarca != null || animFila != null || getWidth() <= 0 || getHeight() <= 0) {
             contenido(cv);
             return;
         }
@@ -1200,12 +1461,16 @@ final class JuegoTablero extends View {
         colocar();
 
         // --- El velo de quien no tiene el turno: oscurece el cristal del panel; lo escrito encima se sigue leyendo
-        if (k.calma) {
+        if (k.minimo) {
             // En calma, la luz pasa de un panel al otro: al que la tiene, su resplandor; al otro, el velo
             r.set(0f, 0f, w, getHeight() - vidrio.sombraPx());
             int a = Math.round((k.veloPanel >>> 24) * (1f - luzPanel));
             if (a > 0) k.velar(cv, r, ui.px(20), AppPalette.alpha(k.veloPanel, a));
             k.resplandor(cv, r, ui.px(20), luzPanel);
+        } else if (k.retro != null) {
+            r.set(0f, 0f, w, getHeight() - vidrio.sombraPx());
+            if (oscurecido()) k.retro.penumbra(cv, r, k.veloPanel);
+            if (oscurecido() && anilloColor != 0) k.retro.filo(cv, r, anilloColor, anilloGrosor);
         } else if (oscurecido()) {
             r.set(0f, 0f, w, getHeight() - vidrio.sombraPx());
             k.velar(cv, r, ui.px(20), k.veloPanel);
@@ -1220,16 +1485,21 @@ final class JuegoTablero extends View {
         int tTenue = k.tenue, tTrazo = k.acentoTrazo;
 
         // --- Nombre y senal de turno
-        if (!sinNombre()) k.letras(cv, nombreLetras, rNombre.left, rNombre.centerY(), altoNombre, (activo || ganador) && !k.calma ? tTinta : tTenue);
+        if (!sinNombre()) k.letras(cv, nombreLetras, rNombre.left, rNombre.centerY(), altoNombre, (activo || ganador) && !k.minimo ? tTinta : tTenue);
         if (hayTurno) pastilla(cv, rTurno, turno, TURNO);
 
         // --- Las tres marcas de rondas: rellenas las ganadas; la recien ganada, con su gesto
         int ganadas = p.rondasGanadas(jugador);
         for (int i = 0; conRondas && !sinFila && i < rRonda.length; i++) {
             float cx = rRonda[i].centerX(), cy = rRonda[i].centerY(), radio = dm / 2f;
+            if (k.retro != null) {
+                boolean nueva = i == marcaNueva && tGesto < 1f;
+                k.retro.lampara(cv, cx, cy, radio, i < ganadas, tTenue, nueva ? 0.35f + 0.65f * suave(Math.min(1f, tGesto * 1.6f)) + 0.32f * (float) Math.sin(Math.PI * Math.min(1f, tGesto * 1.25f)) : 1f);
+                continue;
+            }
             if (i < ganadas) {
                 float bote = 1f;
-                if (i == marcaNueva && tGesto < 1f && !k.calma) {
+                if (i == marcaNueva && tGesto < 1f && !k.minimo) {
                     // Crece desde pequena, se pasa un poco y asienta; a la vez un aro se abre y se desvanece
                     float e = suave(Math.min(1f, tGesto * 1.6f));
                     bote = 0.35f + 0.65f * e + 0.32f * (float) Math.sin(Math.PI * Math.min(1f, tGesto * 1.25f));
@@ -1251,7 +1521,7 @@ final class JuegoTablero extends View {
         if (hayDorsos) {
             for (int i = 0; i < rDorso.length; i++) {
                 if (p.usada(jugador, i)) {
-                    if (!k.calma) k.hueco(cv, rDorso[i]);
+                    if (!k.minimo) k.hueco(cv, rDorso[i]);
                 } else k.dorso(cv, rDorso[i]);
             }
         }
@@ -1259,7 +1529,7 @@ final class JuegoTablero extends View {
         // --- La pastilla de estado: plantado, 20, pasado, gana o pierde; si no hay marca, de quien es el turno
         if (hayMarca || turnoEnMarca) {
             int marcado = cv.save();
-            if (tMarca < 1f && k.calma) {
+            if (tMarca < 1f && k.minimo) {
                 // En calma aparece donde esta, poco a poco
                 cv.saveLayerAlpha(rMarca.left - 4 * d, rMarca.top - 4 * d, rMarca.right + 4 * d, rMarca.bottom + 4 * d, Math.round(255 * tMarca * tMarca));
             } else if (tMarca < 1f) {
@@ -1276,8 +1546,8 @@ final class JuegoTablero extends View {
         float e = llegando ? suave(Math.min(1f, t * 1.5f)) : 1f;
         int ensenado = llegando ? Math.round(desde + (total - desde) * e) : total;
         String cifras = String.valueOf(ensenado);
-        float pulso = llegando ? 1f + (fuerte ? 0.2f : 0.1f) * (float) Math.sin(Math.PI * t) : 1f;
-        if (k.calma) {
+        float pulso = llegando ? 1f + (fuerte ? 0.2f : 0.1f) * (franja ? 0.5f : 1f) * (float) Math.sin(Math.PI * t) : 1f;
+        if (k.minimo) {
             // En calma el contador no cuenta ni late: el total nuevo se posa sobre el anterior
             cifras = String.valueOf(total);
             pulso = 1f;
@@ -1286,6 +1556,15 @@ final class JuegoTablero extends View {
                 : total > JuegoPartida.OBJETIVO && e >= 1f ? tMal
                 : (p.plantado(jugador) || total == JuegoPartida.OBJETIVO) && !llegando ? tAcento
                 : detras ? tTenue : tTinta;                  // quien va por detras, con menos luz (y sin destello)
+        if (k.retro != null) {
+            // Dentro del visor, sus luces: encendido con el turno o la ronda ganada, y a media luz el de quien va por detras
+            boolean encendido = activo || ganador;
+            colorCifra = total > JuegoPartida.OBJETIVO && (!llegando || e >= 1f) ? k.retro.visorMal : detras && !llegando ? k.retro.visorTenue : k.retro.visorTinta;
+            tTenue = k.retro.visorNeutro;
+            tTrazo = k.retro.visorTinta;
+            k.retro.visor(cv, rVisor, encendido);
+            if (!rEscala.isEmpty()) k.retro.escala(cv, rEscala.left, rEscala.right, rEscala.top, rEscala.bottom, llegando ? desde + (total - desde) * e : total, encendido);
+        }
         float xCont = rContador.left, cyCont = rContador.centerY();
         float alto = altoAhora;
         float ancho = k.anchoNumero(cifras, alto);
@@ -1294,7 +1573,7 @@ final class JuegoTablero extends View {
         if (mini) xCont = rContador.right - k.anchoNumero(cifras, alto);
         int guardado = cv.save();
         if (pulso != 1f) cv.scale(pulso, pulso, mini ? rContador.right : xCont, cyCont);
-        if (k.calma && llegando) {
+        if (k.minimo && llegando) {
             float entra = suave(t);
             String antes = String.valueOf(desde);
             float altoAntes = Math.min(altoCifra, altoCifra * tope / Math.max(tope, k.anchoNumero(antes, altoCifra)));
@@ -1304,45 +1583,85 @@ final class JuegoTablero extends View {
         }
         k.numero(cv, cifras, xCont, cyCont, alto, colorCifra);
         cv.restoreToCount(guardado);
+        float aparta = franja ? (pulso - 1f) * k.anchoNumero(cifras, alto) : 0f;      // en franja, la ayuda y el destello van pegados: ceden al latido
         if (tamAyuda > 0f) {
             texto.setTypeface(ui.medio);
             texto.setTextAlign(Paint.Align.LEFT);
             texto.setTextSize(tamAyuda);
             texto.setColor(tTenue);
-            cv.drawText(cifras, xAyuda, yAyuda, texto);
+            cv.drawText(cifras, xAyuda + aparta, yAyuda, texto);
         }
         // --- Quien va por delante en la ronda: un destello junto a su contador
-        if (hayDestello) k.destello(cv, rDestello.centerX(), rDestello.centerY(), rDestello.width() / 2f, tTrazo);
+        if (hayDestello) k.destello(cv, rDestello.centerX() + aparta, rDestello.centerY(), rDestello.width() / 2f, tTrazo);
 
-        // --- La rejilla de nueve huecos
-        int enMesa = p.enMesa(jugador);
+        // --- La rejilla de nueve huecos o, en franja, su fila
+        int enMesa = p.enMesa(jugador), casillas = animFila != null ? JuegoPartida.MESA_MAX : huecos();
         boolean ayuda = ui.ayuda();
-        for (int i = 0; i < JuegoPartida.MESA_MAX; i++) {
-            hueco(i);
+        int recorte = cv.save();
+        if (animFila != null) cv.clipRect(0f, 0f, w - pad, getHeight());         // lo que entra por la derecha no pisa el canto de la franja
+        for (int i = 0; i < casillas; i++) {
+            huecoAhora(i, r);
+            if (animFila != null && i >= FILA && (i >= enMesa || (i == llega && llegando))) {
+                // La fila se esta estrechando: las casillas nuevas se dejan ver cuando ya hay sitio para ellas
+                if (nueve < 0.7f) continue;
+                int capa = cv.saveLayerAlpha(r.left, r.top, r.right, r.bottom, Math.round(255 * (nueve - 0.7f) / 0.3f));
+                k.hueco(cv, r);
+                cv.restoreToCount(capa);
+                continue;
+            }
             if (i < enMesa && !(i == llega && llegando)) cartaMesa(cv, i, ayuda);
-            else if (!k.calma) k.hueco(cv, r, libro && !k.contraste ? LIBRO_HUECO : 1f);     // en calma, donde no hay carta no hay nada
+            else if (!k.minimo) k.hueco(cv, r, libro && !k.contraste ? LIBRO_HUECO : 1f);     // con lo minimo, donde no hay carta no hay nada
         }
         if (llegando && llega < enMesa) {
-            hueco(llega);
+            huecoAhora(llega, r);
+            // La septima de una franja no cae: arriba no tiene sitio hasta que la fila se estrecha. Entra por la derecha, detras de la sexta
+            boolean detrasDeLaFila = franja && llega == FILA;
             float s = suave(t);
             float recorrido = deMano ? sh * 0.9f : -sh * 0.8f;
             float tam = 0.78f + 0.22f * s;
-            if (k.calma) {
-                recorrido *= 0.10f;                      // en calma se posa, apenas desde al lado
+            if (k.minimo) {
+                recorrido *= 0.10f;                      // con lo minimo se posa, apenas desde al lado
                 tam = 1f;
             }
-            int capa = cv.saveLayerAlpha(r.left - sw, r.top - sh, r.right + sw, r.bottom + sh, Math.round(255 * (k.calma ? s : Math.min(1f, t * 3f))));
+            if (detrasDeLaFila) {
+                recorrido = 0f;
+                tam = 1f;
+            }
+            int capa = cv.saveLayerAlpha(r.left - sw, r.top - sh, r.right + sw, r.bottom + sh, Math.round(255 * (detrasDeLaFila ? nueve : k.minimo ? s : Math.min(1f, t * 3f))));
             cv.translate(0, (1f - s) * recorrido);
             cv.scale(tam, tam, r.centerX(), r.centerY());
             cartaMesa(cv, llega, ayuda);
             cv.restoreToCount(capa);
         }
+        cv.restoreToCount(recorte);
     }
 
-    /** Deja en {@code r} el hueco i de la rejilla. */
-    private void hueco(int i) {
+    /** Deja en {@code out} donde se pinta ahora el hueco i: su sitio o, mientras la fila de una franja pasa de seis casillas a nueve, el que lleva. */
+    private void huecoAhora(int i, RectF out) {
+        ponerHueco(i, animFila != null ? JuegoPartida.MESA_MAX : huecos(), out);
+        if (animFila == null) return;
+        ponerHueco(i, FILA, otro);
+        out.set(otro.left + (out.left - otro.left) * nueve, otro.top + (out.top - otro.top) * nueve,
+                otro.right + (out.right - otro.right) * nueve, otro.bottom + (out.bottom - otro.bottom) * nueve);
+    }
+
+    /** Donde se pinta ahora el hueco i (en reposo, lo mismo que {@link #rectHueco}). */
+    RectF rectHuecoAhora(int i) {
+        RectF out = new RectF();
+        huecoAhora(i, out);
+        return out;
+    }
+
+    /** Deja en {@code out} el hueco i de la rejilla o, en franja, el de una fila de ese numero de casillas. */
+    private void ponerHueco(int i, int casillas, RectF out) {
+        if (franja) {
+            boolean nueve = casillas > FILA;
+            float cw = nueve ? sw9 : sw, xf = (nueve ? xFila9 : xHuecos) + i * (cw + (nueve ? sep9 : sepX)), yf = nueve ? yFila9 : yHuecos;
+            out.set(xf, yf, xf + cw, yf + (nueve ? sh9 : sh));
+            return;
+        }
         float x = xHuecos + (i % LADO) * (sw + sepX), y = yHuecos + baja() + (i / LADO) * (sh + sep);
-        r.set(x, y, x + sw, y + sh);
+        out.set(x, y, x + sw, y + sh);
     }
 
     /** Pinta en {@code r} la carta i de la mesa: neutra si vino del mazo principal, azul si suma y roja si resta. */
@@ -1368,10 +1687,16 @@ final class JuegoTablero extends View {
     private void pastilla(Canvas cv, RectF donde, String s, int tipo) {
         float alto = donde.height(), radio = alto / 2f;
         int encima;
-        if (k.calma) {
+        if (k.minimo) {
             // En calma no hay pastilla: su dibujo y su texto, quietos, sobre el panel. Los tres rasgos siguen ahi (el
             // dibujo, el texto y la luz): lo que pide algo o sale bien, en ambar; lo demas, tenue
-            encima = tipo == TURNO || tipo == VEINTE || tipo == GANA ? k.tinta : tipo == SOBRE ? k.malBrillo : k.tenue;
+            encima = k.calma ? tipo == TURNO || tipo == VEINTE || tipo == GANA ? k.tinta : tipo == SOBRE ? k.malBrillo : k.tenue
+                    // (fuera del modo zen, con los colores del tema: el del turno, el de ganar y el de aviso)
+                    : tipo == TURNO ? k.acentoBrillo : tipo == VEINTE || tipo == GANA ? k.bienBrillo
+                    : tipo == SOBRE || tipo == PASADO || tipo == PIERDE ? k.malBrillo : k.tenue;
+        } else if (k.retro != null) {
+            pilotoRetro(cv, donde, s, tipo);
+            return;
         } else switch (tipo) {
             case TURNO:
                 k.lamina(cv, donde, radio, k.relleno, false);
@@ -1410,20 +1735,83 @@ final class JuegoTablero extends View {
     }
 
     /**
+     * El estado con el acabado retro: una plaquita negra con un piloto (su lente de color, con el dibujo del estado
+     * dentro) y el rotulo al lado, en el mismo color. La lente va encendida, menos en lo que no pide ni celebra nada
+     * (plantado, empate) y en "mas de 20", que aun tiene arreglo: ahi es solo un aro.
+     */
+    private void pilotoRetro(Canvas cv, RectF donde, String s, int tipo) {
+        JuegoRetro m = k.retro;
+        float alto = donde.height(), lado = ladoIcono(alto), x = encajar(donde, s), cy = donde.centerY();
+        int color = tipo == TURNO ? m.visorTurno : tipo == VEINTE || tipo == GANA ? m.visorBien
+                : tipo == SOBRE || tipo == PASADO || tipo == PIERDE ? m.visorMal : m.visorNeutro;
+        boolean encendida = tipo != SOBRE && tipo != PLANTADO && tipo != EMPATE;
+        m.placa(cv, donde);
+        m.lente(cv, x + lado / 2f, cy, alto * 0.40f, color, encendida);
+        icono(cv, tipo, x, cy, lado, encendida ? m.visor : color);
+        texto.setTextAlign(Paint.Align.LEFT);
+        texto.setColor(color);
+        cv.drawText(s, x + lado + huecoIcono(alto) + alto * 0.08f, lineaBase(cy), texto);
+    }
+
+    /**
+     * Con el acabado retro: el visor que rodea el total (con su cifra normal, su destello y, donde sobra sitio, su escala),
+     * tan ancho como la informacion y siempre del mismo tamano, diga lo que diga el total. No mueve nada de sitio salvo lo
+     * que va dentro de el, que se aparta de su borde.
+     */
+    private void colocarVisor(boolean ayuda) {
+        float d = ui.dp;
+        rEscala.setEmpty();
+        if (mini) {
+            // En la tapa, entre las tres lamparas y el borde; el destello, mas pequeno, a la izquierda del total
+            rVisor.set(rInfo.left + 3.72f * dm + 4 * d, rInfo.bottom - hFilaB - 2 * d, rInfo.right + 2 * d, rInfo.bottom + 3 * d);
+            mover(-4 * d, 0.5f * d);
+            float cy = rDestello.centerY(), x = rContador.left - 3 * d;
+            rDestello.set(x - 9 * d, cy - 4.5f * d, x, cy + 4.5f * d);
+        } else if (compacto && libro) {
+            float fin = rInfo.left + Math.max(k.anchoNumero("20", altoCifra), k.anchoNumero("18", altoCifra)) + 9 * d + (ayuda ? anchoTexto("20", Math.min(22f * d, altoCifra * 0.32f)) : 14 * d);
+            rVisor.set(rInfo.left - 5 * d, rInfo.bottom - altoCifra - 8 * d, fin + 8 * d, rInfo.bottom + 7 * d);
+            mover(1.5f * d, 0f);
+        } else if (compacto) {
+            float fin = rInfo.left + Math.max(k.anchoNumero("20", altoCifra), k.anchoNumero("18", altoCifra)) + (ayuda ? altoCifra * 0.2f + anchoTexto("20", Math.max(11f * d, altoCifra * 0.36f)) : 14 * d);
+            rVisor.set(rInfo.left - 2 * d, rContador.centerY() - altoCifra / 2f - 5 * d, fin + 14 * d, rContador.centerY() + altoCifra / 2f + 5 * d);
+            mover(6 * d, 0f);
+        } else {
+            float cy = rContador.centerY(), bajo = ayuda ? yAyuda : cy + altoCifra / 2f;
+            float arriba = Math.max(rNombre.bottom + 3 * d, cy - altoCifra / 2f - 10 * d), abajo = Math.min(rInfo.bottom - hMarca - 4 * d, bajo + 11 * d);
+            rVisor.set(rInfo.left - 2 * d, arriba, rInfo.right + (espejo() ? 0f : 2 * d), abajo);
+            mover(6 * d, 0f);
+            float izq = ayuda ? xAyuda + anchoTexto("20", tamAyuda) + 9 * d : rVisor.left + 10 * d;
+            if (ayuda && rVisor.right - 9 * d - izq >= 56 * d) rEscala.set(izq, yAyuda - tamAyuda * 0.95f, rVisor.right - 10 * d, yAyuda + 3 * d);
+        }
+    }
+
+    /** Corre, juntos, el total, su cifra normal y su destello. */
+    private void mover(float dx, float dy) {
+        rContador.offset(dx, dy);
+        rDestello.offset(dx, dy);
+        xAyuda += dx;
+        yAyuda += dy;
+        if (mini) return;
+        // El destello no se sale del visor ni toca el total: si van justos, se arrima al borde y encoge
+        float der = Math.min(rDestello.right, rVisor.right - 3 * ui.dp), lado = Math.min(rDestello.width(), der - rContador.right - 2 * ui.dp);
+        rDestello.set(der - lado, rDestello.top, der, rDestello.top + lado);
+    }
+
+    /**
      * Deja el pincel del texto con el tamano con el que ese texto cabe en esa pastilla junto a su dibujo, y devuelve
      * la x en la que empieza el dibujo (dibujo y texto van juntos y centrados).
      */
     private float encajar(RectF donde, String s) {
         float alto = donde.height(), lado = ladoIcono(alto), hueco = huecoIcono(alto);
-        texto.setTypeface(k.calma ? ui.medio : k.negrita);
+        texto.setTypeface(k.minimo ? ui.medio : k.negrita);
         float tam = tamPastilla(alto);
         texto.setTextSize(tam);
-        float ancho = texto.measureText(s), sitio = donde.width() - (k.calma ? 0f : alto * 0.6f) - lado - hueco;
+        float ancho = texto.measureText(s), sitio = donde.width() - (k.minimo ? 0f : alto * 0.6f) - lado - hueco;
         if (ancho > sitio && ancho > 0f && sitio > 0f) {
             texto.setTextSize(tam * sitio / ancho);
             ancho = sitio;
         }
-        return k.calma ? donde.left : donde.centerX() - (lado + hueco + ancho) / 2f;
+        return k.minimo ? donde.left : donde.centerX() - (lado + hueco + ancho) / 2f;
     }
 
     /** El cuadrado en el que va el dibujo de la pastilla de estado, o null si ahora no hay pastilla. */

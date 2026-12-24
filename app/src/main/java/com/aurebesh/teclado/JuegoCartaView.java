@@ -228,8 +228,8 @@ final class JuegoCartaView extends View {
         if (anim != null) anim.cancel();
         if (!JuegoUi.animaciones() || !isAttachedToWindow()) return;
         final ValueAnimator a = ValueAnimator.ofFloat(0f, 1f);
-        final float vaiven = (ui.k.calma ? 2f : 5f) * ui.dp;   // en calma, apenas un meneo
-        a.setDuration(ui.k.calma ? 420 : 260);
+        final float vaiven = (ui.k.minimo ? 2f : 5f) * ui.dp;   // con lo minimo, apenas un meneo
+        a.setDuration(ui.k.minimo ? 420 : 260);
         a.setInterpolator(new LinearInterpolator());
         a.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override public void onAnimationUpdate(ValueAnimator v) {
@@ -295,7 +295,7 @@ final class JuegoCartaView extends View {
             return;
         }
         if (carta == null || gastada) {
-            if (!ui.k.calma || !mojada) ui.k.hueco(cv, r);   // en calma, en la mano de la mesa la carta jugada no deja marco
+            if (!ui.k.minimo || !mojada) ui.k.hueco(cv, r);   // con lo minimo, en la mano de la mesa la carta jugada no deja marco
             return;
         }
         int guardado = cv.save();
@@ -327,7 +327,7 @@ final class JuegoCartaView extends View {
         pintadas++;
         rectCarta();
         ui.k.cartaEncima(cv, r, carta.tipo, JuegoUi.signo(carta), String.valueOf(carta.valor), ui.ayuda(), apagada, 0);
-        if (senalada && !apagada) ui.k.brilloPista(cv, r, carta.tipo, 1f + (ui.k.calma ? 0.4f : 1.5f) * destello);
+        if (senalada && !apagada) ui.k.brilloPista(cv, r, carta.tipo, 1f + (ui.k.minimo ? 0.4f : 1.5f) * destello);
         if (elegida) {
             float g = Math.max(2f, 2.5f * ui.dp);
             r.inset(-g, -g);

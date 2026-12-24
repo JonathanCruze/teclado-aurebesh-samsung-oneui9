@@ -25,7 +25,9 @@ import java.util.List;
  * dentro) y, abajo, al alcance del pulgar, los botones: "Terminar turno", el principal, ancho y alto, y a su lado
  * "Plantarse". El alto se reparte entre las zonas con aire parejo. Donde no hay alto para dos paneles uno encima
  * del otro (la tapa de un plegable de concha) o sobra ancho (apaisado, un plegable desplegado), los paneles van uno
- * junto al otro y la mano con los botones, debajo o en una columna a la derecha.
+ * junto al otro y la mano con los botones, debajo o en una columna a la derecha. Con el tablero clasico, en un telefono
+ * en vertical y en una pantalla grande la mesa se ve de frente ({@link #deFrente}): cada panel es una franja a todo el
+ * ancho con sus cartas en una fila.
  *
  * <p><b>Sin narracion.</b> No hay linea de estado: lo que pasa se ve en los paneles (la carta que llega, el
  * contador que cambia, el anillo y la senal del turno, el destello de quien va por delante, la marca de plantado).
@@ -96,7 +98,8 @@ final class JuegoMesa extends ViewGroup {
     /**
      * Lo que va al lado de cada panel en vertical, en la columna que deja libre: junto al del oponente, su mano
      * boca abajo ({@link #manoRival}); junto al del jugador, dos accesos para no salir de la partida ({@link #acceso}:
-     * las reglas y el sonido). Con los paneles uno junto al otro no hay columna: los accesos van en la esquina de
+     * las reglas y el sonido). De frente (el tablero clasico), la mano del oponente va encima de su franja y los accesos,
+     * en las puntas del tanteo. Con los paneles uno junto al otro no hay columna: los accesos van en la esquina de
      * arriba a la derecha del panel del jugador o, si es muy pequeno (la tapa), a los lados de la mano.
      */
     final JuegoLado manoRival;
@@ -117,6 +120,8 @@ final class JuegoMesa extends ViewGroup {
     final TextView signoCancelar;
 
     final LinearLayout cartel;
+    /** El cristal del cartel. Con lo minimo no se pinta donde el cartel no tapa los paneles: el resultado va suelto sobre la pagina. */
+    private final JuegoCristal.Vidrio cristalCartel;
     /** Las piezas de la hoja de signo y del cartel que cambian de sitio en una pantalla grande (ver {@link #hojasALoAncho}). */
     private final LinearLayout signoCabeza, signoDos, cartelTextos;
     final TextView cartelTitulo, cartelDetalle, cartelRondas, cartelCreditos;
@@ -133,6 +138,7 @@ final class JuegoMesa extends ViewGroup {
     private boolean lateral;         // disposicion de la ultima medida: la mano y los botones, en una columna a la derecha
     private boolean pareados;        // ... y los dos paneles, uno junto al otro
     private boolean libro;           // ... como las dos paginas de una pantalla grande (un plegable desplegado)
+    private boolean deFrente;        // ... o en dos franjas a todo el ancho, uno encima del otro (el tablero clasico)
     private boolean aLoAncho;        // la hoja de signo y el cartel, con sus dos mitades una al lado de la otra
     private boolean goteando;        // el reloj del liquido esta en marcha
     private boolean pedido;          // la mesa quiere el liquido en marcha (arranca en cuanto pueda)
@@ -144,6 +150,11 @@ final class JuegoMesa extends ViewGroup {
     final boolean chill;
     /** La partida es sin apuesta: no hay apuesta que ensenar ni nada que abandonar. */
     final boolean libre;
+    /**
+     * El tablero de esta mesa ({@link JuegoBanco#TABLERO_CLASICO} y los demas): el que el jugador eligio para sus
+     * partidas con apuesta o, en modo zen, siempre el zen.
+     */
+    final int tablero;
     private long ultimoToque;        // modo chill: la ultima vez que alguien toco la mesa (uptimeMillis)
     private float sueno;             // modo chill: de 0 (despierta) a 1 (a oscuras del todo)
     private boolean dormida;         // modo chill: llego a oscuras y paro su liquido
@@ -156,29 +167,32 @@ final class JuegoMesa extends ViewGroup {
     JuegoMesa(JuegoPantalla casa, JuegoPartida partida, int apuesta) {
         super(casa.getContext());
         this.casa = casa;
-        this.ui = casa.ui;
-        this.k = ui.k;
         this.c = casa.getContext();
         this.p = partida;
         this.apuesta = apuesta;
         this.chill = JuegoBanco.chill(c);
         this.libre = apuesta == 0;
+        this.tablero = chill ? JuegoBanco.TABLERO_ZEN : JuegoBanco.tablero(c);
+        this.ui = casa.ui.conAcabado(acabado(tablero));  // la mesa pinta con el acabado de su tablero; el resto del juego no cambia
+        this.k = ui.k;
         this.rival = JuegoRival.nombre(c);
 
         // Barra: volver, ronda y apuesta, y abandonar (a la derecha queda libre el sitio del marcador de pagina)
         barra = ui.fila();
         barra.setPadding(ui.px(4), 0, ui.px(JuegoMarcador.RESERVA_DP), 0);
-        barra.addView(casa.flechaAtras(), new LinearLayout.LayoutParams(ui.px(48), ui.px(48)));
+        barra.addView(casa.flechaAtras(ui), new LinearLayout.LayoutParams(ui.px(48), ui.px(48)));
         cifraRonda = ui.cifra(CIFRA_BARRA_DP, k.tinta);
         datoRonda = ui.dato(c.getString(R.string.juego_ronda), cifraRonda, Gravity.LEFT);
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(JuegoUi.WRAP, JuegoUi.WRAP);
         rp.leftMargin = ui.px(BARRA_RESPIROS[0][0]);
-        // En modo chill la barra se queda en la flecha: cuantas rondas van ya lo dice el tanteo (y un lector de pantalla las oye)
-        if (chill) datoRonda.setVisibility(GONE);
+        // Con lo minimo la ronda no se escribe: cuantas rondas van ya lo dice el tanteo (y un lector de pantalla las oye)
+        if (k.minimo) datoRonda.setVisibility(GONE);
         barra.addView(datoRonda, rp);
         // La apuesta, con peso: su cifra va en una ficha rellena del acento, como la que se eligio en el vestibulo
-        cifraApuesta = ui.cifra(CIFRA_APUESTA_DP, k.sobreRelleno);
-        cifraApuesta.setBackground(k.vidrio(ui.px(9), k.relleno, false));
+        // (en el tablero Zensational, mas callada: un velo de cristal y la cifra en la tinta de siempre)
+        boolean callada = k.minimo && !k.calma;
+        cifraApuesta = ui.cifra(CIFRA_APUESTA_DP, callada ? k.tinta : k.retro != null ? k.retro.visorTinta : k.sobreRelleno);
+        cifraApuesta.setBackground(k.vidrio(ui.px(9), callada ? k.panel : k.retro != null ? k.retro.visor : k.relleno, false));
         cifraApuesta.setPadding(ui.px(10), ui.px(3), ui.px(10), ui.px(3));
         cifraApuesta.setMinimumWidth(ui.px(40));
         cifraApuesta.creditos(true);                     // con el signo de los creditos delante: es dinero, no un numero cualquiera
@@ -270,7 +284,7 @@ final class JuegoMesa extends ViewGroup {
 
         // Eleccion de signo de una carta doble: una hoja de cristal con las dos cartas posibles
         signo = ui.columna();
-        signo.setBackground(k.vidrio(ui.px(22), k.hoja, true));
+        signo.setBackground(k.vidrio(ui.px(22), k.hoja, true).conCanto(k.contraste));
         ui.dentro(signo, 18, 6, 8, 12);
         JuegoUi.pararToques(signo);
         // Arriba, en una fila, la pregunta y "Cancelar": asi la hoja no pasa del sitio de la mano y los botones
@@ -309,7 +323,8 @@ final class JuegoMesa extends ViewGroup {
 
         // Cartel de fin de ronda y de partida
         cartel = ui.columna();
-        cartel.setBackground(k.vidrio(ui.px(22), k.hoja, true));
+        cristalCartel = k.vidrio(ui.px(22), k.hoja, true).conCanto(k.contraste);
+        cartel.setBackground(cristalCartel);
         ui.dentro(cartel, 18, 16, 18, 14);
         cartel.setGravity(Gravity.CENTER);
         JuegoUi.pararToques(cartel);
@@ -350,8 +365,8 @@ final class JuegoMesa extends ViewGroup {
         LinearLayout l = ui.columna();
         l.setGravity(Gravity.CENTER_HORIZONTAL);
         // Solo el canto y el brillo, sin relleno: la carta de color va directamente sobre la hoja
-        l.setBackground(ui.conOnda(k.vidrio(ui.px(16), chill ? k.panel : 0x00FFFFFF, false), ui.px(16)));
-        // (en modo chill, una ficha apenas mas clara que la hoja y sin canto)
+        // (con lo minimo, una ficha sin canto y apenas distinta de la hoja: mas clara o, sobre una hoja clara, mas oscura)
+        l.setBackground(ui.conOnda(k.vidrio(ui.px(16), !k.minimo ? 0x00FFFFFF : k.oscuro ? k.panel : k.huecoRelleno, false).conCanto(k.contraste), ui.px(16)));
         l.setPadding(ui.px(8), ui.px(8), ui.px(8), ui.px(8));
         l.setClickable(true);
         l.setFocusable(true);
@@ -368,6 +383,15 @@ final class JuegoMesa extends ViewGroup {
     // ------------------------------------------------------------------ lo que usa JuegoPantalla
 
     JuegoPartida partida() { return p; }
+
+    /** El acabado con el que se pinta ese tablero. */
+    static int acabado(int tablero) {
+        return tablero == JuegoBanco.TABLERO_VINTAGE ? JuegoCristal.ACABADO_RETRO
+                : tablero == JuegoBanco.TABLERO_ZEN ? JuegoCristal.ACABADO_MINIMO : JuegoCristal.ACABADO_CRISTAL;
+    }
+
+    /** Vuelve a leer el ajuste de las letras de ayuda para las piezas de la mesa. Devuelve si ha cambiado. */
+    boolean leerAyuda() { return ui.leerAyuda(); }
 
     /** La mesa pasa a estar a la vista: los pasos automaticos (re)empiezan donde iban y el liquido se mueve. */
     void arrancar() {
@@ -522,7 +546,7 @@ final class JuegoMesa extends ViewGroup {
 
     /** Le pone a ese boton un cristal con liquido dentro (el mismo cristal de siempre si el tema no lo lleva). */
     private JuegoCristal.Vidrio conLiquido(Button b, boolean principal) {
-        JuegoCristal.Vidrio v = k.vidrio(ui.px(16), principal ? k.relleno : k.cartaNeutra, true);
+        JuegoCristal.Vidrio v = k.vidrio(ui.px(16), principal ? k.relleno : k.botonNeutro, true);
         v.liquido(k.liquidoBoton(principal, principal ? 1 : 0));
         b.setBackground(ui.conOnda(v, ui.px(16)));
         return v;
@@ -556,6 +580,9 @@ final class JuegoMesa extends ViewGroup {
             reloj.postDelayed(gotear, JuegoTablero.PASO_MS);
         }
     }
+
+    /** Las piezas con las que se hace esta mesa: las de la casa o, con otro acabado, las suyas. */
+    JuegoUi ui() { return ui; }
 
     /** El cristal con el que pinta esta mesa (el del tema). */
     JuegoCristal k() { return k; }
@@ -948,8 +975,8 @@ final class JuegoMesa extends ViewGroup {
         if (chill) {
             // En modo chill no hay cartel: el fin de la partida lo cuenta quien la gana, en una linea y sin exclamaciones
             if (tipo == JuegoTablero.GANA && p.terminada()) return c.getString(j == YO ? R.string.juego_chill_fin_tu : R.string.juego_chill_fin_rival);
-            if (tipo == JuegoTablero.VEINTE) return c.getString(R.string.juego_chill_veinte);
         }
+        if (k.minimo && tipo == JuegoTablero.VEINTE) return c.getString(R.string.juego_chill_veinte);
         switch (tipo) {
             case JuegoTablero.GANA:
                 return c.getString(j == YO ? R.string.juego_marca_gana_tu : R.string.juego_marca_gana);
@@ -1031,8 +1058,8 @@ final class JuegoMesa extends ViewGroup {
         }
         if (p.plantado(j)) b.append(' ').append(c.getString(j == YO ? R.string.juego_pie_plantas : R.string.juego_pie_planta)).append('.');
         if (delante != 0) b.append(' ').append(c.getString(delante));
-        if (chill) {
-            // En modo chill se ve menos, y se oye todo: tambien lo que dice su estado (de quien es el turno, mas de 20,
+        if (k.minimo) {
+            // Con lo minimo se ve menos, y se oye todo: tambien lo que dice su estado (de quien es el turno, mas de 20,
             // de quien es la partida), si no lo ha dicho ya
             int tipo = panel[j].estadoTipo();
             boolean dicho = tipo == JuegoTablero.SIN_MARCA || tipo == JuegoTablero.PLANTADO || (tipo == JuegoTablero.GANA && !p.terminada());
@@ -1070,7 +1097,7 @@ final class JuegoMesa extends ViewGroup {
     private void ajustarBarra(int w) {
         if (fichaJustaEn >= 0 && fichaJustaEn != w) fichaJusta(-1);
         int libre = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
-        if (!chill) datoRonda.measure(libre, libre);     // en modo chill no esta: no ocupa
+        if (!k.minimo) datoRonda.measure(libre, libre);  // con lo minimo no esta: no ocupa
         datoApuesta.measure(libre, libre);
         android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
         float normal = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, ABANDONAR_SP, dm);
@@ -1203,11 +1230,14 @@ final class JuegoMesa extends ViewGroup {
         lateral = false;
         pareados = false;
         enLibro(false);
+        enFranjas(false);
         rTanteo.setEmpty();
         rMano.setEmpty();
         for (int j = 0; j < 2; j++) rAcceso[j].setEmpty();
         boolean ancha = w >= ui.px(600) && w >= h * 1.05f;
-        if (!ancha && w >= ui.px(600) && h >= ui.px(600) && h < w * CASI_CUADRADA) {
+        // El tablero clasico, en cualquier pantalla grande: la mesa de frente
+        boolean frenteAncha = tablero == JuegoBanco.TABLERO_CLASICO && w >= ui.px(600) && h >= ui.px(600);
+        if (!frenteAncha && !ancha && w >= ui.px(600) && h >= ui.px(600) && h < w * CASI_CUADRADA) {
             // Ancha pero algo mas alta que ancha (un plegable desplegado en su postura natural): se prueban las dos
             // disposiciones y los paneles van juntos si asi las cartas de la rejilla salen claramente mayores
             medirVertical(w, h, lado, barraH, abajo);
@@ -1221,12 +1251,15 @@ final class JuegoMesa extends ViewGroup {
             rMano.setEmpty();
             for (int j = 0; j < 2; j++) rAcceso[j].setEmpty();
         }
-        if (ancha) for (int j = 0; j < 2; j++) panel[j].sinFila(false);
-        if (ancha && h < ui.px(600)) medirApaisada(w, h, lado, barraH, abajo);
+        if (ancha && !frenteAncha) for (int j = 0; j < 2; j++) panel[j].sinFila(false);
+        if (frenteAncha) medirDeFrenteAncha(w, h, lado, barraH, abajo);
+        else if (ancha && h < ui.px(600)) medirApaisada(w, h, lado, barraH, abajo);
         else if (ancha) medirDesplegada(w, h, lado, barraH, abajo);
         else medirVertical(w, h, lado, barraH, abajo);
-        // Con los paneles uno encima del otro, los nombres del tanteo salen de la fila: cada uno, del lado de su panel
-        tanteo.escalonado(!pareados && !rTanteo.isEmpty());
+        // Y en un telefono en vertical con sitio para los dos paneles uno encima del otro: la mesa se ve de frente
+        if (tablero == JuegoBanco.TABLERO_CLASICO && !ancha && !pareados && w < ui.px(600)) medirDeFrente(w, h, lado, barraH, abajo);
+        // Con los paneles uno encima del otro y sin ancho de sobra, los nombres del tanteo salen de la fila: cada uno, del lado de su panel
+        tanteo.escalonado(!pareados && !frenteAncha && !rTanteo.isEmpty());
         ajustarBarra(w);
         medir(barra, w, barraH);
         if (pareados && ancha && !libro) tanteoEnLaBarra(w, barraH);    // en el libro, cada pagina lleva las rondas de su jugador
@@ -1257,13 +1290,16 @@ final class JuegoMesa extends ViewGroup {
         // Con el tanteo a la vista, el cartel no repite las rondas (las sigue diciendo a los lectores de pantalla)
         int verRondas = rTanteo.isEmpty() && !libro ? VISIBLE : GONE;
         if (cartelRondas.getVisibility() != verRondas) cartelRondas.setVisibility(verRondas);
-        hojasALoAncho(libro);
-        int minimo = libro ? rCartas[0].height() - margenCarta() + ui.sombraPx : 0;
+        hojasALoAncho(libro || frenteAncha);
+        int minimo = aLoAncho ? rCartas[0].height() - margenCarta() + ui.sombraPx : 0;
         cartel.setMinimumHeight(minimo);
-        cartelEnSuSitio(minimo);
+        // De frente, hojas y cartel caben entre la franja del jugador y el fondo: sus cartas son la explicacion de lo que dicen
+        int bajoFranja = deFrente ? bajoFranja() : 0;
+        cartelEnSuSitio(deFrente ? bajoFranja : minimo);
         signo.setMinimumHeight(minimo);
-        // Las dos cartas de la hoja: a su tamano o, en el libro, lo que deje el sitio de la mano (sin subir sobre los paneles)
-        int cartaSigno = !libro ? ui.px(72) : Math.max(ui.px(48), Math.min(ui.px(80),
+        // Las dos cartas de la hoja: a su tamano o, en una pantalla grande, lo que deje el sitio de la mano (sin subir sobre los paneles)
+        hojaPrieta(deFrente && !aLoAncho && cartaDeHoja(false) < ui.px(72));
+        int cartaSigno = deFrente && !aLoAncho ? cartaDeHoja(hojaPrieta) : !aLoAncho ? ui.px(72) : Math.max(ui.px(48), Math.min(ui.px(80),
                 Math.round((minimo - ui.sombraPx - ui.px(12 + 16 + 4) - signoMasTexto.getLineHeight()) * JuegoUi.PROPORCION) - 1));
         if (signoMasCarta.getLayoutParams().width != cartaSigno) {
             signoMasCarta.getLayoutParams().width = cartaSigno;
@@ -1278,6 +1314,7 @@ final class JuegoMesa extends ViewGroup {
         int ch = cartel.getMeasuredHeight();
         int cy = lateral ? rCartel.top + Math.max(0, (rCartel.height() - ch) / 2) : Math.max(rCartel.top, rCartel.bottom - ch);
         rCartel.set(rCartel.left, cy, rCartel.right, cy + ch);
+        cristalCartel.suelta(k.minimo && !Rect.intersects(rCartel, rPanel[YO]) && !Rect.intersects(rCartel, rPanel[EL]));
         for (int j = 0; j < 2; j++) acceso[j].setTranslationZ(libro ? 1f : 0f);     // en el libro van sobre el cartel, que ocupa su sitio
         if (libro && cartelVisible()) {
             // Entre rondas los accesos siguen: se apartan al borde izquierdo del cartel, uno encima del otro (o el del
@@ -1298,6 +1335,7 @@ final class JuegoMesa extends ViewGroup {
             signoMenosTexto.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, queda);
             signo.measure(MeasureSpec.makeMeasureSpec(Math.max(0, rSigno.width()), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(Math.max(0, rSigno.height()), MeasureSpec.AT_MOST));
         }
+        tituloEnSuSitio(bajoFranja);
         int sh = signo.getMeasuredHeight();
         int sy = lateral ? rSigno.top + Math.max(0, (rSigno.height() - sh) / 2) : Math.max(rSigno.top, rSigno.bottom - sh);
         rSigno.set(rSigno.left, sy, rSigno.right, sy + sh);
@@ -1441,6 +1479,148 @@ final class JuegoMesa extends ViewGroup {
         rSigno.set(x, barraH, x + ancho, h - abajo);
     }
 
+    /** Pone los paneles como dos franjas a todo el ancho, o como en el resto de disposiciones. */
+    private void enFranjas(boolean si) {
+        deFrente = si;
+        for (int j = 0; j < 2; j++) panel[j].franja(si);
+    }
+
+    /** True si la ultima medida puso la mesa de frente: dos franjas a todo el ancho, el oponente arriba y el jugador abajo. */
+    boolean deFrente() { return deFrente; }
+
+    /**
+     * La mesa de frente, en un telefono en vertical: la mano del oponente, boca abajo; su franja; el tanteo, centrado,
+     * con los dos accesos en las puntas de su fila; la franja del jugador; su mano y los botones. Todo a todo el ancho
+     * y con el mismo aire entre lo que se ve. Si falta alto, primero se aprietan los respiros, la mano del oponente y
+     * el tanteo, luego encoge la mano del jugador y al final las franjas. Si ni asi cabe, no toca nada y se queda la disposicion de {@link #medirVertical}.
+     */
+    private void medirDeFrente(int w, int h, int lado, int barraH, int abajo) {
+        int ancho = Math.min(w - 2 * lado, ui.px(480)), x = (w - ancho) / 2, sombra = ui.sombraPx, halo = margenCarta() / 2;
+        int botonH = ui.px(h < ui.px(600) ? 56 : 64);
+        int libre = h - barraH - abajo - botonH - sombra;
+        int celda = (ancho - 3 * ui.px(4)) / 4;
+        int manoMax = altoCarta(Math.min(celda - margenCarta(), ui.px(92))) - 2 * halo, manoMin = Math.min(manoMax, altoCarta(ui.px(64)) - 2 * halo);
+        int tope = panel[YO].altoFranja(ancho), comodo = tope - ui.px(22), minimo = Math.round(tope * FRENTE_MIN);
+        int mano = manoMax, dorso = ui.px(56), tantoH = ui.px(TANTEO_DP), g = ui.px(12);
+        int alto = (libre - mano - dorso - tantoH - 6 * g) / 2;
+        if (alto < comodo) {
+            g = ui.px(8);
+            dorso = ui.px(44);
+            tantoH = ui.px(TANTEO_BAJO_DP);
+            alto = (libre - mano - dorso - tantoH - 6 * g) / 2;
+            if (alto < comodo) {
+                mano = Math.max(manoMin, mano - 2 * (comodo - alto));
+                alto = (libre - mano - dorso - tantoH - 6 * g) / 2;
+            }
+            if (alto < minimo) return;
+            alto = Math.min(alto, comodo);
+        }
+        alto = Math.min(alto, tope);
+        // Con alto de sobra crece la mano del oponente, hasta que se ve como cartas de verdad; y lo demas, a partes iguales
+        int sobra = libre - mano - dorso - tantoH - 2 * alto;
+        if (sobra > 6 * ui.px(14)) dorso += Math.min(ui.px(20), sobra - 6 * ui.px(14));
+        sobra = libre - mano - dorso - tantoH - 2 * alto;
+        if (sobra > 6 * ui.px(20)) {
+            int mas = Math.min(ui.px(8), (sobra - 6 * ui.px(20)) / 2);
+            tantoH += mas;
+            botonH += mas;
+            sobra -= 2 * mas;
+        }
+        g = sobra / 6;
+
+        int y = colocarDeFrente(w, x, ancho, barraH + g, dorso, alto, tantoH, g);
+        manoEnFila(x, y - halo, ancho, mano + 2 * halo);
+        botonesEnFila(x, h - abajo - botonH - sombra, ancho, botonH + sombra, w);
+        rCartel.set(x, barraH, x + ancho, h - abajo);
+        rSigno.set(x, barraH, x + ancho, h - abajo);
+    }
+
+    /**
+     * Pone de arriba abajo, desde {@code y} y con el aire {@code g} entre ellos, lo que la mesa de frente lleva encima de
+     * la mano del jugador: la del oponente, boca abajo; su franja; el tanteo con los accesos; y la franja del jugador.
+     * Devuelve donde empieza la mano.
+     */
+    private int colocarDeFrente(int w, int x, int ancho, int y, int dorso, int alto, int tantoH, int g) {
+        int sombra = ui.sombraPx;
+        enFranjas(true);
+        for (int j = 0; j < 2; j++) panel[j].sinFila(true);
+        int dorsoW = Math.round(4 * dorso * JuegoUi.PROPORCION) + 3 * ui.px(JuegoLado.FILA_HUECO_DP) + 2;
+        rMano.set((w - dorsoW) / 2, y, (w + dorsoW) / 2, y + dorso);
+        y += dorso + g;
+        rPanel[EL].set(x, y, x + ancho, y + alto + sombra);
+        y += alto + g;
+        rTanteo.set(x + ui.px(52), y, x + ancho - ui.px(52), y + tantoH);
+        // Los accesos, en las puntas de la fila del tanteo, con su cristal a ras de las franjas
+        int lado48 = ui.px(48), fuera = (lado48 - ui.px(JuegoAcceso.CRISTAL_DP)) / 2, yA = y + (tantoH - lado48) / 2;
+        rAcceso[JuegoAcceso.REGLAS].set(x - fuera, yA, x - fuera + lado48, yA + lado48);
+        rAcceso[JuegoAcceso.SONIDO].set(x + ancho + fuera - lado48, yA, x + ancho + fuera, yA + lado48);
+        y += tantoH + g;
+        rPanel[YO].set(x, y, x + ancho, y + alto + sombra);
+        return y + alto + g;
+    }
+
+    /** De frente en una pantalla grande: lo mas ancha que se pone la mesa (en una tableta apaisada queda centrada), en dp. */
+    static final int FRENTE_ANCHO_DP = 860;
+
+    /**
+     * La mesa de frente en una pantalla grande (un plegable desplegado, una tableta): lo mismo que en el telefono, a todo
+     * el ancho, con los botones uno sobre otro a la derecha de la mano y con el tanteo en una sola linea. Con la pantalla
+     * mas alta que ancha, el centro (el pliegue de un plegable) cae entre la tercera y la cuarta carta de la mano. El alto
+     * que dejan la mano y el tanteo se reparte entre las franjas, la mano del oponente y los respiros.
+     */
+    private void medirDeFrenteAncha(int w, int h, int lado, int barraH, int abajo) {
+        int ancho = Math.min(w - 2 * lado, ui.px(FRENTE_ANCHO_DP)), x = (w - ancho) / 2, sombra = ui.sombraPx, halo = margenCarta() / 2;
+        int hueco = ui.px(10), paso = (ancho / 2 + hueco / 2) / 3, cw = Math.min(paso - hueco, ui.px(124));
+        int mano = Math.round(cw / JuegoUi.PROPORCION);
+        if (mano > h * 0.21f) {
+            mano = Math.round(h * 0.21f);
+            cw = Math.round(mano * JuegoUi.PROPORCION);
+        }
+        paso = Math.min(paso, cw + ui.px(14));
+        int fondo = h - Math.max(abajo, lado), yMano = fondo - mano;
+        for (int i = 0; i < cartas.length; i++) rCartas[i].set(x + i * paso - halo, yMano - halo, x + i * paso + cw + halo, fondo + halo);
+        // Los botones, juntos, tan altos como las cartas: el principal, mayor
+        int xB = x + 3 * paso + cw + ui.px(18), sep = ui.px(12), plantarH = Math.max(ui.px(48), Math.round((mano - sep) * 0.42f));
+        rTerminar.set(xB, yMano, x + ancho, fondo - plantarH - sep + sombra);
+        rPlantar.set(xB, fondo - plantarH, x + ancho, fondo + sombra);
+
+        int tantoH = ui.px(48), g = ui.px(h < ui.px(720) ? 8 : 12);
+        int libre = yMano - barraH - tantoH;                              // la mano del oponente, las dos franjas y cinco respiros
+        int dorso = Math.max(ui.px(44), Math.min(ui.px(130), Math.round((libre - 5 * g) * 0.18f)));
+        int alto = (libre - 5 * g - dorso) / 2;
+        // Con alto para ella, la cabecera de cada franja va encima de sus cartas, que asi son mayores; si no, a un lado
+        alto = Math.min(alto, panel[YO].cabeceraEncima(ancho, alto) ? panel[YO].altoFranja(ancho) : panel[YO].altoFranjaALado(ancho));
+        g = (libre - dorso - 2 * alto) / 5;
+        colocarDeFrente(w, x, ancho, barraH + g, dorso, alto, tantoH, g);
+        rCartel.set(x, barraH, x + ancho, fondo + sombra);
+        rSigno.set(x, barraH, x + ancho, fondo + sombra);
+    }
+
+    /** De frente: lo menos que puede medir una franja, como parte del alto al que ensena todo a su tamano mayor. */
+    private static final float FRENTE_MIN = 0.62f;
+
+    /** De frente, el alto que hay para la hoja de signo y el cartel, en px: desde 6 dp por debajo de la franja del jugador. */
+    private int bajoFranja() { return rSigno.bottom - rPanel[YO].bottom + ui.sombraPx - ui.px(6); }
+
+    /**
+     * De frente, el ancho de las dos cartas de la hoja de signo, en px: 72 dp o lo que quepa para que la hoja no suba
+     * sobre la franja del jugador (lo que se decide depende de sus cartas). {@code prieta}: con los respiros de la hoja
+     * recortados. Lo demas que se cuenta: la fila de la pregunta (48 dp) y los respiros de cada opcion (24).
+     */
+    private int cartaDeHoja(boolean prieta) {
+        int hueco = bajoFranja() - ui.sombraPx - signoMasTexto.getLineHeight() - ui.px(48 + 24 + (prieta ? 2 + 8 : 6 + 12));
+        return Math.max(ui.px(40), Math.min(ui.px(72), Math.round(hueco * JuegoUi.PROPORCION) - 1));
+    }
+
+    private boolean hojaPrieta;
+
+    /** Con poco alto bajo la franja, los respiros de arriba y de abajo de la hoja de signo se recortan antes de que encojan mas sus cartas. */
+    private void hojaPrieta(boolean si) {
+        if (hojaPrieta == si) return;
+        hojaPrieta = si;
+        if (!aLoAncho) ui.dentro(signo, 18, si ? 2 : 6, 8, si ? 8 : 12);
+    }
+
     /**
      * Sin alto para dos paneles uno encima del otro (la tapa de un plegable de concha): van uno junto al otro, el
      * del jugador a la izquierda y el del oponente a la derecha, con la mano y los botones debajo. El tanteo no se pone: las rondas siguen en las
@@ -1551,9 +1731,9 @@ final class JuegoMesa extends ViewGroup {
         if (!si) dp.rightMargin = ui.px(10);
         signoDos.setLayoutParams(dp);
         cartel.setOrientation(si ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-        // El sitio de los accesos, dentro de su mitad: las dos miden lo mismo y entre ellas queda el centro de la pantalla
+        // El sitio de los accesos (en el libro), dentro de su mitad: las dos miden lo mismo y entre ellas queda el centro de la pantalla
         cartelTextos.setLayoutParams(si ? mitad(0, medio) : ui.bloque(0));
-        cartelTextos.setPadding(si ? ui.px(44) : 0, 0, 0, 0);
+        cartelTextos.setPadding(si && libro ? ui.px(44) : 0, 0, 0, 0);
         cartelBoton.setMinimumHeight(ui.px(si ? 76 : 60) + ui.sombraPx);
         cartelBoton.setLayoutParams(si ? mitad(medio, 0) : ui.bloque(12));
     }
@@ -1562,20 +1742,52 @@ final class JuegoMesa extends ViewGroup {
     private float letraCartel = 1f;
     private String cartelMedido = "";
 
+    // Para que contenido y sitio se midio el titulo de la hoja de signo de frente ("": va a su tamano)
+    private String tituloMedido = "";
+    /** Tamano de letra de "Cancelar" en la hoja de signo, en sp (el de todos los enlaces de {@link JuegoUi}). */
+    private static final float CANCELAR_SP = 15f;
+
     /**
-     * En el libro el cartel ocupa la franja de la mano y no sube sobre las paginas. Donde el resultado no cabe en ella
+     * De frente, la hoja de signo tampoco sube sobre las cartas del jugador: con la letra del sistema grande la pregunta
+     * pide dos lineas altas, y entonces encoge lo justo, con el mismo limite que las letras del cartel. La hoja ya esta medida.
+     */
+    private void tituloEnSuSitio(int sitio) {
+        String que = deFrente ? sitio + "|" + rSigno.width() + "|" + signoTitulo.getText() + "|" + signoMasTexto.getTextSize() : "";
+        if (que.equals(tituloMedido)) return;
+        tituloMedido = que;
+        signoTitulo.setTextSize(aLoAncho ? 20 : 16);
+        signoCancelar.setTextSize(CANCELAR_SP);
+        int w = MeasureSpec.makeMeasureSpec(Math.max(0, rSigno.width()), MeasureSpec.EXACTLY), h = MeasureSpec.makeMeasureSpec(Math.max(0, rSigno.height()), MeasureSpec.AT_MOST);
+        signo.measure(w, h);
+        if (!deFrente) return;
+        for (float f = 0.97f, minimo = letraMinima(); signo.getMeasuredHeight() > sitio && f >= minimo; f -= 0.03f) {
+            signoTitulo.setTextSize((aLoAncho ? 20 : 16) * f);
+            signoCancelar.setTextSize(CANCELAR_SP * f);
+            signo.measure(w, h);
+        }
+    }
+
+    /** Lo que mas encoge una letra que no cabe: hasta quedar un 10 % por debajo de lo que mide con la letra del sistema a su tamano. */
+    private float letraMinima() {
+        android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
+        return Math.min(1f, Math.max(0.6f, dm.density / dm.scaledDensity)) * 0.9f;
+    }
+
+    /**
+     * En el libro el cartel ocupa la franja de la mano y no sube sobre las paginas; de frente, tampoco sube sobre las
+     * cartas del jugador. Donde el resultado no cabe en ella
      * (una pantalla cuadrada pequena con la letra del sistema grande) sus letras y sus respiros encogen lo justo:
      * como mucho, hasta quedar un 10 % por debajo de lo que miden con la letra del sistema a su tamano.
      */
     private void cartelEnSuSitio(int franja) {
-        String que = libro ? franja + "|" + rCartel.width() + "|" + cartelTitulo.getText() + "|" + cartelDetalle.getText() + "|"
+        boolean justo = libro || deFrente;
+        String que = justo ? franja + "|" + rCartel.width() + "|" + cartelTitulo.getText() + "|" + cartelDetalle.getText() + "|"
                 + cartelCreditos.getText() + "|" + cartelCreditos.getVisibility() : "";
         if (que.equals(cartelMedido)) return;
         cartelMedido = que;
         letraCartel(1f);
-        if (!libro) return;
-        android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
-        float minimo = Math.min(1f, Math.max(0.6f, dm.density / dm.scaledDensity)) * 0.9f;
+        if (!justo) return;
+        float minimo = letraMinima();
         int w = MeasureSpec.makeMeasureSpec(Math.max(0, rCartel.width()), MeasureSpec.EXACTLY), h = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
         for (float f = 1f; ; f -= 0.03f) {
             letraCartel(Math.max(f, minimo));
@@ -1590,8 +1802,8 @@ final class JuegoMesa extends ViewGroup {
         cartelTitulo.setTextSize(22 * f);
         cartelDetalle.setTextSize(15 * f);
         cartelCreditos.setTextSize(19 * f);
-        // Los respiros encogen mas deprisa que la letra: es lo que menos falta hace
-        float r = Math.max(0.3f, 1f - 3f * (1f - f));
+        // Los respiros encogen mas deprisa que la letra: es lo que menos falta hace (y de frente, en un telefono bajo, aun mas)
+        float r = Math.max(0.3f, 1f - (deFrente ? 7f : 3f) * (1f - f));
         cartelDetalle.setLayoutParams(ui.bloque(Math.round(4 * r)));
         cartelCreditos.setLayoutParams(ui.bloque(Math.round(8 * r)));
         ui.dentro(cartel, 18, Math.round(16 * r), 18, Math.round(14 * r));
