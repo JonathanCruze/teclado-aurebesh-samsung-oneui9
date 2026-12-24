@@ -210,10 +210,10 @@ public class JuegoRevision32Test {
             float dp = dp(), w = t.getWidth(), h = t.getHeight() - juego.mesa.ui().sombraPx;
             Bitmap b = Bitmap.createBitmap(t.getWidth(), t.getHeight(), Bitmap.Config.ARGB_8888);
             t.draw(new Canvas(b));
-            int filo = -1, y = t.getHeight() / 2;
+            int filo = -1, y = t.getHeight() / 2, luz = juego.mesa.k().retro.filoTurno;
             for (int x = 0; x < 12 * dp; x++) {
                 int c = b.getPixel(x, y);
-                if (Math.abs(Color.red(c) - 0xF0) + Math.abs(Color.green(c) - 0x9A) + Math.abs(Color.blue(c) - 0x1E) < 30) filo = x + 1;
+                if (Math.abs(Color.red(c) - Color.red(luz)) + Math.abs(Color.green(c) - Color.green(luz)) + Math.abs(Color.blue(c) - Color.blue(luz)) < 30) filo = x + 1;
             }
             assertTrue(d + ": el filo se ve", filo > 0);
             double pide = q[1] < 480 ? 4.5 : 5.8;
@@ -248,11 +248,11 @@ public class JuegoRevision32Test {
     }
 
     /** Cuantos pixeles de esa zona llevan el color del total encendido. */
-    private static int encendidos(Bitmap b, float x0, float y0, float x1, float y1) {
-        int n = 0;
+    private int encendidos(Bitmap b, float x0, float y0, float x1, float y1) {
+        int n = 0, luz = juego.mesa.k().retro.visorTinta;
         for (int y = Math.max(0, Math.round(y0)); y < Math.min(b.getHeight(), y1); y++) for (int x = Math.max(0, Math.round(x0)); x < Math.min(b.getWidth(), x1); x++) {
             int c = b.getPixel(x, y);
-            if (Math.abs(Color.red(c) - 0xFF) + Math.abs(Color.green(c) - 0xB8) + Math.abs(Color.blue(c) - 0x4A) < 40) n++;
+            if (Math.abs(Color.red(c) - Color.red(luz)) + Math.abs(Color.green(c) - Color.green(luz)) + Math.abs(Color.blue(c) - Color.blue(luz)) < 40) n++;
         }
         return n;
     }
@@ -275,10 +275,8 @@ public class JuegoRevision32Test {
                 float dp = dp();
                 RectF total = t.rectContador(), destello = t.rectDestello(), visor = t.rectVisor();
                 String d = q[0] + "x" + q[1] + ", carta " + carta + ", " + i * 32 + " ms";
-                if (t.rectEscala().isEmpty()) {
-                    // la ayuda, a la derecha del total y abajo
-                    pide(d + ", sobre la ayuda", -encendidos(b, total.right + (q[1] == 400 ? 3 : 6) * dp, total.bottom - 9 * dp, visor.right - 4 * dp, total.bottom), 0);
-                } else pide(d + ", sobre la ayuda", -encendidos(b, total.left, total.bottom + 2 * dp, total.right, total.bottom + 4 * dp), 0);
+                // la ayuda, a la derecha del total y abajo
+                pide(d + ", sobre la ayuda", -encendidos(b, total.right + (q[1] == 400 ? 3 : 6) * dp, total.bottom - 9 * dp, visor.right - 4 * dp, total.bottom), 0);
                 if (destello == null) continue;
                 float x = destello.left > total.left ? destello.left - 1.2f * dp : destello.right + 0.4f * dp;
                 pide(d + ", junto al destello", -encendidos(b, x, visor.top + 3 * dp, x + 0.8f * dp, visor.bottom - 3 * dp), 0);

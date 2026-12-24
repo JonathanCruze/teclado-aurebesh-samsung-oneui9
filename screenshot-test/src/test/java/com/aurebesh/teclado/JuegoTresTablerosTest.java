@@ -177,6 +177,16 @@ public class JuegoTresTablerosTest {
             JuegoVistaArnes.pasar(1300);
             assertTrue(m.cartelVisible());
             foto(n + "_ronda_ganada" + cola());
+            mesa(JuegoPartida.FASE_ROBAR, JuegoPartida.RIVAL, 2, H, "p3,n2,d4,p5", "1000", "7,3,p3", false, 1, "0100", "9,3", false, 0);
+            foto(n + "_su_turno" + cola());
+            m = mesa(JuegoPartida.FASE_RONDA, H, 2, JuegoPartida.RIVAL, "p3,n2,d4,p5", "0000", "10,9,5", false, 1, "0100", "9,8", false, 1);
+            assertTrue(m.cartelVisible());
+            foto(n + "_ronda_perdida" + cola());
+            m = mesa(JuegoPartida.FASE_DECIDIR, H, 4, H, "p3,n2,d4,p5", "0000", "9,8", false, 2, "1010", "10,7", true, 1);
+            m.cartas[0].performClick();
+            JuegoVistaArnes.pasar(1300);
+            assertTrue(m.partida().terminada());
+            foto(n + "_partida_ganada" + cola());
         }
         tema = Themes.ESTELAR.id;
         zen = true;
@@ -206,6 +216,17 @@ public class JuegoTresTablerosTest {
 
     @Test @Config(sdk = 35, qualifiers = "es-rMX-w832dp-h750dp-420dpi")
     public void foldGirado() throws Exception { turnos(Themes.NOCHE.id); }
+
+    /** El Vintage, que sigue al tema, en los ocho. */
+    @Test @Config(sdk = 35, qualifiers = "es-rMX-w411dp-h960dp-420dpi")
+    public void elVintageEnLosOchoTemas() throws Exception {
+        tablero = JuegoBanco.TABLERO_VINTAGE;
+        for (Themes.Theme t : Themes.ALL) {
+            tema = t.id;
+            miTurno();
+            foto("vintage_mi_turno" + cola());
+        }
+    }
 
     @Test @Config(sdk = 35, qualifiers = "es-rMX-w360dp-h400dp-420dpi")
     public void tapa() throws Exception { turnos(Themes.NOCHE.id); }

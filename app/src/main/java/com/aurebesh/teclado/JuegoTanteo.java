@@ -275,7 +275,7 @@ final class JuegoTanteo extends View {
                 RectF f = rPunto[j][i];
                 float px = f.centerX(), py = f.centerY();
                 if (k.retro != null) {
-                    // Una lampara por ronda: la recien ganada se enciende con un bote
+                    // Una tesela por ronda: la recien ganada se enciende con un bote
                     boolean nueva = j == pulsa && i == rondas[j] - 1 && t < 1f;
                     k.retro.lampara(cv, px, py, radio, i < rondas[j], k.tenue, nueva ? 0.35f + 0.65f * suave(Math.min(1f, t * 1.6f)) + 0.32f * (float) Math.sin(Math.PI * Math.min(1f, t * 1.25f)) : 1f);
                     continue;
