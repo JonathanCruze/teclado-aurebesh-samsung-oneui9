@@ -228,7 +228,7 @@ public class JuegoTablerosTest {
         assertEquals(VINTAGE, JuegoBanco.tablero(app));
         assertEquals("en uso", estado(t, VINTAGE));
         assertEquals("usar", estado(t, ZEN));
-        assertFalse("el aviso de la compra ya no es verdad", JuegoVistaArnes.visible(t.nota));
+        assertEquals("el aviso de la compra ya no es verdad: ahora confirma el que se usa", app.getString(R.string.juego_tablero_puesto, app.getString(R.string.juego_tablero_vintage)), t.nota.getText().toString());
         t.filaTablero[VINTAGE].performClick();           // el que ya esta puesto: nada
         assertEquals(VINTAGE, JuegoBanco.tablero(app));
         assertEquals(400, JuegoBanco.creditos(app));

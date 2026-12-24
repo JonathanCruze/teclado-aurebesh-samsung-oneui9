@@ -177,6 +177,14 @@ final class JuegoCartaView extends View {
         invalidate();
     }
 
+    private boolean cifraSobreVelo;
+    /** Con true, cuando no se puede jugar el velo oscurece el cristal pero no la cifra (con lo minimo y con el retro es siempre asi). */
+    void cifraSobreVelo(boolean si) {
+        if (cifraSobreVelo == si) return;
+        cifraSobreVelo = si;
+        invalidate();
+    }
+
     void elegir(boolean si) {
         if (elegida == si) return;
         elegida = si;
@@ -326,7 +334,7 @@ final class JuegoCartaView extends View {
     private void encima(Canvas cv) {
         pintadas++;
         rectCarta();
-        ui.k.cartaEncima(cv, r, carta.tipo, JuegoUi.signo(carta), String.valueOf(carta.valor), ui.ayuda(), apagada, 0);
+        ui.k.cartaEncima(cv, r, carta.tipo, JuegoUi.signo(carta), String.valueOf(carta.valor), ui.ayuda(), apagada, 0, cifraSobreVelo || ui.k.minimo || ui.k.retro != null);
         if (senalada && !apagada) ui.k.brilloPista(cv, r, carta.tipo, 1f + (ui.k.minimo ? 0.4f : 1.5f) * destello);
         if (elegida) {
             float g = Math.max(2f, 2.5f * ui.dp);

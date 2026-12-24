@@ -1143,7 +1143,7 @@ public class JuegoMesaTest {
             RuntimeEnvironment.setQualifiers("es-rMX-" + pantalla);
             JuegoMesa m = estado(Themes.NOCHE.id, H, "3,2,4,1,2", "10,9", true, 1, 2);
             assertFalse(pantalla + ": apilados", m.pareados() || m.lateral());
-            assertTrue(pantalla + ": con cartas de rejilla grandes: " + m.panel[H].rectHueco(0).width() / dp() + " dp", m.panel[H].rectHueco(0).width() >= 60 * dp());
+            assertTrue(pantalla + ": con cartas de rejilla grandes: " + m.panel[H].rectHueco(0).width() / dp() + " dp", m.panel[H].rectHueco(0).width() >= 58 * dp());     // (el marco del Vintage se queda con 1 dp y medio)
             assertTrue(pantalla + ": y el tanteo entre los paneles", m.panel[EL].getBottom() <= m.tanteo.getTop() && m.tanteo.getBottom() <= m.panel[H].getTop());
         }
     }
@@ -1260,7 +1260,7 @@ public class JuegoMesaTest {
             assertEquals(e[3], c.getString(R.string.juego_a11y_ganaste));
             assertEquals(e[4], c.getString(R.string.juego_a11y_gano));
             String mio = m.panel[H].getContentDescription().toString(), suyo = m.panel[EL].getContentDescription().toString();
-            assertTrue(e[0] + ": al jugador se le habla de tu: " + mio, mio.endsWith(e[1]) && !mio.contains(e[2]));
+            assertTrue(e[0] + ": al jugador se le habla de tu: " + mio, mio.contains(e[1]) && mio.endsWith(c.getString(R.string.juego_turno_tu) + ".") && !mio.contains(e[2]));
             assertFalse(e[0] + ": " + suyo, suyo.contains(e[1]) || suyo.contains(e[2]));
             // Los numeros concuerdan con lo que cuentan: nada de «1 cartas»
             for (String dicho : new String[]{mio, suyo}) {

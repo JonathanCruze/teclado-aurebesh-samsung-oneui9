@@ -170,8 +170,10 @@ final class JuegoCristal {
     final int bien;              // lo que sale bien (20 justos, ganar la ronda) como texto o trazo
     /** El acento, el aviso y lo que sale bien como texto sobre el cristal de un panel sin velo, con todo su brillo debajo (>= 4,5:1). */
     final int acentoBrillo, malBrillo, bienBrillo;
-    private final int cifraApagada;  // en un tablero minimo, la cifra de una carta de mano que ahora no se puede jugar (>= 3:1 bajo el velo)
+    private final int cifraApagada;  // la cifra de una carta de mano que ahora no se puede jugar, donde va encima del velo (>= 3:1)
     private final int acentoDorso;   // el acento del rombo de una carta boca abajo (>= 3:1)
+    /** El acento de los dibujos de la mesa de frente (>= 3:1): el rombo de una carta boca abajo suelta sobre la pagina y el destello, sobre todo el brillo del panel. */
+    final int acentoSuelto, acentoDestello;
     final int sobreTinte;        // texto sobre las cartas azules y rojas
     final int sobreRelleno;      // texto sobre el boton principal
     final int malLleno;          // el aviso como relleno de una marca (se paso): opaco
@@ -496,6 +498,10 @@ final class JuegoCristal {
         } else {
             acentoDorso = acentoTrazo;
         }
+        int[] sueltas = new int[bases.length];
+        for (int i = 0; i < bases.length; i++) sueltas[i] = sobre(AppPalette.alpha(brilloArriba, (brilloArriba >>> 24) / 2), sobre(cartaNeutra, bases[i]));
+        acentoSuelto = contraste ? acentoTrazo : AppPalette.toward(acentoTrazo, extremo, 3.1, sueltas);
+        acentoDestello = contraste ? acentoTrazo : AppPalette.toward(acentoTrazo, extremo, 3.1, conBrillo);
         acentoBrillo = contraste ? acento : AppPalette.toward(acento, extremo, 4.5, conBrillo);
         malBrillo = contraste ? mal : AppPalette.toward(mal, extremo, 4.5, conBrillo);
 
@@ -1112,6 +1118,11 @@ final class JuegoCristal {
      * cerrada, la cifra con su signo, la cifra de ayuda y el velo de la que ahora no se puede usar.
      */
     void cartaEncima(Canvas cv, RectF r, int tipo, String signo, String cifras, boolean ayuda, boolean apagada, int capaVelo) {
+        cartaEncima(cv, r, tipo, signo, cifras, ayuda, apagada, capaVelo, minimo || retro != null);
+    }
+
+    /** Ademas, {@code cifraSobreVelo}: en una carta apagada, el velo va bajo la cifra, que se sigue leyendo. */
+    void cartaEncima(Canvas cv, RectF r, int tipo, String signo, String cifras, boolean ayuda, boolean apagada, int capaVelo, boolean cifraSobreVelo) {
         float w = r.width(), h = r.height();
         float radio = radioCarta(r);
         if (retro != null) retro.filete(cv, r, radio, tipo == NEUTRA ? AppPalette.alpha(retro.fichaCanto, 0x8C) : AppPalette.alpha(retro.filete, 0xB3));
@@ -1132,7 +1143,7 @@ final class JuegoCristal {
         }
 
         int color = tintaCarta(tipo);
-        if (apagada && (minimo || retro != null)) {
+        if (apagada && cifraSobreVelo) {
             // Con lo minimo la carta que ahora no se juega se queda en rescoldo: el velo oscurece su cristal y encima la
             // cifra va apagada (en el modo zen, en ambar), lo justo para leerse. Velando tambien la cifra se quedaba en 2:1
             velar(cv, r, radio, calma ? VELO_RESCOLDO : velo);
@@ -1157,7 +1168,7 @@ final class JuegoCristal {
             Paint.FontMetrics fm = letra.getFontMetrics();
             cv.drawText(cifras, r.centerX(), r.top + h * 0.775f - (fm.ascent + fm.descent) / 2f, letra);
         }
-        if (apagada && !minimo && retro == null) velar(cv, r, radio, velo);
+        if (apagada && !cifraSobreVelo) velar(cv, r, radio, velo);
     }
 
     /** En calma, el velo de una carta apagada (bajo su cifra) y el color de esa cifra (mas de 3:1 sobre cualquiera de ellas). */
@@ -1187,6 +1198,13 @@ final class JuegoCristal {
 
     /** Lo mismo; sin el rombo, para las cartas que asoman debajo de la primera de un monton. */
     void dorso(Canvas cv, RectF r, boolean rombo) {
+        dorso(cv, r, rombo, acentoDorso);
+    }
+
+    /** Una de las cartas de la mano boca abajo cuando va suelta sobre la pagina, fuera de un panel. */
+    void dorsoSuelto(Canvas cv, RectF r) { dorso(cv, r, true, minimo ? acentoDorso : acentoSuelto); }
+
+    private void dorso(Canvas cv, RectF r, boolean rombo, int color) {
         float radio = radioCarta(r);
         if (retro != null) retro.dorso(cv, r, radio, rombo);
         else lamina(cv, r, radio, contraste ? 0xFF161616 : cartaNeutra, false);
@@ -1198,7 +1216,7 @@ final class JuegoCristal {
         forma.lineTo(r.centerX(), r.centerY() + d);
         forma.lineTo(r.centerX() - d, r.centerY());
         forma.close();
-        lleno.setColor(retro != null ? retro.rombo : acentoDorso);
+        lleno.setColor(retro != null ? retro.rombo : color);
         cv.drawPath(forma, lleno);
     }
 

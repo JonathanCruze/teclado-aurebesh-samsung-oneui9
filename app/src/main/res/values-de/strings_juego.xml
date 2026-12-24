@@ -187,7 +187,7 @@
     <string name="juego_tienda_tienes_t">Im Besitz</string>
     <string name="juego_tienda_carta_a11y">%1$s. Kostet %2$d Credits. Du hast %3$d.</string>
     <string name="juego_tienda_mi_mazo">Mein Deck</string>
-    <string name="juego_tienda_sin_saldo">Gewinne Partien, um Credits zu sammeln, und komm für deine Karte zurück.</string>
+    <string name="juego_tienda_sin_saldo">Gewinne Partien, um Credits zu sammeln, und komm dann wieder.</string>
     <string name="juego_tienda_hoja_a11y">Kaufen: %1$s. Preis: %2$d Credits. Dir bleiben %3$d.</string>
     <string name="juego_tienda_titulo_resta">Minus %1$d</string>
     <string name="juego_tienda_titulo_doble">Wendekarte %1$d</string>

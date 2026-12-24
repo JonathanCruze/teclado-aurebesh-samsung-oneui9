@@ -1058,13 +1058,10 @@ final class JuegoMesa extends ViewGroup {
         }
         if (p.plantado(j)) b.append(' ').append(c.getString(j == YO ? R.string.juego_pie_plantas : R.string.juego_pie_planta)).append('.');
         if (delante != 0) b.append(' ').append(c.getString(delante));
-        if (k.minimo) {
-            // Con lo minimo se ve menos, y se oye todo: tambien lo que dice su estado (de quien es el turno, mas de 20,
-            // de quien es la partida), si no lo ha dicho ya
-            int tipo = panel[j].estadoTipo();
-            boolean dicho = tipo == JuegoTablero.SIN_MARCA || tipo == JuegoTablero.PLANTADO || (tipo == JuegoTablero.GANA && !p.terminada());
-            if (!dicho) b.append(' ').append(panel[j].estadoTexto()).append('.');
-        }
+        // Y lo que dice su estado (de quien es el turno, mas de 20, de quien es la partida), si no lo ha dicho ya
+        int tipo = panel[j].estadoTipo();
+        boolean dicho = tipo == JuegoTablero.SIN_MARCA || tipo == JuegoTablero.PLANTADO || (tipo == JuegoTablero.GANA && !(chill && p.terminada()));
+        if (!dicho) b.append(' ').append(panel[j].estadoTexto()).append('.');
         if (j == EL) b.append(' ').append(c.getString(R.string.juego_a11y_mano_rival, p.enMano(EL)));
         return b.toString();
     }
@@ -1293,13 +1290,15 @@ final class JuegoMesa extends ViewGroup {
         hojasALoAncho(libro || frenteAncha);
         int minimo = aLoAncho ? rCartas[0].height() - margenCarta() + ui.sombraPx : 0;
         cartel.setMinimumHeight(minimo);
-        // De frente, hojas y cartel caben entre la franja del jugador y el fondo: sus cartas son la explicacion de lo que dicen
-        int bajoFranja = deFrente ? bajoFranja() : 0;
-        cartelEnSuSitio(deFrente ? bajoFranja : minimo);
+        // De frente, y con las rejillas una encima de otra, hojas y cartel caben entre el panel del jugador y el fondo: sus
+        // cartas son la explicacion de lo que dicen. (La mesa del modo zen no lleva cartel y su hoja se queda como esta)
+        bajoPanel = deFrente || (!pareados && !k.calma);
+        int bajoFranja = bajoPanel ? bajoFranja() : 0;
+        cartelEnSuSitio(bajoPanel ? bajoFranja : minimo);
         signo.setMinimumHeight(minimo);
         // Las dos cartas de la hoja: a su tamano o, en una pantalla grande, lo que deje el sitio de la mano (sin subir sobre los paneles)
-        hojaPrieta(deFrente && !aLoAncho && cartaDeHoja(false) < ui.px(72));
-        int cartaSigno = deFrente && !aLoAncho ? cartaDeHoja(hojaPrieta) : !aLoAncho ? ui.px(72) : Math.max(ui.px(48), Math.min(ui.px(80),
+        hojaPrieta(bajoPanel && !aLoAncho && cartaDeHoja(false) < ui.px(72));
+        int cartaSigno = bajoPanel && !aLoAncho ? cartaDeHoja(hojaPrieta) : !aLoAncho ? ui.px(72) : Math.max(ui.px(48), Math.min(ui.px(80),
                 Math.round((minimo - ui.sombraPx - ui.px(12 + 16 + 4) - signoMasTexto.getLineHeight()) * JuegoUi.PROPORCION) - 1));
         if (signoMasCarta.getLayoutParams().width != cartaSigno) {
             signoMasCarta.getLayoutParams().width = cartaSigno;
@@ -1483,6 +1482,7 @@ final class JuegoMesa extends ViewGroup {
     private void enFranjas(boolean si) {
         deFrente = si;
         for (int j = 0; j < 2; j++) panel[j].franja(si);
+        for (int i = 0; i < cartas.length; i++) cartas[i].cifraSobreVelo(si);
     }
 
     /** True si la ultima medida puso la mesa de frente: dos franjas a todo el ancho, el oponente arriba y el jugador abajo. */
@@ -1599,7 +1599,10 @@ final class JuegoMesa extends ViewGroup {
     /** De frente: lo menos que puede medir una franja, como parte del alto al que ensena todo a su tamano mayor. */
     private static final float FRENTE_MIN = 0.62f;
 
-    /** De frente, el alto que hay para la hoja de signo y el cartel, en px: desde 6 dp por debajo de la franja del jugador. */
+    /** True si la hoja de signo y el cartel no pueden subir sobre el panel del jugador, que lleva encima de ellos sus cartas y su estado. */
+    private boolean bajoPanel;
+
+    /** El alto que hay para la hoja de signo y el cartel, en px: desde 6 dp por debajo del panel del jugador. */
     private int bajoFranja() { return rSigno.bottom - rPanel[YO].bottom + ui.sombraPx - ui.px(6); }
 
     /**
@@ -1752,14 +1755,14 @@ final class JuegoMesa extends ViewGroup {
      * pide dos lineas altas, y entonces encoge lo justo, con el mismo limite que las letras del cartel. La hoja ya esta medida.
      */
     private void tituloEnSuSitio(int sitio) {
-        String que = deFrente ? sitio + "|" + rSigno.width() + "|" + signoTitulo.getText() + "|" + signoMasTexto.getTextSize() : "";
+        String que = bajoPanel ? sitio + "|" + rSigno.width() + "|" + signoTitulo.getText() + "|" + signoMasTexto.getTextSize() : "";
         if (que.equals(tituloMedido)) return;
         tituloMedido = que;
         signoTitulo.setTextSize(aLoAncho ? 20 : 16);
         signoCancelar.setTextSize(CANCELAR_SP);
         int w = MeasureSpec.makeMeasureSpec(Math.max(0, rSigno.width()), MeasureSpec.EXACTLY), h = MeasureSpec.makeMeasureSpec(Math.max(0, rSigno.height()), MeasureSpec.AT_MOST);
         signo.measure(w, h);
-        if (!deFrente) return;
+        if (!bajoPanel) return;
         for (float f = 0.97f, minimo = letraMinima(); signo.getMeasuredHeight() > sitio && f >= minimo; f -= 0.03f) {
             signoTitulo.setTextSize((aLoAncho ? 20 : 16) * f);
             signoCancelar.setTextSize(CANCELAR_SP * f);
@@ -1780,7 +1783,7 @@ final class JuegoMesa extends ViewGroup {
      * como mucho, hasta quedar un 10 % por debajo de lo que miden con la letra del sistema a su tamano.
      */
     private void cartelEnSuSitio(int franja) {
-        boolean justo = libro || deFrente;
+        boolean justo = libro || bajoPanel;
         String que = justo ? franja + "|" + rCartel.width() + "|" + cartelTitulo.getText() + "|" + cartelDetalle.getText() + "|"
                 + cartelCreditos.getText() + "|" + cartelCreditos.getVisibility() : "";
         if (que.equals(cartelMedido)) return;
@@ -1803,7 +1806,7 @@ final class JuegoMesa extends ViewGroup {
         cartelDetalle.setTextSize(15 * f);
         cartelCreditos.setTextSize(19 * f);
         // Los respiros encogen mas deprisa que la letra: es lo que menos falta hace (y de frente, en un telefono bajo, aun mas)
-        float r = Math.max(0.3f, 1f - (deFrente ? 7f : 3f) * (1f - f));
+        float r = Math.max(0.3f, 1f - (bajoPanel ? 7f : 3f) * (1f - f));
         cartelDetalle.setLayoutParams(ui.bloque(Math.round(4 * r)));
         cartelCreditos.setLayoutParams(ui.bloque(Math.round(8 * r)));
         ui.dentro(cartel, 18, Math.round(16 * r), 18, Math.round(14 * r));

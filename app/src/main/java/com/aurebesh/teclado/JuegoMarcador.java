@@ -50,6 +50,23 @@ final class JuegoMarcador extends View {
         JuegoUi.comoBoton(this);
     }
 
+    // Lo que la pastilla queda por debajo del centro de la zona tactil, en px
+    private int baja;
+
+    /**
+     * La zona tactil sube esos px y la pastilla se queda donde estaba: con poco alto (un telefono apaisado) lo que el
+     * marcador tiene justo debajo es una carta de la mano, y su zona se quedaba con la esquina.
+     */
+    void subirZona(int px) {
+        if (baja == px) return;
+        baja = px;
+        requestLayout();
+        invalidate();
+    }
+
+    /** Lo que ha subido la zona tactil, en px. */
+    int zonaSubida() { return baja; }
+
     /** Pinta con los colores de esa paleta: la de la app o, con el modo chill a la vista, la del juego. */
     void tema(JuegoUi otra) {
         if (otra == null || otra == ui) return;
@@ -143,14 +160,14 @@ final class JuegoMarcador extends View {
     /** La pastilla que se dibuja (48 x 26 dp, centrada en la zona tactil), en px de la vista. */
     RectF rectPastilla() {
         float k = ui.dp;
-        float cx = getWidth() / 2f, cy = getHeight() / 2f;
+        float cx = getWidth() / 2f, cy = getHeight() / 2f + baja;
         return new RectF(cx - 24 * k, cy - 13 * k, cx + 24 * k, cy + 13 * k);
     }
 
     @Override
     protected void onDraw(Canvas cv) {
         float k = ui.dp;
-        float cx = getWidth() / 2f, cy = getHeight() / 2f;
+        float cx = getWidth() / 2f, cy = getHeight() / 2f + baja;
         // Pastilla: una superficie apenas mas clara u oscura que el fondo, para que se lea como un control
         pastilla.set(rectPastilla());
         pincel.setStyle(Paint.Style.FILL);
@@ -175,7 +192,7 @@ final class JuegoMarcador extends View {
                         pincel.setStyle(Paint.Style.STROKE);
                         pincel.setStrokeWidth(1.6f * k);
                         pincel.setColor(AppPalette.alpha(ui.acentoFondo, Math.round(220 * (1f - t))));
-                        cv.drawCircle(x, y, (5f + 13f * t) * k, pincel);
+                        cv.drawCircle(x, y, (5f + (baja > 0 ? 8f : 13f) * t) * k, pincel);
                         pincel.setStyle(Paint.Style.FILL);
                     }
                     // Bote: dos saltos cortos hacia arriba, el segundo mas bajo

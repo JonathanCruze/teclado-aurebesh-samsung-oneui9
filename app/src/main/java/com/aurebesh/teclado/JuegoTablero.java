@@ -722,8 +722,8 @@ final class JuegoTablero extends View {
 
     /** Alto de la cabecera de un panel estrecho de ese alto util, en px. */
     private float cabecera(float h) {
-        float d = ui.dp;
-        return h < 250 * d ? Math.max(50 * d, Math.min(62 * d, h * 0.26f)) : Math.max(100 * d, Math.min(116 * d, h * 0.30f));
+        float d = ui.dp, visor = k.retro == null ? 0f : (h < 250 * ui.dp ? 3 * holgura(h) : 5) * d;           // el visor del retro pide algo mas de alto alrededor del total
+        return visor + (h < 250 * d ? Math.max(50 * d, Math.min(62 * d, h * 0.26f)) : Math.max(100 * d, Math.min(116 * d, h * 0.30f)));
     }
 
     /** El ancho minimo de la mitad de informacion en un panel de ese ancho, en px. */
@@ -737,7 +737,7 @@ final class JuegoTablero extends View {
         boolean bajo = h < 200 * d;
         float relleno = (bajo ? 10 : 12) * d, hueco = (bajo ? 4 : 6) * d;
         float porAlto = (h - 2 * relleno - 2 * hueco) / LADO * JuegoUi.PROPORCION;
-        float porAncho = (w - 3 * relleno - infoMinima(w) - 2 * hueco) / LADO;
+        float porAncho = (w - 3 * relleno - infoMinima(w) + (k.retro == null ? 0f : d) - 2 * hueco) / LADO;
         return Math.min(Math.min(porAlto, CARTA_MAX * d), porAncho);
     }
 
@@ -757,7 +757,7 @@ final class JuegoTablero extends View {
             calcular(w, alto);
             return sw;
         }
-        float ancha = cartaAncho(w, alto - ui.sombraPx), estrecha = cartaEstrecho(w, alto - ui.sombraPx);
+        float m = 2 * margenRetro(w, alto - ui.sombraPx), ancha = cartaAncho(w - m, alto - ui.sombraPx - m), estrecha = cartaEstrecho(w - m, alto - ui.sombraPx - m);
         return ancha < estrecha * 0.9f ? estrecha : ancha;
     }
 
@@ -993,6 +993,32 @@ final class JuegoTablero extends View {
             calcularFranja(w, h);
             return;
         }
+        float m = margenRetro(w, h);
+        if (m == 0f) {
+            calcularRejilla(w, h);
+            return;
+        }
+        calcularRejilla(w - 2 * m, h - 2 * m);
+        xHuecos += m;
+        yHuecos += m;
+        rInfo.offset(m, m);
+    }
+
+    /**
+     * Con el acabado retro, lo que el marco y su filo encendido se comen del relleno de un panel, en px: todo lo de dentro se
+     * aparta eso del borde, para que no roce el filo. 0 con los demas, que no llevan marco.
+     */
+    private float margenRetro(float w, float h) {
+        if (k.retro == null) return 0f;
+        return (libro ? 1.5f : cartaAncho(w, h) < cartaEstrecho(w, h) * 0.9f ? 4f * holgura(h) : 2.75f) * ui.dp;       // (lo que falta en cada disposicion, y no mas: lo pagan las cartas)
+    }
+
+    /** De 0 a 1: cuanto alto tiene un panel pequeno para el aire del retro. En uno bajisimo (una ventana partida) no queda: es de las cartas. */
+    private float holgura(float h) { return Math.max(0f, Math.min(1f, (h - 165 * ui.dp) / (30 * ui.dp))); }
+
+    /** La geometria de un panel con su rejilla de nueve huecos en ese sitio, contada desde su esquina. */
+    private void calcularRejilla(float w, float h) {
+        float d = ui.dp;
         if (libro) {
             calcularLibro(w, h);
             return;
@@ -1043,6 +1069,7 @@ final class JuegoTablero extends View {
             mw = 11 * d;
             hMarca = Math.min(hNombre, 24 * d);
             altoCifra = Math.min(hFilaB * 0.82f, 30 * d);
+            if (k.retro != null) altoCifra = Math.min(altoCifra, Math.max(20.5f * d, hFilaB - 7 * d));        // dentro de su visor, sin tocar el aro
         } else if (compacto) {
             gi = 5 * d;
             hNombre = 22 * d;
@@ -1051,10 +1078,11 @@ final class JuegoTablero extends View {
             hFilaB = mw / JuegoUi.PROPORCION;
             hMarca = 28 * d;
             altoCifra = Math.min((alt - hNombre - hFilaB - 2 * gi) * 0.9f, 56 * d);
+            if (k.retro != null) altoCifra = Math.min(altoCifra, alt - hNombre - hFilaB - 19 * d);
         } else {
             gi = Math.max(4 * d, Math.min(10 * d, alt * 0.035f));
             hNombre = Math.max(18 * d, Math.min(24 * d, alt * 0.10f));
-            dm = Math.max(12 * d, Math.min(17 * d, alt * 0.072f));
+            dm = Math.max(12 * d, Math.min(17 * d, (alt + (k.retro == null ? 0f : 6 * d)) * 0.072f));
             mw = Math.max(14 * d, Math.min(22 * d, alt * 0.082f));
             hFilaB = sinFila ? 0f : Math.max(dm, mw / JuegoUi.PROPORCION);
             hMarca = Math.max(26 * d, Math.min(34 * d, alt * 0.135f));   // la marca escrita, grande: se ve de un vistazo
@@ -1073,6 +1101,7 @@ final class JuegoTablero extends View {
     /** El ancho que el contador puede ocupar en una mitad de informacion de ese ancho. */
     private float anchoContador(float anc) {
         float d = ui.dp;
+        if (mini && k.retro != null) return Math.min(anc * 0.52f, anc - 3.72f * dm - 40 * d);     // en su visor caben tambien su cifra normal y el destello
         if (mini) return anc * 0.52f;
         if (franja && aUnLado) return anc * 0.80f;                  // a su derecha, su cifra de ayuda y, encima, el destello
         if (franja) return anc * 0.47f;                             // a su derecha, su cifra de ayuda, el nombre y la pastilla
@@ -1571,6 +1600,7 @@ final class JuegoTablero extends View {
         float tope = mini ? rContador.width() : anchoContador(rInfo.width());
         if (ancho > tope && ancho > 0) alto *= tope / ancho;         // un total intermedio mas ancho que el final, mientras cuenta
         if (mini) xCont = rContador.right - k.anchoNumero(cifras, alto);
+        if (k.retro != null && pulso > 1f) pulso = Math.min(pulso, latidoRetro(k.anchoNumero(cifras, alto), alto));
         int guardado = cv.save();
         if (pulso != 1f) cv.scale(pulso, pulso, mini ? rContador.right : xCont, cyCont);
         if (k.minimo && llegando) {
@@ -1592,7 +1622,7 @@ final class JuegoTablero extends View {
             cv.drawText(cifras, xAyuda + aparta, yAyuda, texto);
         }
         // --- Quien va por delante en la ronda: un destello junto a su contador
-        if (hayDestello) k.destello(cv, rDestello.centerX() + aparta, rDestello.centerY(), rDestello.width() / 2f, tTrazo);
+        if (hayDestello) k.destello(cv, rDestello.centerX() + aparta, rDestello.centerY(), rDestello.width() / 2f, franja ? k.acentoDestello : tTrazo);
 
         // --- La rejilla de nueve huecos o, en franja, su fila
         int enMesa = p.enMesa(jugador), casillas = animFila != null ? JuegoPartida.MESA_MAX : huecos();
@@ -1763,18 +1793,21 @@ final class JuegoTablero extends View {
         rEscala.setEmpty();
         if (mini) {
             // En la tapa, entre las tres lamparas y el borde; el destello, mas pequeno, a la izquierda del total
-            rVisor.set(rInfo.left + 3.72f * dm + 4 * d, rInfo.bottom - hFilaB - 2 * d, rInfo.right + 2 * d, rInfo.bottom + 3 * d);
-            mover(-4 * d, 0.5f * d);
+            rVisor.set(rInfo.left + 3.72f * dm + 4 * d, rInfo.bottom - hFilaB - 0.5f * d, rInfo.right + 2 * d, rInfo.bottom + 0.5f * d);
+            mover(-4 * d, 0f);
             float cy = rDestello.centerY(), x = rContador.left - 3 * d;
             rDestello.set(x - 9 * d, cy - 4.5f * d, x, cy + 4.5f * d);
         } else if (compacto && libro) {
             float fin = rInfo.left + Math.max(k.anchoNumero("20", altoCifra), k.anchoNumero("18", altoCifra)) + 9 * d + (ayuda ? anchoTexto("20", Math.min(22f * d, altoCifra * 0.32f)) : 14 * d);
-            rVisor.set(rInfo.left - 5 * d, rInfo.bottom - altoCifra - 8 * d, fin + 8 * d, rInfo.bottom + 7 * d);
-            mover(1.5f * d, 0f);
+            rVisor.set(rInfo.left - 2.5f * d, rInfo.bottom - altoCifra - 8 * d, fin + 8 * d, rInfo.bottom + 7 * d);
+            mover(3 * d, 0f);
         } else if (compacto) {
             float fin = rInfo.left + Math.max(k.anchoNumero("20", altoCifra), k.anchoNumero("18", altoCifra)) + (ayuda ? altoCifra * 0.2f + anchoTexto("20", Math.max(11f * d, altoCifra * 0.36f)) : 14 * d);
-            rVisor.set(rInfo.left - 2 * d, rContador.centerY() - altoCifra / 2f - 5 * d, fin + 14 * d, rContador.centerY() + altoCifra / 2f + 5 * d);
+            float sube = Math.min(altoCifra / 2f + 5 * d, (rInfo.height() - hNombre - hFilaB) / 2f - 3 * d);     // a 3 dp de los dorsos
+            rVisor.set(rInfo.left - 2 * d, rContador.centerY() - sube, fin + 14 * d, rContador.centerY() + sube);
             mover(6 * d, 0f);
+            // La pastilla de estado va a su lado, no encima: si su texto es largo, encoge
+            if (!marcaArriba) rMarca.left = Math.max(rMarca.left, Math.min(rVisor.right + 6 * d, rMarca.right));
         } else {
             float cy = rContador.centerY(), bajo = ayuda ? yAyuda : cy + altoCifra / 2f;
             float arriba = Math.max(rNombre.bottom + 3 * d, cy - altoCifra / 2f - 10 * d), abajo = Math.min(rInfo.bottom - hMarca - 4 * d, bajo + 11 * d);
@@ -1783,6 +1816,23 @@ final class JuegoTablero extends View {
             float izq = ayuda ? xAyuda + anchoTexto("20", tamAyuda) + 9 * d : rVisor.left + 10 * d;
             if (ayuda && rVisor.right - 9 * d - izq >= 56 * d) rEscala.set(izq, yAyuda - tamAyuda * 0.95f, rVisor.right - 10 * d, yAyuda + 3 * d);
         }
+    }
+
+    /**
+     * Con el acabado retro, lo mas que puede latir un total de ese ancho y ese alto sin salirse de su sitio en el visor: ni
+     * pisa su cifra normal, ni la escala, ni el destello, ni el borde.
+     */
+    private float latidoRetro(float ancho, float alto) {
+        float d = ui.dp, cy = rContador.centerY(), arriba = rVisor.top + 3 * d, abajo = rVisor.bottom - 3 * d, sitio;
+        if (mini) sitio = rContador.right - (hayDestello ? rDestello.right : rVisor.left + 3 * d) - 1.5f * d;
+        else {
+            float der = rVisor.right - 3 * d;
+            if (hayDestello) der = Math.min(der, rDestello.left - 1.5f * d);
+            if (tamAyuda > 0f && xAyuda >= rContador.right) der = Math.min(der, xAyuda - 1.5f * d);
+            else if (tamAyuda > 0f) abajo = Math.min(abajo, yAyuda - tamAyuda * 0.78f - 1.5f * d);
+            sitio = der - rContador.left;
+        }
+        return Math.max(1f, Math.min(sitio / Math.max(1f, ancho), 2f * Math.min(cy - arriba, abajo - cy) / Math.max(1f, alto)));
     }
 
     /** Corre, juntos, el total, su cifra normal y su destello. */

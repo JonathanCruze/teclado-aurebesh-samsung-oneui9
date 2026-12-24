@@ -368,11 +368,20 @@ final class JuegoTienda {
         if (JuegoBanco.tieneTablero(c, cual)) {
             if (JuegoBanco.tablero(c) == cual || !JuegoBanco.ponerTablero(c, cual)) return;
             JuegoSonido.tocar(c, JuegoSonido.TOQUE);
+            String dice = c.getString(R.string.juego_tablero_puesto, nombre);
+            // Lo que dijera la cabecera de otro tablero (comprado, no alcanza) ya no viene a cuento: ahora confirma este, sin
+            // cambiar de alto, para que la lista no se mueva bajo el dedo
+            if (notaTipo == NOTA_TABLERO || (faltaTablero >= 0 && JuegoBanco.creditos(c) >= JuegoBanco.precioMinimo())) {
+                int lineas = Math.max(nota.getLineCount(), nota.getMinLines());
+                nota.setText(dice);
+                nota.setTextColor(k.tinta);
+                nota.setMinLines(lineas);
+                notaTipo = NOTA_TABLERO;
+            }
             faltaTablero = -1;
-            if (notaTipo == NOTA_TABLERO) notaTipo = NOTA_FALTAN;     // "comprado, ya lo usan..." deja de ser verdad: que pintar() lo quite
             pintar(false);
             casa.cambiaBajoElDedo();
-            filaTablero[cual].announceForAccessibility(c.getString(R.string.juego_tablero_puesto, nombre));
+            filaTablero[cual].announceForAccessibility(dice);
             return;
         }
         int creditos = JuegoBanco.creditos(c), cuesta = JuegoBanco.precioTablero(cual);
@@ -519,6 +528,7 @@ final class JuegoTienda {
 
     /** El aviso de la cabecera, en el color de aviso (sin anunciarlo: lo anuncia quien lo provoca). */
     private void avisar(String s, int tipo) {
+        nota.setMinLines(0);
         nota.setText(s);
         nota.setTextColor(k.mal);
         nota.setVisibility(View.VISIBLE);
@@ -649,6 +659,7 @@ final class JuegoTienda {
     }
 
     private void decir(String s, boolean conMazo, boolean aviso) {
+        nota.setMinLines(0);
         nota.setText(s);
         nota.setTextColor(aviso ? k.mal : k.tinta);
         nota.setVisibility(View.VISIBLE);

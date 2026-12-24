@@ -358,6 +358,7 @@ final class JuegoPaginador extends ViewGroup {
         int ws = MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), hs = MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY);
         principal.measure(ws, hs);
         if (juego != null) juego.measure(ws, hs);
+        marcador.subirZona(h < ui.px(480) ? ui.px(10) : 0);                 // su pastilla acaba a 51 dp y la mano empieza a 52
         marcador.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(h, MeasureSpec.AT_MOST));
     }
 
@@ -368,7 +369,7 @@ final class JuegoPaginador extends ViewGroup {
         if (juego != null) juego.layout(0, 0, w, h);
         int mw = marcador.getMeasuredWidth(), mh = marcador.getMeasuredHeight();
         int derecha = w - bordeDerecha - ui.px(10);
-        int arriba = bordeArriba + ui.px(14);
+        int arriba = bordeArriba + ui.px(14) - marcador.zonaSubida();
         marcador.layout(derecha - mw, arriba, derecha, arriba + mh);
         colocar();
     }

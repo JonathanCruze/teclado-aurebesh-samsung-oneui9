@@ -187,7 +187,7 @@
     <string name="juego_tienda_tienes_t">Tienes</string>
     <string name="juego_tienda_carta_a11y">%1$s. Cuesta %2$d créditos. Tienes %3$d.</string>
     <string name="juego_tienda_mi_mazo">Mi mazo</string>
-    <string name="juego_tienda_sin_saldo">Gana partidas para reunir créditos y vuelve por tu carta.</string>
+    <string name="juego_tienda_sin_saldo">Gana partidas para reunir créditos y vuelve.</string>
     <string name="juego_tienda_hoja_a11y">Comprar: %1$s. Precio, %2$d créditos. Te quedarán %3$d.</string>
     <string name="juego_tienda_titulo_resta">Resta %1$d</string>
     <string name="juego_tienda_titulo_doble">Doble %1$d</string>

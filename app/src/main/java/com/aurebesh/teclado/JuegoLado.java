@@ -77,7 +77,7 @@ final class JuegoLado extends View {
         for (int i = 0; i < rCarta.length; i++) {
             if (p.usada(jugador, i)) {
                 if (!k.minimo) k.hueco(cv, rCarta[i]);    // con lo minimo, la que gasto deja de estar y ya
-            } else k.dorso(cv, rCarta[i]);
+            } else k.dorsoSuelto(cv, rCarta[i]);
         }
     }
 }

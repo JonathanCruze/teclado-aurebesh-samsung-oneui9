@@ -187,7 +187,7 @@
     <string name="juego_tienda_tienes_t">Owned</string>
     <string name="juego_tienda_carta_a11y">%1$s. Costs %2$d credits. You own %3$d.</string>
     <string name="juego_tienda_mi_mazo">My deck</string>
-    <string name="juego_tienda_sin_saldo">Win matches to earn credits and come back for your card.</string>
+    <string name="juego_tienda_sin_saldo">Win matches to earn credits and come back.</string>
     <string name="juego_tienda_hoja_a11y">Buy: %1$s. Price, %2$d credits. You will have %3$d left.</string>
     <string name="juego_tienda_titulo_resta">Minus %1$d</string>
     <string name="juego_tienda_titulo_doble">Flip %1$d</string>
