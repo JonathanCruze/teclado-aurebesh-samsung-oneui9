@@ -237,7 +237,7 @@
     <string name="juego_tableros_sub">They change how the table looks, not the rules.</string>
     <string name="juego_tableros_zen">Zen mode always uses its own table.</string>
     <string name="juego_tablero_clasico_que">Two strips of glass, one per player.</string>
-    <string name="juego_tablero_vintage_que">Two 3&#160;×&#160;3 grids, like an old machine.</string>
+    <string name="juego_tablero_vintage_que">Two 3&#160;×&#160;3 grids, like the console of an old starship.</string>
     <string name="juego_tablero_zen_que">Just the totals and the cards, nothing else.</string>
     <string name="juego_tablero_usar">Use</string>
     <string name="juego_tablero_en_uso">In use</string>

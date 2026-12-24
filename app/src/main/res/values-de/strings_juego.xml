@@ -237,7 +237,7 @@
     <string name="juego_tableros_sub">Sie ändern das Aussehen, nicht die Regeln.</string>
     <string name="juego_tableros_zen">Der Zen-Modus hat immer seinen eigenen Tisch.</string>
     <string name="juego_tablero_clasico_que">Zwei Glasstreifen, einer pro Spieler.</string>
-    <string name="juego_tablero_vintage_que">Zwei 3&#160;×&#160;3-Raster wie an einem alten Gerät.</string>
+    <string name="juego_tablero_vintage_que">Zwei 3&#160;×&#160;3-Raster, wie die Konsole eines alten Raumschiffs.</string>
     <string name="juego_tablero_zen_que">Nur die Summen und die Karten, sonst nichts.</string>
     <string name="juego_tablero_usar">Nutzen</string>
     <string name="juego_tablero_en_uso">Aktiv</string>

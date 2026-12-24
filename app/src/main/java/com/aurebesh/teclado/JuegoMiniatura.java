@@ -7,7 +7,7 @@ import android.view.View;
 
 /**
  * Un tablero en pequeno, para la tienda: lo justo para reconocerlo de un vistazo. El clasico, dos franjas de cristal con
- * su total y su fila de cartas cada una; el Vintage, dos aparatos antiguos con su visor y su rejilla de 3 x 3; el Zensational, un total y
+ * su total y su fila de cartas cada una; el Vintage, dos zonas de una mesa de metal con su lector y su rejilla; el Zensational, un total y
  * unas pocas cartas sueltas, sin nada mas. Se pinta con los colores del tema (en el
  * modo zen, con los suyos), menos el Vintage, que trae los de su tablero.
  */
@@ -140,7 +140,7 @@ final class JuegoMiniatura extends View {
     }
 
     /**
-     * Dos aparatos, uno junto a otro: su marco de baquelita, su chapa, el visor encendido con el total y la rejilla de 3 x 3 con
+     * La mesa de metal con sus dos zonas, una junto a otra: su canal de luz, el lector con el total y la rejilla de 3 x 3 con
      * sus casillas, haya carta o no. Con los colores de ese tablero ({@link JuegoRetro}); en el modo zen, donde nada puede
      * salirse de las brasas, con los de la casa.
      */
@@ -152,24 +152,41 @@ final class JuegoMiniatura extends View {
             lleno.setColor(retro.mesa);
             cv.drawRoundRect(r, 10 * u, 10 * u, lleno);
         }
-        int cMarco = brasas ? gris : k.contraste ? 0xFFFFFFFF : retro.marco, cChapa = brasas ? k.fondo | 0xFF000000 : retro.chapa;
         int cHueco = brasas ? 0 : retro.hueco, cVisor = brasas ? 0xFF000000 : retro.visor, cTotal = brasas ? k.tinta : retro.visorTinta;
         int cFicha = brasas ? gris : retro.ficha, cSuma = brasas ? azul : esmalte(true), cResta = brasas ? rojo : esmalte(false);
-        float m = 6 * u, entre = 4 * u, marco = 2.6f * u, ancho = (w - 2 * m - entre) / 2f, alto = h - 2 * m;
+        float m = 5 * u, entre = 5 * u, ancho = (w - 2 * m - entre) / 2f, alto = h - 2 * m, dentro = 4 * u;
+        if (!brasas && !k.contraste) {
+            // La franja de pintura vieja, entre las dos zonas
+            lleno.setColor(retro.oxido);
+            cv.drawRect(w / 2f - 0.9f * u, m + 3 * u, w / 2f + 0.9f * u, h - m - 3 * u, lleno);
+        }
         for (int j = 0; j < 2; j++) {
-            float x = m + j * (ancho + entre), dentro = marco + 1.8f * u;
-            r.set(x, m, x + ancho, m + alto);
-            lleno.setColor(cMarco);
-            cv.drawRoundRect(r, 3.6f * u, 3.6f * u, lleno);
-            r.inset(marco, marco);
-            lleno.setColor(cChapa);
-            cv.drawRoundRect(r, 1.8f * u, 1.8f * u, lleno);
-            // El visor, a todo lo ancho
-            float altoVisor = 13 * u, y = m + dentro;
+            float x = m + j * (ancho + entre), g = Math.max(1f, 1.3f * u);
+            // El canal de luz de la zona, con sus esquinas cortadas: encendido el de quien tiene el turno
+            boolean turno = j == 0;
+            if (!brasas) {
+                canal(x, m, ancho, alto, 0f, 4.5f * u);
+                lleno.setColor(retro.chapa);
+                cv.drawPath(contorno, lleno);
+                trazo.setColor(k.contraste ? 0xFF000000 : retro.marcoSombra);
+                trazo.setStrokeWidth(g * 1.9f);
+                canal(x, m, ancho, alto, g / 2f, 4.5f * u);
+                cv.drawPath(contorno, trazo);
+            }
+            trazo.setColor(brasas ? gris : turno ? retro.filoTurno : k.contraste ? 0xFFFFFFFF : AppPalette.toward(retro.metal, retro.fichaTinta, 1.9, retro.mesa));
+            trazo.setStrokeWidth(turno ? g : g * 0.7f);
+            canal(x, m, ancho, alto, g / 2f, 4.5f * u);
+            cv.drawPath(contorno, trazo);
+            // El lector, a todo lo ancho, con su visera
+            float altoVisor = 12.5f * u, y = m + dentro;
             r.set(x + dentro, y, x + ancho - dentro, y + altoVisor);
             lleno.setColor(cVisor);
-            cv.drawRoundRect(r, 1.6f * u, 1.6f * u, lleno);
-            k.numeroCentrado(cv, j == 0 ? "17" : "12", r.centerX(), r.centerY(), 8.4f * u, r.width() - 4 * u, cTotal);
+            cv.drawRoundRect(r, u, u, lleno);
+            if (!brasas && !k.contraste) {
+                lleno.setColor(retro.metal);
+                cv.drawRect(r.left - 0.4f * u, r.top - 0.4f * u, r.right + 0.4f * u, r.top + 1.1f * u, lleno);
+            }
+            k.numeroCentrado(cv, j == 0 ? "17" : "12", r.centerX(), r.centerY() + (brasas ? 0f : 0.5f * u), 8f * u, r.width() - 4 * u, cTotal);
             // Y la rejilla
             float sep = 1.6f * u, arriba = y + altoVisor + 2.2f * u;
             float cw = (ancho - 2 * dentro - (LADO - 1) * sep) / LADO, ch = (m + alto - dentro - arriba - (LADO - 1) * sep) / LADO;
@@ -179,16 +196,32 @@ final class JuegoMiniatura extends View {
                 r.set(cx, cy, cx + cw, cy + ch);
                 if (puesta || cHueco != 0) {
                     lleno.setColor(!puesta ? cHueco : j == 0 && i == 3 ? cSuma : j == 1 && i == 2 ? cResta : cFicha);
-                    cv.drawRoundRect(r, u, u, lleno);
+                    cv.drawRoundRect(r, 0.8f * u, 0.8f * u, lleno);
                 }
                 if (!puesta && (cHueco == 0 || k.contraste)) {
-                    float g = Math.max(1f, 0.9f * u);
+                    float f = Math.max(1f, 0.9f * u);
                     trazo.setColor(AppPalette.alpha(gris, 0xA6));
-                    trazo.setStrokeWidth(g);
-                    cv.drawRect(cx + g / 2f, cy + g / 2f, cx + cw - g / 2f, cy + ch - g / 2f, trazo);
+                    trazo.setStrokeWidth(f);
+                    cv.drawRect(cx + f / 2f, cy + f / 2f, cx + cw - f / 2f, cy + ch - f / 2f, trazo);
                 }
             }
         }
+    }
+
+    private final android.graphics.Path contorno = new android.graphics.Path();
+
+    /** El contorno de una zona de la mesa de metal: un rectangulo con las cuatro esquinas cortadas, metido {@code g} px. */
+    private void canal(float x, float y, float w, float h, float g, float c) {
+        contorno.rewind();
+        contorno.moveTo(x + c, y + g);
+        contorno.lineTo(x + w - c, y + g);
+        contorno.lineTo(x + w - g, y + c);
+        contorno.lineTo(x + w - g, y + h - c);
+        contorno.lineTo(x + w - c, y + h - g);
+        contorno.lineTo(x + c, y + h - g);
+        contorno.lineTo(x + g, y + h - c);
+        contorno.lineTo(x + g, y + c);
+        contorno.close();
     }
 
     private JuegoRetro retro;                            // los colores del Vintage, si se pinta

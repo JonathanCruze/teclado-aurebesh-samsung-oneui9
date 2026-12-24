@@ -284,7 +284,7 @@ final class JuegoMesa extends ViewGroup {
 
         // Eleccion de signo de una carta doble: una hoja de cristal con las dos cartas posibles
         signo = ui.columna();
-        signo.setBackground(k.vidrio(ui.px(22), k.hoja, true).conCanto(k.contraste));
+        signo.setBackground(k.vidrio(ui.px(22), k.hoja, true).conCanto(k.contraste).anillo(k.retro != null ? k.retro.filoTurno : 0, ui.px(1.5f)));
         ui.dentro(signo, 18, 6, 8, 12);
         JuegoUi.pararToques(signo);
         // Arriba, en una fila, la pregunta y "Cancelar": asi la hoja no pasa del sitio de la mano y los botones
@@ -524,6 +524,7 @@ final class JuegoMesa extends ViewGroup {
 
     @Override
     protected void dispatchDraw(android.graphics.Canvas cv) {
+        if (k.retro != null) k.retro.mesa(cv, getWidth(), getHeight(), franja, pareados);
         super.dispatchDraw(cv);
         if (sueno > 0f) cv.drawColor(android.graphics.Color.argb(Math.round(255 * sueno), 0, 0, 0));
     }
@@ -1014,6 +1015,8 @@ final class JuegoMesa extends ViewGroup {
         } else {
             cartelCreditos.setVisibility(GONE);
         }
+        // Con el acabado retro, el canal de luz del cartel dice lo mismo que su titulo
+        if (k.retro != null) cristalCartel.anillo(g == YO ? k.retro.filoBien : g == EL ? k.retro.filoMal : 0, ui.px(1.5f));
         cartelBoton.setText(fin ? R.string.juego_continuar : R.string.juego_siguiente_ronda);
         String todo = cartelTitulo.getText() + ". " + cartelDetalle.getText()
                 + (fin ? " " + cartelCreditos.getText() : "") + " " + cartelRondas.getText();
@@ -1906,6 +1909,27 @@ final class JuegoMesa extends ViewGroup {
         for (int j = 0; j < 2; j++) panel[j].conRondas(verTanteo != VISIBLE);
         poner(signo, rSigno);
         poner(cartel, rCartel);
+        if (k.retro != null) marcarFranja();
+    }
+
+    // Con el acabado retro, donde se corta la franja pintada de la mesa (o, con las zonas una junto a otra, por donde baja)
+    private final android.graphics.RectF franja = new android.graphics.RectF();
+
+    private void marcarFranja() {
+        franja.setEmpty();
+        if (pareados) {
+            int izq = Math.min(rPanel[YO].right, rPanel[EL].right), der = Math.max(rPanel[YO].left, rPanel[EL].left);
+            if (der > izq) franja.set(izq, rPanel[YO].top + ui.px(16), der, rPanel[YO].bottom - ui.sombraPx - ui.px(16));
+        } else if (!rTanteo.isEmpty()) {
+            franja.set(tanteo.rectNombre(YO));
+            franja.union(tanteo.rectNombre(EL));
+            franja.union(tanteo.rectPunto(YO, 0));
+            franja.union(tanteo.rectPunto(EL, 0));
+            float cy = tanteo.rectPunto(YO, 0).centerY();
+            franja.top = cy - 1;
+            franja.bottom = cy + 1;
+            franja.offset(rTanteo.left, rTanteo.top);
+        }
     }
 
     private static void poner(View v, Rect r) {
