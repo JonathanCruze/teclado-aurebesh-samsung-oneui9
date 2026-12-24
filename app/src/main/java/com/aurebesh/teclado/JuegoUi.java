@@ -169,9 +169,10 @@ final class JuegoUi {
         return l;
     }
 
-    /** Panel de cristal: columna con esquina de 20 dp, canto, brillo y sombra blanda. */
+    /** Panel de cristal: columna con esquina de 20 dp, canto, brillo y sombra blanda. En calma, solo la columna: sin caja. */
     LinearLayout panel() {
         LinearLayout l = columna();
+        if (k.calma) return l;
         l.setBackground(k.vidrio(px(20), k.panel, true));
         return l;
     }

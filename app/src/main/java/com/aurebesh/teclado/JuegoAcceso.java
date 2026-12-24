@@ -34,7 +34,7 @@ final class JuegoAcceso extends View {
         this.ui = ui;
         this.k = ui.k;
         this.que = que;
-        cristal(k.cartaNeutra);
+        cristal(suelto());
         setClickable(true);
         setFocusable(true);
         JuegoUi.comoBoton(this);
@@ -56,15 +56,18 @@ final class JuegoAcceso extends View {
     }
 
     /**
-     * El acceso va dentro de un panel (con los paneles uno junto al otro) o fuera. Dentro, su cristal es solo canto y
+     * El acceso va dentro de un panel (con los paneles uno junto al otro), o sobre el cartel en una pantalla grande, o fuera. Dentro, su cristal es solo canto y
      * brillo, sin relleno: el panel ya es cristal, y con otra capa clara encima el dibujo perdia contraste en los
      * temas oscuros (4,3:1 con el panel encendido). En alto contraste lleva siempre su ficha opaca.
      */
     void enPanel(boolean si) {
         if (enPanel == si) return;
         enPanel = si;
-        cristal(si && !k.contraste ? 0x00FFFFFF : k.cartaNeutra);
+        cristal(si && !k.contraste ? k.calma ? k.panel : 0x00FFFFFF : suelto());
     }
+
+    /** El relleno de su cristal fuera de un panel: en calma, el mas leve, para que quede en un susurro. */
+    private int suelto() { return k.calma ? k.panel : k.cartaNeutra; }
 
     boolean enPanel() { return enPanel; }
 
@@ -91,7 +94,7 @@ final class JuegoAcceso extends View {
     @Override
     protected void onDraw(Canvas cv) {
         float cx = getWidth() / 2f, cy = getHeight() / 2f, d = ui.dp;
-        int tinta = k.tintaCarta(JuegoCristal.NEUTRA);
+        int tinta = k.calma ? k.tenue : k.tintaCarta(JuegoCristal.NEUTRA);
         lleno.setColor(tinta);
         trazo.setColor(tinta);
         if (que == REGLAS) {

@@ -515,13 +515,13 @@ final class JuegoPantalla extends FrameLayout {
         // Cabecera, como la de la pantalla principal: la marca en Aurebesh, el nombre y el lema
         String nombre = c.getString(R.string.juego_nombre);
         LinearLayout cab = ui.columna();
-        cab.setPadding(ui.px(4), ui.px(12), ui.px(JuegoMarcador.RESERVA_DP - 16), ui.px(8));
+        cab.setPadding(ui.px(chill ? LADO_CHILL_DP : 4), ui.px(12), ui.px(JuegoMarcador.RESERVA_DP - 16), ui.px(8));
         AurebeshTextView marca = new AurebeshTextView(c, 13, k.tenue);
         marca.setText(nombre.toLowerCase(java.util.Locale.ROOT));
         marca.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         cab.addView(marca, ui.bloque(0));
         cab.addView(ui.texto(nombre, 28, k.tinta, true), ui.bloque(8));
-        cab.addView(ui.texto(c.getString(R.string.juego_lema), 15, k.tenue, false), ui.bloque(6));
+        if (!chill) cab.addView(ui.texto(c.getString(R.string.juego_lema), 15, k.tenue, false), ui.bloque(6));
         col.addView(cab, ui.bloque(0));
 
         // Creditos y marcador de partidas (en modo chill no hay nada en juego: no se ensenan)
@@ -558,7 +558,8 @@ final class JuegoPantalla extends FrameLayout {
         // Jugar: la partida a medias, la apuesta nueva o el aviso de que no quedan creditos
         final JuegoPartida enCurso = JuegoBanco.partidaEnCurso(c);
         LinearLayout juego = ui.panel();
-        ui.dentro(juego, 20, 16, 20, 18);
+        if (chill) ui.dentro(juego, LADO_CHILL_DP, 0, LADO_CHILL_DP, 0);
+        else ui.dentro(juego, 20, 16, 20, 18);
         if (enCurso != null) {
             int enJuego = JuegoBanco.apuestaEnCurso(c);
             juego.addView(ui.texto(c.getString(R.string.juego_en_curso_titulo), 17, k.tinta, true), ui.bloque(0));
@@ -582,10 +583,9 @@ final class JuegoPantalla extends FrameLayout {
             });
             juego.addView(abandonar, ui.bloque(4));
         } else if (chill) {
-            // Modo chill: una partida tranquila, sin apuesta que elegir
+            // Modo chill: una partida tranquila, sin apuesta que elegir. Una linea dice que es; el resto, en las reglas
             juego.addView(ui.texto(c.getString(R.string.juego_chill_titulo), 17, k.tinta, true), ui.bloque(0));
-            TextView calma = ui.texto(c.getString(R.string.juego_chill_texto), 14, k.tenue, false);
-            calma.setLineSpacing(0, 1.25f);
+            TextView calma = ui.texto(c.getString(R.string.juego_chill_resumen), 14, k.tenue, false);
             juego.addView(calma, ui.bloque(6));
             jugar = ui.boton(c.getString(R.string.juego_jugar), true);
             jugar.setContentDescription(c.getString(R.string.juego_chill_jugar_a11y));
@@ -655,11 +655,13 @@ final class JuegoPantalla extends FrameLayout {
             juego.addView(jugar, ui.bloque(14));
             pintarApuesta();
         }
-        col.addView(juego, ui.bloque(12));
+        // En modo chill, arriba solo el nombre y el sitio libre; lo que se toca, abajo, junto al pulgar
+        if (chill) col.addView(new View(c), new LinearLayout.LayoutParams(JuegoUi.MATCH, 0, 1f));
+        col.addView(juego, ui.bloque(chill ? 24 : 12));
 
         // El modo chill, el mazo, la tienda (con creditos en juego: en modo chill no) y las reglas
         LinearLayout lista = ui.panel();
-        ui.dentro(lista, 0, 4, 0, 4);
+        ui.dentro(lista, 0, chill ? 12 : 4, 0, chill ? 0 : 4);
         filaChill = interruptorChill(lista);
         separador(lista);
         int compradas = JuegoBanco.compradas(c).size();
@@ -677,10 +679,11 @@ final class JuegoPantalla extends FrameLayout {
         col.addView(lista, ui.bloque(12));
 
         ScrollView sv = desplazable(col);
+        if (chill) col.getLayoutParams().height = JuegoUi.MATCH;     // el sitio libre se lo queda el hueco de arriba
         // Con poco alto (la tapa de un plegable de concha) "Jugar" quedaba debajo de la primera pantalla: el vestibulo
         // se abre desplazado lo justo para verlo, y nunca tanto que el panel de los creditos suba hasta quedar bajo
         // el marcador de pagina (que flota arriba a la derecha y acaba a 51 dp)
-        final View panelApuesta = juego, panelCreditos = banco, botonJugar = jugar;
+        final View panelApuesta = juego, panelCreditos = chill ? juego : banco, botonJugar = jugar;
         if (botonJugar != null) sv.addOnLayoutChangeListener(new OnLayoutChangeListener() {
             @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
                 if (b - t <= 0 || panelApuesta.getHeight() <= 0) return;
@@ -712,12 +715,10 @@ final class JuegoPantalla extends FrameLayout {
     /** Fila de la lista del vestibulo: titulo, resumen y la flecha; abre esa pantalla. */
     private View enlace(LinearLayout parent, String titulo, String resumen, final int destino) {
         LinearLayout fila = ui.fila();
-        fila.setMinimumHeight(ui.px(64));
-        fila.setPadding(ui.px(20), ui.px(10), ui.px(12), ui.px(10));
+        filaDeLista(fila, 12);
         fila.setBackground(ui.onda(0x00000000, ui.px(16)));
         LinearLayout textos = ui.columna();
-        textos.addView(ui.texto(titulo, 16, ui.k.tinta, false), ui.bloque(0));
-        textos.addView(ui.texto(resumen, 14, ui.k.tenue, false), ui.bloque(1));
+        rotulos(textos, titulo, resumen);
         fila.addView(textos, new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f));
         ImageView flecha = new ImageView(c);
         flecha.setImageDrawable(UiIcons.drawable(UiIcons.CHEVRON_RIGHT, ui.k.tenue, ui.px(22)));
@@ -744,13 +745,11 @@ final class JuegoPantalla extends FrameLayout {
         final String titulo = c.getString(R.string.juego_chill);
         String resumen = c.getString(R.string.juego_chill_resumen);
         final LinearLayout fila = ui.fila();
-        fila.setMinimumHeight(ui.px(64));
-        fila.setPadding(ui.px(20), ui.px(10), ui.px(14), ui.px(10));
+        filaDeLista(fila, 14);
         fila.setBackground(ui.onda(0x00000000, ui.px(16)));
         LinearLayout textos = ui.columna();
         textos.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        textos.addView(ui.texto(titulo, 16, ui.k.tinta, false), ui.bloque(0));
-        textos.addView(ui.texto(resumen, 14, ui.k.tenue, false), ui.bloque(1));
+        rotulos(textos, titulo, resumen);
         fila.addView(textos, new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f));
         final Switch sw = new Switch(c);
         sw.setThumbTintList(ui.pal.switchThumb());
@@ -793,13 +792,11 @@ final class JuegoPantalla extends FrameLayout {
         final String titulo = c.getString(R.string.juego_sonido);
         String resumen = c.getString(R.string.juego_sonido_resumen);
         final LinearLayout fila = ui.fila();
-        fila.setMinimumHeight(ui.px(64));
-        fila.setPadding(ui.px(20), ui.px(10), ui.px(14), ui.px(10));
+        filaDeLista(fila, 14);
         fila.setBackground(ui.onda(0x00000000, ui.px(16)));
         LinearLayout textos = ui.columna();
         textos.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        textos.addView(ui.texto(titulo, 16, ui.k.tinta, false), ui.bloque(0));
-        textos.addView(ui.texto(resumen, 14, ui.k.tenue, false), ui.bloque(1));
+        rotulos(textos, titulo, resumen);
         fila.addView(textos, new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f));
         final Switch sw = new Switch(c);
         sw.setThumbTintList(ui.pal.switchThumb());       // el acento del tema, como los interruptores de los ajustes
@@ -833,7 +830,23 @@ final class JuegoPantalla extends FrameLayout {
         return fila;
     }
 
+    /** Lo que entra, en dp, lo del vestibulo y las reglas del modo chill, que no van en paneles: todo empieza en la misma linea. */
+    private static final int LADO_CHILL_DP = 12;
+
+    /** El alto y los margenes de una fila de la lista del vestibulo. */
+    private void filaDeLista(LinearLayout fila, int derechaDp) {
+        fila.setMinimumHeight(ui.px(chill ? 56 : 64));
+        fila.setPadding(ui.px(chill ? LADO_CHILL_DP : 20), ui.px(chill ? 4 : 10), ui.px(chill ? LADO_CHILL_DP - 2 : derechaDp), ui.px(chill ? 4 : 10));
+    }
+
+    /** El titulo de una fila y su resumen. En modo chill, solo el titulo: el resumen lo sigue leyendo un lector de pantalla. */
+    private void rotulos(LinearLayout textos, String titulo, String resumen) {
+        textos.addView(ui.texto(titulo, 16, chill ? ui.k.tenue : ui.k.tinta, false), ui.bloque(0));
+        if (!chill) textos.addView(ui.texto(resumen, 14, ui.k.tenue, false), ui.bloque(1));
+    }
+
     private void separador(LinearLayout parent) {
+        if (chill) return;                               // en modo chill el aire basta para separar
         View v = new View(c);
         v.setBackgroundColor(AppPalette.alpha(ui.k.tenue, ui.k.contraste ? 0xFF : 0x47));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(JuegoUi.MATCH, Math.max(1, ui.px(1)));
@@ -868,12 +881,13 @@ final class JuegoPantalla extends FrameLayout {
         View vista = pagina(c.getString(R.string.juego_reglas), col);
         for (int i = 0; i < REGLAS_TITULOS.length; i++) {
             LinearLayout t = ui.panel();
-            ui.dentro(t, 20, 16, 20, 18);
+            ui.dentro(t, chill ? LADO_CHILL_DP : 20, chill ? 8 : 16, chill ? LADO_CHILL_DP : 20, chill ? 8 : 18);
             TextView titulo = ui.texto(c.getString(REGLAS_TITULOS[i]), 17, ui.k.tinta, true);
             t.addView(titulo, ui.bloque(0));
-            String cuerpo = i == 5 ? c.getString(REGLAS_TEXTOS[i], JuegoBanco.PRECIO_RESTA, JuegoBanco.PRECIO_DOBLE)
+            // (en el modo chill no hay destello junto al total de quien va por delante: lo de la mesa se cuenta sin el)
+            String cuerpo = i == 3 && chill ? c.getString(R.string.juego_chill_reglas_mesa) : i == 7 && chill ? c.getString(R.string.juego_chill_reglas_paneles) : i == 5 ? c.getString(REGLAS_TEXTOS[i], JuegoBanco.PRECIO_RESTA, JuegoBanco.PRECIO_DOBLE)
                     : i == 6 ? c.getString(REGLAS_TEXTOS[i], JuegoBanco.CREDITOS_INICIALES) : c.getString(REGLAS_TEXTOS[i]);
-            TextView texto = ui.texto(cuerpo, 15, ui.k.tinta, false);
+            TextView texto = ui.texto(cuerpo, 15, chill ? ui.k.tenue : ui.k.tinta, false);
             texto.setLineSpacing(0, 1.3f);
             t.addView(texto, ui.bloque(6));
             if (i == 4) t.addView(muestras(), ui.bloque(14));

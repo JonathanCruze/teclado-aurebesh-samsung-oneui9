@@ -45,9 +45,12 @@ final class JuegoLado extends View {
         // Si las cartas no llenan el alto (una columna muy estrecha), el aire se reparte entre ellas
         hueco = Math.max(hueco, Math.min((h - n * ch) / (n - 1), ch * 0.5f));
         float y = (h - (n * ch + (n - 1) * hueco)) / 2f, x = (w - cw) / 2f;
+        // En calma las que gasto no dejan hueco: las que le quedan van juntas, en el centro de la columna
+        boolean juntas = k.calma && p != null;
+        if (juntas) y += (n - p.enMano(jugador)) * (ch + hueco) / 2f;
         for (int i = 0; i < n; i++) {
             rCarta[i].set(x, y, x + cw, y + ch);
-            y += ch + hueco;
+            if (!juntas || !p.usada(jugador, i)) y += ch + hueco;
         }
     }
 
@@ -56,8 +59,9 @@ final class JuegoLado extends View {
         if (p == null || getWidth() <= 0 || getHeight() <= 0) return;
         colocar();
         for (int i = 0; i < rCarta.length; i++) {
-            if (p.usada(jugador, i)) k.hueco(cv, rCarta[i]);
-            else k.dorso(cv, rCarta[i]);
+            if (p.usada(jugador, i)) {
+                if (!k.calma) k.hueco(cv, rCarta[i]);    // en calma, la que gasto deja de estar y ya
+            } else k.dorso(cv, rCarta[i]);
         }
     }
 }

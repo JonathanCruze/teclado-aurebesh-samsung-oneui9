@@ -428,8 +428,14 @@ public class JuegoMesaArreglosTest {
                 }
             }
             Rect rr = JuegoMedidasArnes.enPantalla(reglas), rs = JuegoMedidasArnes.enPantalla(sonido);
-            assertEquals(caso + ": a la misma altura", rr.top, rs.top);
-            assertTrue(caso + ": las reglas a la izquierda y el sonido a la derecha, sin pisarse", rr.right <= rs.left);
+            if (m.libro()) {
+                // En una pantalla grande van en columna, entre la mano y los botones
+                assertEquals(caso + ": en columna", rr.left, rs.left);
+                assertTrue(caso + ": las reglas encima del sonido, sin pisarse", rr.bottom <= rs.top);
+            } else {
+                assertEquals(caso + ": a la misma altura", rr.top, rs.top);
+                assertTrue(caso + ": las reglas a la izquierda y el sonido a la derecha, sin pisarse", rr.right <= rs.left);
+            }
             if (panel.contains(rr)) {
                 assertTrue(caso + ": los dos en el mismo panel", panel.contains(rs));
                 enElPanel++;
@@ -512,7 +518,7 @@ public class JuegoMesaArreglosTest {
         pantallas.add("w411dp-h914dp-port-420dpi");
         pantallas.add("w411dp-h960dp-port-420dpi");
         pantallas.add("w360dp-h640dp-port-420dpi");
-        int tapados = 0, quitados = 0, casos = 0;
+        int tapados = 0, quitados = 0, casos = 0, sobreElCartel = 0;
         for (String pantalla : pantallas) for (float letra : new float[]{1f, 1.3f}) for (int que = 0; que < 2; que++) {
             RuntimeEnvironment.setQualifiers("es-rMX-" + pantalla);
             RuntimeEnvironment.setFontScale(letra);
@@ -538,6 +544,15 @@ public class JuegoMesaArreglosTest {
                 Rect c = cristal(a);
                 if (!Rect.intersects(c, hoja)) continue;
                 assertTrue(caso + ": el acceso " + a.que() + " (" + c + ") asoma a medias bajo " + hoja, hoja.contains(c));
+                if (m.libro() && que == 1) {
+                    // En una pantalla grande el cartel ocupa su sitio, pero ellos van encima y enteros: se tocan
+                    if (a.que() == JuegoAcceso.SONIDO) {
+                        JuegoVistaArnes.tocar(act(), c.exactCenterX(), c.exactCenterY());
+                        assertFalse(caso + ": sobre el cartel, el altavoz si se toca", JuegoBanco.sonido(app));
+                    }
+                    sobreElCartel++;
+                    continue;
+                }
                 tapados++;
                 if (a.que() == JuegoAcceso.SONIDO) {
                     JuegoVistaArnes.tocar(act(), c.exactCenterX(), c.exactCenterY());
@@ -546,7 +561,8 @@ public class JuegoMesaArreglosTest {
             }
             casos++;
         }
-        System.out.println("MEDIDA accesos con la hoja de signo o el cartel: " + casos + " casos; quitados mientras tanto en " + quitados + ", tapados enteros en " + tapados);
+        System.out.println("MEDIDA accesos con la hoja de signo o el cartel: " + casos + " casos; quitados mientras tanto en " + quitados + ", tapados enteros en " + tapados + ", enteros sobre el cartel en " + sobreElCartel);
+        assertTrue("en las tres pantallas grandes, con las dos letras, los dos accesos", sobreElCartel == 12);
         // Al cerrar la hoja vuelven
         RuntimeEnvironment.setQualifiers("es-rMX-w360dp-h400dp-port-420dpi");
         RuntimeEnvironment.setFontScale(1f);

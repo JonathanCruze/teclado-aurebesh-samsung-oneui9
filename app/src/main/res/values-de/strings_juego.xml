@@ -211,17 +211,21 @@
     <string name="juego_a11y_delante_tu">Du liegst in dieser Runde vorn.</string>
     <string name="juego_a11y_gano">Hat die Runde gewonnen.</string>
     <string name="juego_a11y_ganaste">Du hast die Runde gewonnen.</string>
-    <string name="juego_chill">Chill-Modus</string>
+    <string name="juego_chill">Zen-Modus</string>
     <string name="juego_chill_resumen">Ohne Einsatz, wenig Licht, ohne Eile</string>
-    <string name="juego_chill_si">Chill-Modus an</string>
-    <string name="juego_chill_no">Chill-Modus aus</string>
+    <string name="juego_chill_si">Zen-Modus an</string>
+    <string name="juego_chill_no">Zen-Modus aus</string>
     <string name="juego_chill_titulo">Ruhige Partie</string>
-    <string name="juego_chill_texto">Ohne Einsatz: Du gewinnst und verlierst keine Credits. Die Runden laufen von selbst weiter, und wenn du nicht mehr tippst, wird der Tisch langsam dunkel.</string>
     <string name="juego_chill_en_curso">Ohne Einsatz · Runden: du %1$d, Gegner %2$d</string>
     <string name="juego_chill_jugar_a11y">Eine ruhige Partie ohne Einsatz spielen</string>
     <string name="juego_chill_dormida">Der Tisch ist dunkel geworden. Tippe, um weiterzuspielen.</string>
     <string name="juego_chill_despierta">Der Tisch ist wieder da.</string>
     <string name="juego_chill_otra">Eine neue Partie beginnt.</string>
-    <string name="juego_reglas_9_t">Chill-Modus</string>
-    <string name="juego_reglas_9">Für eine Partie ohne Eile vor dem Schlafen. Es gibt keinen Einsatz: Du gewinnst und verlierst keine Credits, und die Partien zählen nicht als gewonnen oder verloren. Der Bildschirm ist dunkel und warm, Runden und Partien laufen von selbst weiter, und wenn du nicht mehr tippst, wird der Tisch langsam dunkel; ein Tippen holt ihn zurück. Der Ton ist aus und klingt, wenn du ihn einschaltest, sehr leise. Ein- und ausgeschaltet wird er auf der Startseite des Spiels.</string>
+    <string name="juego_chill_fin_tu">Deine Partie</string>
+    <string name="juego_chill_fin_rival">Seine Partie</string>
+    <string name="juego_chill_veinte">Genau 20</string>
+    <string name="juego_chill_reglas_mesa">Auf deinen Tisch passen 9 Karten: Füllst du ihn, ohne dich zu überkaufen, gewinnst du die Runde sofort. Die erste Runde beginnst du; danach beginnt, wer die vorige verloren hat, und nach einem Unentschieden, wer diese Runde nicht begonnen hat.</string>
+    <string name="juego_chill_reglas_paneles">Dein Feld ist das untere oder, wenn beide nebeneinanderliegen, das linke; das andere gehört dem Gegner. Die große Zahl ist die Summe jedes Spielers. Die Punkte sind gewonnene Runden: Wer 3 füllt, gewinnt die Partie. Das Feld mit etwas mehr Licht gehört dem, der am Zug ist, und ein paar Worte auf jedem Feld sagen, wie es steht: am Zug, hält, genau 20, über 20, überkauft, gewonnen oder verloren. Die verdeckten Karten, falls zu sehen, sind die, die der Gegner noch auf der Hand hat. Stehen neben deinem Feld ein „?“ und ein Lautsprecher, öffnet das erste diese Regeln, ohne die Partie zu verlassen, und der zweite schaltet den Ton ein oder aus. Verlässt du den Tisch mit dem Pfeil, wird die Partie gespeichert und du kannst sie fortsetzen.</string>
+    <string name="juego_reglas_9_t">Zen-Modus</string>
+    <string name="juego_reglas_9">Für eine Partie ohne Eile vor dem Schlafen, bei der es wenig zu denken gibt. Der Tisch zeigt nur das Nötige: die Summen, die Karten, die liegen, und wer am Zug ist. Es gibt keinen Einsatz: Du gewinnst und verlierst keine Credits, und die Partien zählen nicht als gewonnen oder verloren. Der Bildschirm ist dunkel und warm, Runden und Partien laufen von selbst weiter, und wenn du nicht mehr tippst, wird der Tisch langsam dunkel; ein Tippen holt ihn zurück. Der Ton ist aus und klingt, wenn du ihn einschaltest, sehr leise. Ein- und ausgeschaltet wird er auf der Startseite des Spiels.</string>
 </resources>

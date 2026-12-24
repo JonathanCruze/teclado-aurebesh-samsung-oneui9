@@ -103,7 +103,8 @@ final class AppPalette {
         ripple = alpha(t.pressed, 0x99);
         // Apagado, el boton del interruptor tiene que verse: sobre tarjeta clara, un gris con 3:1 (blanco sobre blanco,
         // como estaba, daba 1,04:1 y el interruptor apagado casi desaparecia)
-        thumbOff = isLight(card) ? toward(blend(card, text, 0.45f), text, 3.0, card) : secondary;
+        // (en el modo chill del juego, apagado tampoco puede brillar mas que encendido: tambien lo justo para verse)
+        thumbOff = isLight(card) || t == Themes.CHILL ? toward(blend(card, text, 0.45f), text, 3.0, card) : secondary;
         trackOff = blend(card, text, 0.25f);
         // Pista del deslizador: tinta al 25 % sobre la tarjeta, aclarada hacia la tarjeta hasta que el tramo recorrido
         // (accentInk) se distinga de ella 3:1 (Imperial y Contraste se quedaban en 2:1)
@@ -260,6 +261,11 @@ final class AppPalette {
         }
         View message = d.findViewById(android.R.id.message);
         if (message instanceof TextView) ((TextView) message).setTextColor(text);
+        if (theme == Themes.CHILL) {
+            // El titulo lo pinta el tema de Material, en blanco: en modo zen seria lo mas brillante y lo unico con azul
+            View titulo = d.findViewById(d.getContext().getResources().getIdentifier("alertTitle", "id", "android"));
+            if (titulo instanceof TextView) ((TextView) titulo).setTextColor(text);
+        }
     }
 
 }

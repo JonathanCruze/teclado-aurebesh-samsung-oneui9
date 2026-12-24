@@ -881,7 +881,11 @@ public class JuegoMesaTest {
                     assertTrue(caso + ": «" + texto.getText() + "» cabe a lo alto", texto.getLayout().getHeight() <= texto.getHeight() - texto.getCompoundPaddingTop() - texto.getCompoundPaddingBottom() + 1);
                 }
                 assertTrue(caso + ": el boton del cartel, de 48 dp o mas", m.cartelBoton.getHeight() >= Math.round(48 * dp));
-                assertEquals(caso + ": con las rondas escritas solo donde no hay tanteo", conTanteo ? View.GONE : View.VISIBLE, m.cartelRondas.getVisibility());
+                // Las rondas de los dos, siempre a la vista: en el tanteo, en las paginas del libro (que el cartel no tapa) o escritas en el
+                assertEquals(caso + ": con las rondas escritas solo donde no se ven", conTanteo || m.libro() ? View.GONE : View.VISIBLE, m.cartelRondas.getVisibility());
+                if (m.libro()) for (JuegoTablero t : m.panel) for (int i = 0; i < 3; i++) {
+                    assertFalse(caso + ": el cartel no tapa las rondas de la pagina", Rect.intersects(JuegoMedidasArnes.enPantalla(m.cartel), JuegoMedidasArnes.enPantalla(t, t.rectRonda(i))));
+                }
                 continue;
             }
             for (JuegoCartaView c : m.cartas) assertTrue(caso + ": cartas de mano tocables de 48 dp", c.getWidth() >= Math.round(48 * dp) && c.getHeight() >= Math.round(48 * dp) - 1);
@@ -1067,16 +1071,16 @@ public class JuegoMesaTest {
             assertTrue(pantalla + ": los paneles, uno junto al otro; la mano y los botones, debajo", m.pareados() && !m.lateral());
             assertTrue(pantalla + ": el jugador a la izquierda y el oponente a la derecha", m.panel[H].getRight() <= m.panel[EL].getLeft());
             float rejilla = m.panel[H].rectHueco(0).width() / dp, mano = m.cartas[0].rectCarta().width() / dp;
-            assertTrue(pantalla + ": cartas de la rejilla de " + rejilla + " dp: no mas pequenas que en el telefono (" + enTelefono + " dp)", rejilla >= enTelefono && rejilla >= 70);
+            assertTrue(pantalla + ": cartas de la rejilla de " + rejilla + " dp: no mas pequenas que en el telefono (" + enTelefono + " dp)", rejilla >= enTelefono && rejilla >= 95);
             assertTrue(pantalla + ": cartas de mano de " + mano + " dp", mano >= 100);
             assertTrue(pantalla + ": los paneles usan el ancho", m.panel[H].getWidth() + m.panel[EL].getWidth() >= 0.9f * m.getWidth());
             assertTrue(pantalla + ": la mano y los botones, bajo los paneles y dentro de la pantalla", m.cartas[0].getTop() >= m.panel[H].getBottom() - JuegoVistaArnes.paginador(abierta.get()).juego().ui.sombraPx
                     && m.cartas[0].getBottom() <= m.getHeight() && m.plantar.getBottom() <= m.getHeight());
-            // El tanteo cabe en la barra con sus nombres legibles; los paneles no repiten las rondas
-            assertEquals(pantalla + ": el tanteo, a la vista", View.VISIBLE, m.tanteo.getVisibility());
-            assertTrue(pantalla + ": en la barra", m.tanteo.getBottom() <= m.barra.getBottom());
-            assertTrue(pantalla + ": con el nombre del oponente legible: " + m.tanteo.rectNombre(EL).height() / dp + " dp", m.tanteo.rectNombre(EL).height() >= 8.5f * dp);
-            assertFalse(m.panel[H].conRondas() || m.panel[EL].conRondas());
+            // Las rondas, una sola vez: en la cabecera de cada pagina, junto a un nombre legible
+            assertEquals(pantalla + ": sin tanteo en la barra", View.INVISIBLE, m.tanteo.getVisibility());
+            assertTrue(m.panel[H].conRondas() && m.panel[EL].conRondas());
+            assertTrue(pantalla + ": con el nombre del oponente legible: " + m.panel[EL].rectNombre().height() / dp + " dp", m.panel[EL].rectNombre().height() >= 11 * dp);
+            for (int i = 0; i < 3; i++) assertTrue(pantalla + ": puntos de ronda grandes", m.panel[EL].rectRonda(i).width() >= 14 * dp && m.panel[H].rectRonda(i).width() >= 14 * dp);
             System.out.println("MEDIDA plegable " + pantalla + ": juntos, rejilla " + f(rejilla) + " dp (telefono " + f(enTelefono) + "), mano " + f(mano) + " dp, panel " + f(m.panel[H].getWidth() / dp) + " x " + f(m.panel[H].getHeight() / dp) + " dp");
         }
         // Girado (mas ancho que alto) ya iban juntos, y siguen
@@ -1169,7 +1173,17 @@ public class JuegoMesaTest {
             }
             // Lo que pedia el apaisado pequeno en espanol: alli el nombre largo no cabe ni encogido un quinto
             if (pantalla.startsWith("w640dp") && idioma.startsWith("es")) assertEquals(caso + ": no hay sitio para el tanteo", View.INVISIBLE, m.tanteo.getVisibility());
-            if (pantalla.startsWith("w914dp") || pantalla.startsWith("w832dp")) assertEquals(caso + ": aqui cabe de sobra", View.VISIBLE, m.tanteo.getVisibility());
+            // En una pantalla grande (el libro) el tanteo no va en la barra: cada pagina lleva las rondas junto al nombre de su jugador
+            if (m.libro()) {
+                assertEquals(caso + ": en el libro, las rondas en cada pagina", View.INVISIBLE, m.tanteo.getVisibility());
+                for (JuegoTablero t : m.panel) {
+                    RectF nombre = t.rectNombre();
+                    assertTrue(caso + ": con el nombre legible: " + nombre.height() / dp + " dp", nombre.height() >= 11 * dp);
+                    for (int i = 0; i < 3; i++) assertTrue(caso + ": punto de ronda de 14 dp, en la linea del nombre", t.rectRonda(i).width() >= 14 * dp && t.rectRonda(i).left >= nombre.right && Math.abs(t.rectRonda(i).centerY() - nombre.centerY()) < 1);
+                }
+            }
+            assertEquals(caso + ": el libro, solo en las pantallas grandes con alto", !pantalla.contains("-h360dp") && !pantalla.contains("-h411dp"), m.libro());
+            if (pantalla.startsWith("w914dp")) assertEquals(caso + ": aqui cabe de sobra", View.VISIBLE, m.tanteo.getVisibility());
         }
         System.out.println("MEDIDA tanteo en la barra: " + enLaBarra + " casos con tanteo y " + sinEl + " sin el (con las marcas de cada panel)");
         assertTrue(enLaBarra > 0 && sinEl > 0);

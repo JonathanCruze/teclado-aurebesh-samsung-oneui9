@@ -128,7 +128,7 @@ final class JuegoTanteo extends View {
         pulsa = cual;
         t = 0f;
         final ValueAnimator a = ValueAnimator.ofFloat(0f, 1f);
-        a.setDuration(620);
+        a.setDuration(k.calma ? 1200 : 620);
         a.setInterpolator(new LinearInterpolator());
         a.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override public void onAnimationUpdate(ValueAnimator v) {
@@ -164,9 +164,15 @@ final class JuegoTanteo extends View {
     }
 
     /** Diametro de un punto: grande, para verse de un vistazo. */
-    private float punto() { return escalonado ? Math.min(alto() * 0.32f, 20 * ui.dp) : Math.min(alto() * 0.56f, 20 * ui.dp); }
+    private float punto() {
+        if (k.calma) return PUNTO_CALMA_DP * ui.dp;
+        return escalonado ? Math.min(alto() * 0.32f, 20 * ui.dp) : Math.min(alto() * 0.56f, 20 * ui.dp);
+    }
 
-    private float hueco() { return punto() * 0.42f; }
+    /** Diametro de un punto en calma, en dp: el tanteo se queda en un susurro entre los dos paneles. */
+    static final float PUNTO_CALMA_DP = 11f;
+
+    private float hueco() { return punto() * (k.calma ? 0.75f : 0.42f); }
 
     private float anchoGrupo() { return PUNTOS * punto() + (PUNTOS - 1) * hueco(); }
 
@@ -258,10 +264,10 @@ final class JuegoTanteo extends View {
         int gana = delante();
         float cy = alto() / 2f;
 
-        // El guion entre los dos grupos de puntos
+        // El guion entre los dos grupos de puntos (en calma, basta con el hueco)
         lleno.setColor(k.tenue);
         float cx = getWidth() / 2f;
-        cv.drawRect(cx - 5 * d, cy - d, cx + 5 * d, cy + d, lleno);
+        if (!k.calma) cv.drawRect(cx - 5 * d, cy - d, cx + 5 * d, cy + d, lleno);
 
         float radio = punto() / 2f, g = Math.max(1.5f, punto() * 0.11f);
         for (int j = 0; j < 2; j++) {
@@ -270,6 +276,18 @@ final class JuegoTanteo extends View {
                 float px = f.centerX(), py = f.centerY();
                 if (i < rondas[j]) {
                     float bote = 1f;
+                    if (k.calma) {
+                        // En calma el punto ganado se enciende despacio donde esta, sin bote ni aro
+                        float luz = j == pulsa && i == rondas[j] - 1 && t < 1f ? t * t * (3f - 2f * t) : 1f;
+                        if (luz < 1f) {
+                            trazo.setColor(k.tenue);
+                            trazo.setStrokeWidth(g);
+                            cv.drawCircle(px, py, radio - g / 2f, trazo);
+                        }
+                        lleno.setColor(AppPalette.alpha(k.tinta, Math.round(255 * luz)));
+                        cv.drawCircle(px, py, radio, lleno);
+                        continue;
+                    }
                     if (j == pulsa && i == rondas[j] - 1 && t < 1f) {
                         // El punto recien ganado: crece desde pequeno, se pasa un poco y asienta; a la vez un aro se abre y se desvanece
                         float e = suave(Math.min(1f, t * 1.6f));
@@ -287,7 +305,7 @@ final class JuegoTanteo extends View {
                 }
             }
             // El nombre, en Aurebesh y hacia fuera; el de quien va ganando la partida, con mas luz
-            k.letras(cv, letras[j], rNombre[j].left, rNombre[j].centerY(), altoNombre[j], gana == j ? k.tinta : k.tenue);
+            k.letras(cv, letras[j], rNombre[j].left, rNombre[j].centerY(), altoNombre[j], gana == j && !k.calma ? k.tinta : k.tenue);
         }
     }
 

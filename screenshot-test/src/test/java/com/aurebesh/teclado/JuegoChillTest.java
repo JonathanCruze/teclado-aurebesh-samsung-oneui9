@@ -171,7 +171,10 @@ public class JuegoChillTest {
         assertTrue(juego.fichas.isEmpty());
         assertNull("sin tienda", juego.filaTienda);
         assertTrue(JuegoVistaArnes.hayTexto(juego, app.getString(R.string.juego_chill_titulo)));
-        assertTrue(JuegoVistaArnes.hayTexto(juego, app.getString(R.string.juego_chill_texto)));
+        assertTrue("una linea dice que es", JuegoVistaArnes.hayTexto(juego, app.getString(R.string.juego_chill_resumen)));
+        assertFalse("y no hay mas que leer: ni el lema", JuegoVistaArnes.hayTexto(juego, app.getString(R.string.juego_lema)));
+        assertEquals("el resumen del interruptor lo sigue oyendo un lector de pantalla",
+                app.getString(R.string.juego_chill) + ". " + app.getString(R.string.juego_chill_resumen), juego.filaChill.getContentDescription().toString());
         assertNotNull(juego.jugar);
         assertEquals(app.getString(R.string.juego_chill_jugar_a11y), juego.jugar.getContentDescription().toString());
         assertNotNull("el mazo y las reglas siguen a mano", juego.filaMazo);
@@ -275,7 +278,10 @@ public class JuegoChillTest {
         assertTrue(JuegoBanco.libre(app));
         assertEquals(JuegoBanco.CREDITOS_INICIALES, JuegoBanco.creditos(app));
         assertEquals("sin apuesta que ensenar", View.GONE, ((View) m.cifraApuesta.getParent()).getVisibility());
-        assertEquals(View.VISIBLE, ((View) m.cifraRonda.getParent()).getVisibility());
+        assertEquals("ni el numero de ronda", View.GONE, ((View) m.cifraRonda.getParent()).getVisibility());
+        // Las rondas ganadas se ven y se oyen en el tanteo
+        assertEquals(View.VISIBLE, m.tanteo.getVisibility());
+        assertEquals(app.getString(R.string.juego_rondas_marcador, 0, app.getString(R.string.juego_rival), 0), m.tanteo.getContentDescription().toString());
         assertFalse("ni nada que abandonar", m.abandonar.getVisibility() == View.VISIBLE);
         // Los accesos y la mano del oponente, como siempre
         assertEquals(View.VISIBLE, m.manoRival.getVisibility());
@@ -627,8 +633,8 @@ public class JuegoChillTest {
         assertTrue(k.calma);
         assertFalse(noche.calma);
         assertTrue("fondo casi negro: " + luz(k.fondo), luz(k.fondo) < 0.012);
-        int[] colores = {k.fondo, k.tinta, k.tenue, k.acento, k.acentoTrazo, k.claro, k.lumbre, k.relleno | 0xFF000000, k.bien, k.bienLleno, k.mal, k.malLleno,
-                k.azul | 0xFF000000, k.rojo | 0xFF000000, k.sobreBien, k.sobreMal, k.sobreRelleno, k.sobreTinte};
+        int[] colores = {k.fondo, k.tinta, k.tenue, k.acento, k.acentoTrazo, k.claro, k.lumbre, k.relleno | 0xFF000000, k.bien, k.mal,
+                k.azul | 0xFF000000, k.rojo | 0xFF000000, k.sobreRelleno, k.sobreTinte};
         for (int c : colores) {
             assertTrue("del rojo al amarillo: " + Integer.toHexString(c), calido(c));
             assertTrue("sin azul: " + Integer.toHexString(c), sinAzul(c));
@@ -645,18 +651,19 @@ public class JuegoChillTest {
         assertTrue("y no se confunden: " + bronce + " y " + vino, Math.abs(bronce - (vino > 180f ? vino - 360f : vino)) >= 15f);
         assertTrue("la cifra se lee sobre las dos", AppPalette.contrast(k.claro, JuegoCristal.sobre(k.azul, k.fondo)) >= 4.5
                 && AppPalette.contrast(k.claro, JuegoCristal.sobre(k.rojo, k.fondo)) >= 4.5);
-        // Los estados siguen distinguiendose por el color, ademas de por su dibujo y su texto: turno (ambar), ganar
-        // (oro palido, lo mas claro) y perder (vino hondo, lo mas oscuro)
-        int turno = JuegoCristal.sobre(k.relleno, k.fondo), gana = k.bienLleno, pierde = k.malLleno;
-        assertTrue("ganar, mas claro que el turno: " + f(luz(gana)) + " y " + f(luz(turno)), luz(gana) > luz(turno) * 1.5);
-        assertTrue("perder, mas oscuro que el turno: " + f(luz(pierde)) + " y " + f(luz(turno)), luz(pierde) < luz(turno) * 0.5);
-        assertTrue(AppPalette.contrast(k.sobreBien, k.bienLleno) >= 4.5);
-        assertTrue(AppPalette.contrast(k.sobreMal, k.malLleno) >= 4.5);
-        assertTrue("el canto de la pastilla de perder la recorta del panel", AppPalette.contrast(k.malTrazo, JuegoCristal.sobre(k.panel, k.fondo)) >= 3.0);
-        assertTrue(calido(k.malTrazo) && sinAzul(k.malTrazo));
-        float aviso = tono(k.malTrazo), turnoTono = tono(k.acentoTrazo);
-        assertTrue("y el anillo de quien pierde es rojo, no del naranja del turno: tonos " + aviso + " y " + turnoTono, aviso <= turnoTono - 6f);
-        assertTrue(AppPalette.contrast(k.tinta, k.fondo) >= 7);
+        // Los estados no llevan relleno ni anillo: lo que pide algo o sale bien va en la tinta y lo demas, tenue. La tinta
+        // es claramente mas clara, y ninguna de las dos pasa de lo que hace falta para leerse
+        assertTrue("la tinta, mas clara que lo tenue: " + f(luz(k.tinta)) + " y " + f(luz(k.tenue)), luz(k.tinta) > luz(k.tenue) * 1.05);
+        // El total de quien se pasa va mas rojo que los demas
+        assertTrue("el aviso, hacia el rojo: tonos " + tono(k.mal) + " y " + tono(k.tinta), tono(k.mal) < tono(k.tinta) - 2f);
+        // El boton principal es una brasa apagada: se lee, se recorta por su filo y no da mas luz que una carta
+        int boton = JuegoCristal.sobre(k.relleno, k.fondo);
+        assertTrue("su rotulo se lee", AppPalette.contrast(k.sobreRelleno, boton) >= 4.5);
+        assertTrue("su filo lo recorta de la pagina", AppPalette.contrast(k.rellenoAnillo, k.fondo) >= 3.0);
+        assertTrue(calido(k.rellenoAnillo) && sinAzul(k.rellenoAnillo));
+        assertTrue("apagado: " + luz(boton), luz(boton) < 0.03);
+        assertTrue("la tinta se lee con holgura y sin deslumbrar: " + f(AppPalette.contrast(k.tinta, k.fondo)),
+                AppPalette.contrast(k.tinta, k.fondo) >= 5.5 && luz(k.tinta) < 0.4);
         assertTrue(AppPalette.contrast(k.tenue, k.fondo) >= 4.5);
 
         // En pantalla: la mesa, el fin de ronda, el vestibulo y las reglas dan poca luz y casi nada de azul, sea
@@ -737,7 +744,7 @@ public class JuegoChillTest {
             double c = JuegoMedidasArnes.medir(b, JuegoMedidasArnes.enPantalla(m.cartas[i], cifra)).contraste;
             if (c < 4.5) fallos.add("cifra de la carta de mano " + i + ": " + f(c) + ":1");
         }
-        // Las pastillas de estado, en los dos paneles
+        // Los estados (un dibujo y un texto), en los dos paneles
         int[] tipos = {JuegoTablero.TURNO, JuegoTablero.PLANTADO, JuegoTablero.VEINTE, JuegoTablero.SOBRE, JuegoTablero.PASADO, JuegoTablero.GANA,
                 JuegoTablero.PIERDE, JuegoTablero.EMPATE};
         String[] textos = {app.getString(R.string.juego_turno_tu), app.getString(R.string.juego_marca_plantado), app.getString(R.string.juego_marca_veinte),
@@ -789,7 +796,7 @@ public class JuegoChillTest {
             assertTrue(idioma + ": las reglas tienen su apartado", JuegoVistaArnes.hayTexto(juego, app.getString(R.string.juego_reglas_9_t)));
             assertTrue(JuegoVistaArnes.hayTexto(juego, app.getString(R.string.juego_reglas_9)));
             assertFalse(idioma + ": sin huecos de formato", app.getString(R.string.juego_reglas_9).contains("%"));
-            for (int id : new int[]{R.string.juego_chill, R.string.juego_chill_resumen, R.string.juego_chill_titulo, R.string.juego_chill_texto,
+            for (int id : new int[]{R.string.juego_chill, R.string.juego_chill_resumen, R.string.juego_chill_titulo,
                     R.string.juego_chill_jugar_a11y, R.string.juego_chill_dormida, R.string.juego_chill_despierta, R.string.juego_chill_otra,
                     R.string.juego_chill_si, R.string.juego_chill_no}) {
                 assertTrue(idioma + ": texto " + id, app.getString(id).trim().length() > 3);

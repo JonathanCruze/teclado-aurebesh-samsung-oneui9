@@ -119,7 +119,7 @@ final class JuegoCartaView extends View {
     /** Un paso del liquido, que da el reloj de la mesa: mas despacio en la carta que ahora no se puede jugar. */
     void gota(long ahora) {
         if (!moviendo || liquido == null) return;
-        liquido.avanzar(ahora, apagada ? 0.45f : 1.25f);
+        liquido.avanzar(ahora, (apagada ? 0.45f : 1.25f) * ui.k.ritmo);
         super.invalidate();                              // solo se mueve el liquido: lo de encima, guardado, sigue valiendo
     }
 
@@ -228,12 +228,13 @@ final class JuegoCartaView extends View {
         if (anim != null) anim.cancel();
         if (!JuegoUi.animaciones() || !isAttachedToWindow()) return;
         final ValueAnimator a = ValueAnimator.ofFloat(0f, 1f);
-        a.setDuration(260);
+        final float vaiven = (ui.k.calma ? 2f : 5f) * ui.dp;   // en calma, apenas un meneo
+        a.setDuration(ui.k.calma ? 420 : 260);
         a.setInterpolator(new LinearInterpolator());
         a.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override public void onAnimationUpdate(ValueAnimator v) {
                 float f = (Float) v.getAnimatedValue();
-                temblor = (float) Math.sin(f * Math.PI * 4) * (1f - f) * 5f * ui.dp;
+                temblor = (float) Math.sin(f * Math.PI * 4) * (1f - f) * vaiven;
                 invalidate();
             }
         });
@@ -294,7 +295,7 @@ final class JuegoCartaView extends View {
             return;
         }
         if (carta == null || gastada) {
-            ui.k.hueco(cv, r);
+            if (!ui.k.calma || !mojada) ui.k.hueco(cv, r);   // en calma, en la mano de la mesa la carta jugada no deja marco
             return;
         }
         int guardado = cv.save();
@@ -326,7 +327,7 @@ final class JuegoCartaView extends View {
         pintadas++;
         rectCarta();
         ui.k.cartaEncima(cv, r, carta.tipo, JuegoUi.signo(carta), String.valueOf(carta.valor), ui.ayuda(), apagada, 0);
-        if (senalada && !apagada) ui.k.brilloPista(cv, r, carta.tipo, 1f + 1.5f * destello);
+        if (senalada && !apagada) ui.k.brilloPista(cv, r, carta.tipo, 1f + (ui.k.calma ? 0.4f : 1.5f) * destello);
         if (elegida) {
             float g = Math.max(2f, 2.5f * ui.dp);
             r.inset(-g, -g);

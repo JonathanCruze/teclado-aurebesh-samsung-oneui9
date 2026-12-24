@@ -122,9 +122,9 @@ final class Themes {
      * modo esta encendido.
      */
     static final Theme CHILL = new Theme("chill", R.string.juego_chill,
-            0xFF0A0400, 0xFF180900, 0, 0xFFE88600, 0, 0xFFB46400,
-            0xFFDC5400, 0xFF0A0400, 0xFF120700, 0xFF180900, 0xFF2E1200, 0xFF220D00,
-            0xFFF2A600, 0xFFA05A00, 0xFF965000, KEY_RADIUS, false);
+            0xFF080300, 0xFF120600, 0, 0xFFCE7A00, 0, 0xFFA45A00,
+            0xFFBA4A00, 0xFF080300, 0xFF0E0500, 0xFF120600, 0xFF241000, 0xFF1A0900,
+            0xFFD88A00, 0xFF985400, 0xFF8A4A00, KEY_RADIUS, false);
 
     static final Theme[] ALL = {ESTELAR, NOCHE, DATAPAD, IMPERIAL, ARENA, SANTUARIO, SITH, CONTRASTE};   // Contraste siempre el ultimo (accesibilidad)
     static final Theme DEFAULT = ESTELAR;

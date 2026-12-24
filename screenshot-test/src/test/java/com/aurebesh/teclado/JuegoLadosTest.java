@@ -352,7 +352,7 @@ public class JuegoLadosTest {
     }
 
     @Test
-    @Config(qualifiers = "es-rMX-w840dp-h700dp-land-420dpi")
+    @Config(qualifiers = "es-rMX-w914dp-h411dp-land-420dpi")
     public void conLosPanelesJuntosElTanteoVaEnUnaFilaComoEllos() {
         JuegoMesa m = mesa(Themes.NOCHE.id);
         assertTrue(m.pareados());

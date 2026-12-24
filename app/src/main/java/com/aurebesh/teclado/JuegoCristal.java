@@ -88,6 +88,8 @@ final class JuegoCristal {
      * los brillos del cristal ({@link #lumbre}), que ademas brillan menos.
      */
     final boolean calma;
+    /** A que paso se mueve el liquido: 1 o, en calma, menos de la mitad. */
+    final float ritmo;
     /** Lo mas claro que se escribe sobre un color (las cifras de las cartas): blanco, o ambar claro en calma. */
     final int claro;
     /** La luz con la que brilla el cristal (cantos, bruma, resplandores): blanca, o ambar en calma. */
@@ -152,7 +154,6 @@ final class JuegoCristal {
     final int acentoBrillo, malBrillo;
     final int sobreTinte;        // texto sobre las cartas azules y rojas
     final int sobreRelleno;      // texto sobre el boton principal
-    final int malTrazo;          // el aviso como trazo: el anillo del panel de quien pierde y el canto de su pastilla (>= 3:1)
     final int malLleno;          // el aviso como relleno de una marca (se paso): opaco
     final int sobreMal;          // lo escrito sobre ese relleno (>= 4,5:1)
     final int bienLleno;         // lo que sale bien como relleno de una marca (20, ganaste): opaco
@@ -187,8 +188,9 @@ final class JuegoCristal {
         oscuro = pal.dark;
         contraste = Themes.CONTRASTE.id.equals(pal.themeId);
         calma = Themes.CHILL.id.equals(pal.themeId);
-        claro = calma ? 0xFFF2A200 : BLANCO;
+        claro = calma ? 0xFFD88A00 : BLANCO;
         lumbre = calma ? 0xFFFF7800 : BLANCO;
+        ritmo = calma ? 0.45f : 1f;
         fondo = pal.bg;
         medio = Typeface.create("sans-serif-medium", Typeface.NORMAL);
         negrita = Typeface.create("sans-serif", Typeface.BOLD);
@@ -227,7 +229,7 @@ final class JuegoCristal {
             android.graphics.Color.colorToHSV(t.accent, hsv);
             float viveza = calma ? 1f
                     : oscuro ? Math.max(0.68f, Math.min(hsv[1] + 0.28f, 0.95f)) : Math.max(0.28f, Math.min(hsv[1] * 0.60f, 0.40f));
-            float[] giros = calma ? new float[]{14f, 360f - 14f, 0f} : new float[]{MALLA_GIRO, 360f - MALLA_GIRO, 0f};
+            float[] giros = calma ? new float[]{5f, 360f - 9f, 0f} : new float[]{MALLA_GIRO, 360f - MALLA_GIRO, 0f};
             for (int i = 0; i < 3; i++) {
                 int cuerpo = android.graphics.Color.HSVToColor(new float[]{(hsv[0] + giros[i]) % 360f, viveza, oscuro ? 0.55f : 0.97f});
                 malla[4 + i] = entreLuces(cuerpo, baja, alta);
@@ -251,8 +253,8 @@ final class JuegoCristal {
             veloCarta = 0x40000000;      // alto contraste: una carta blanca no puede perder mas, o su cifra negra deja de leerse
         } else if (oscuro) {
             panel = luz(0x14FFFFFF);
-            hoja = sobre(luz(0x1FFFFFFF), fondo);
-            cartaNeutra = luz(0x29FFFFFF);
+            hoja = sobre(luz(calma ? 0x38FFFFFF : 0x1FFFFFFF), fondo);
+            cartaNeutra = luz(calma ? 0x1BFFFFFF : 0x29FFFFFF);
             cantoArriba = luz(0x52FFFFFF);
             cantoAbajo = luz(0x17FFFFFF);
             brilloArriba = luz(0x1CFFFFFF);
@@ -292,7 +294,7 @@ final class JuegoCristal {
         }
 
         panelVivo = contraste ? panel : oscuro
-                ? AppPalette.alpha(AppPalette.blend(lumbre, t.accent, 0.55f), 0x24)
+                ? AppPalette.alpha(AppPalette.blend(lumbre, t.accent, 0.55f), calma ? 0x16 : 0x24)
                 : AppPalette.alpha(AppPalette.blend(BLANCO, t.accent, 0.10f), 0xA8);
 
         // Todo lo que puede quedar debajo de un texto
@@ -326,7 +328,7 @@ final class JuegoCristal {
             int tono1 = android.graphics.Color.HSVToColor(new float[]{tinte, Math.max(oscuro ? 0.80f : 0.45f, Math.min(viveza, 0.90f)), oscuro ? 0.66f : 0.82f});
             int tono2 = android.graphics.Color.HSVToColor(new float[]{(tinte + (oscuro ? 22f : 340f)) % 360f,
                     Math.max(oscuro ? 0.75f : 0.40f, Math.min(viveza, 0.85f)), oscuro ? 0.44f : 0.66f});
-            int alfa1 = oscuro ? 0x8C : 0x40, alfa2 = oscuro ? 0x80 : 0x33;
+            int alfa1 = calma ? 0x66 : oscuro ? 0x8C : 0x40, alfa2 = calma ? 0x5C : oscuro ? 0x80 : 0x33;
             if (oscuro) {
                 // Sobre fondo oscuro lo escrito es claro y ya va justo: el liquido no puede ACLARAR lo que tiene
                 // debajo. Se le baja la luz hasta que no pase de la del cristal del panel con el turno sobre la
@@ -379,7 +381,6 @@ final class JuegoCristal {
             acento = pal.accent;
             acentoTrazo = pal.accent;
             mal = 0xFFFF8A80;
-            malTrazo = mal;
             bien = 0xFF7BE0A0;
         } else {
             // El texto principal y el secundario pueden ir sobre cualquier cosa (tambien sobre una carta neutra); el
@@ -389,15 +390,20 @@ final class JuegoCristal {
             // ... y contra lo de dentro de los paneles: con el liquido debajo y con el velo de quien no tiene el turno
             int[] todo = junta(superficies, junta(interiores, interioresCarta));
             int[] sinCartasTodo = junta(sinCartas, interiores);
-            tinta = AppPalette.toward(pal.onBg, extremo, 4.5, todo);
+            if (calma) {
+                // ... y con el pozo de lumbre de quien lo tiene (ver resplandor), que en calma cuenta: todo va muy justo. (Lo
+                // tenue no: es de los ratos sin luz, y si se corrigiera tambien contra ella seria igual que la tinta)
+                tinta = AppPalette.toward(pal.onBg, extremo, 4.6, junta(todo, alumbradas(todo)));
+                sinCartasTodo = junta(sinCartasTodo, alumbradas(sinCartasTodo));
+            } else {
+                tinta = AppPalette.toward(pal.onBg, extremo, 4.5, todo);
+            }
             tenue = AppPalette.toward(pal.onBgSecondary, tinta, 4.5, todo);
             acento = AppPalette.toward(pal.accent, tinta, 4.5, sinCartasTodo);
-            acentoTrazo = AppPalette.toward(pal.accent, tinta, 3.0, sinCartasTodo);
-            mal = AppPalette.toward(calma ? 0xFFD84A00 : oscuro ? 0xFFFF8A80 : 0xFFC62828, tinta, 4.5, sinCartasTodo);
-            bien = AppPalette.toward(calma ? 0xFFFFB800 : oscuro ? 0xFF7BE0A0 : 0xFF1B7A43, tinta, 4.5, sinCartasTodo);
-            // Como trazo le basta con 3:1. En calma, donde todo es naranja, asi se queda rojo: el anillo de quien
-            // pierde no se confunde con el del turno
-            malTrazo = calma ? AppPalette.toward(0xFFE63000, tinta, 3.0, sinCartasTodo) : mal;
+            acentoTrazo = AppPalette.toward(pal.accent, tinta, calma ? 3.1 : 3.0, sinCartasTodo);
+            // (en calma perder no lleva rojo ni relleno: solo su texto, tenue; este aviso es el del total de quien se pasa)
+            mal = AppPalette.toward(calma ? 0xFFC05000 : oscuro ? 0xFFFF8A80 : 0xFFC62828, tinta, 4.5, sinCartasTodo);
+            bien = AppPalette.toward(calma ? 0xFFD88A00 : oscuro ? 0xFF7BE0A0 : 0xFF1B7A43, tinta, 4.5, sinCartasTodo);
         }
         // El acento y el aviso escritos en un panel sin velo, que ensena todo su brillo: bajo un texto claro (fondo
         // oscuro) el brillo quita contraste, y se corrigen tambien contra el cristal con el. Hacia el blanco, que les
@@ -419,8 +425,8 @@ final class JuegoCristal {
             alfa = 0xFF;
         } else {
             // (en calma no hay azul: las que suman van en ambar tostado y las que restan en rojo hondo; su signo las distingue igual)
-            az = AppPalette.blend(calma ? 0xFF965600 : oscuro ? 0xFF2F74E8 : 0xFF2866D8, pal.onBg, 0.10f);
-            ro = AppPalette.blend(calma ? 0xFF8E1400 : oscuro ? 0xFFDB3B43 : 0xFFD2333B, pal.onBg, 0.10f);
+            az = AppPalette.blend(calma ? 0xFF522500 : oscuro ? 0xFF2F74E8 : 0xFF2866D8, pal.onBg, 0.10f);
+            ro = AppPalette.blend(calma ? 0xFF500400 : oscuro ? 0xFFDB3B43 : 0xFFD2333B, pal.onBg, 0.10f);
             // Casi opacas: la carta tiene que recortarse 3:1 de la pagina y a la vez dejar leer el blanco de encima,
             // y entre las dos cosas no queda margen para que ademas su color dependa de lo que tenga debajo. El
             // esmerilado (bruma y resplandor) va encima del color
@@ -435,19 +441,19 @@ final class JuegoCristal {
             // El liquido de una carta: su mismo color, mas hondo (hacia el negro) y con un segundo tono algo girado
             // (el azul hacia el violeta, el rojo hacia el vino). Con la luz por debajo de la de la carta sobre lo
             // mas oscuro que pueda tener debajo: se mezcle como se mezcle, bajo la cifra blanca nunca aclara
-            azulHondo1 = AppPalette.alpha(masHondo(azul, 0.44f, 0f), 0xA6);
+            azulHondo1 = AppPalette.alpha(masHondo(azul, 0.44f, 0f), calma ? 0x68 : 0xA6);
             // (en calma no se gira hacia el verde ni hacia el magenta: el oro, hacia el naranja; el vino, tambien)
-            azulHondo2 = AppPalette.alpha(masHondo(azul, 0.28f, calma ? -12f : 20f), 0x99);
-            rojoHondo1 = AppPalette.alpha(masHondo(rojo, 0.44f, 0f), 0xA6);
-            rojoHondo2 = AppPalette.alpha(masHondo(rojo, 0.28f, calma ? 8f : -14f), 0x99);
+            azulHondo2 = AppPalette.alpha(masHondo(azul, 0.28f, calma ? -6f : 20f), calma ? 0x60 : 0x99);
+            rojoHondo1 = AppPalette.alpha(masHondo(rojo, 0.44f, 0f), calma ? 0x68 : 0xA6);
+            rojoHondo2 = AppPalette.alpha(masHondo(rojo, 0.28f, calma ? 4f : -14f), calma ? 0x60 : 0x99);
         }
         if (contraste) {
             dobleHondo1 = dobleHondo2 = 0;
         } else {
             // La doble: la mezcla de sus dos tonos hondos, con la luz por debajo de la de sus dos colores
             double tope = Math.min(luzMinima(azul), luzMinima(rojo)) * 0.9;
-            dobleHondo1 = AppPalette.alpha(hondo(AppPalette.blend(azulHondo1 | 0xFF000000, rojoHondo1 | 0xFF000000, 0.5f), tope), 0xA6);
-            dobleHondo2 = AppPalette.alpha(hondo(AppPalette.blend(azulHondo2 | 0xFF000000, rojoHondo2 | 0xFF000000, 0.5f), tope), 0x99);
+            dobleHondo1 = AppPalette.alpha(hondo(AppPalette.blend(azulHondo1 | 0xFF000000, rojoHondo1 | 0xFF000000, 0.5f), tope), calma ? 0x68 : 0xA6);
+            dobleHondo2 = AppPalette.alpha(hondo(AppPalette.blend(azulHondo2 | 0xFF000000, rojoHondo2 | 0xFF000000, 0.5f), tope), calma ? 0x60 : 0x99);
         }
         // El color de la doble: del azul (arriba a la izquierda) al rojo (abajo a la derecha) en un fundido suave que
         // sigue su diagonal. Los pasos de en medio se mezclan en luz: ninguno queda mas oscuro ni mas claro que sus
@@ -476,10 +482,14 @@ final class JuegoCristal {
             capa = AppPalette.alpha(pal.accent, 0xFF);
             encima = mejor(pal.onAccent, capa);
         }
+        if (calma) {
+            // En calma el boton principal no es una losa encendida: es una brasa bajo la ceniza, con lo escrito en ambar
+            capa = AppPalette.alpha(BRASA, 0xF0);
+            encima = claro;
+        }
         relleno = capa;
         sobreRelleno = encima;
-        // (en calma perder va en vino hondo, con lo escrito en claro: asi no se confunde con el ambar del turno ni con el oro de ganar)
-        malLleno = calma ? 0xFF6E1600 : mal | 0xFF000000;
+        malLleno = mal | 0xFF000000;
         sobreMal = AppPalette.contrast(claro, malLleno) >= 4.5 ? claro
                 : AppPalette.contrast(NEGRO, malLleno) >= AppPalette.contrast(claro, malLleno) ? NEGRO : claro;
         bienLleno = bien | 0xFF000000;
@@ -490,7 +500,8 @@ final class JuegoCristal {
             if (i % 6 == 2 || i % 6 == 3) continue;
             borde = Math.min(borde, AppPalette.contrast(sobre(capa, superficies[i]), superficies[i]));
         }
-        rellenoAnillo = borde >= 3.0 ? 0 : acentoTrazo;
+        // (en calma, un filo de brasa: lo justo para que el boton principal se recorte a 3:1 de la pagina)
+        rellenoAnillo = calma ? AppPalette.toward(FILO_BRASA, tinta, 3.2, bases) : borde >= 3.0 ? 0 : acentoTrazo;
 
         // El liquido de los dos botones de la mesa, que van sobre la pagina. La regla es la de las cartas: bajo un
         // rotulo claro el liquido nunca aclara (tonos mas hondos que el cristal), y bajo uno oscuro puede oscurecer
@@ -504,7 +515,7 @@ final class JuegoCristal {
             android.graphics.Color.colorToHSV(relleno, hsvRelleno);
             boolean acentoRojo = hsvRelleno[0] >= 345f || hsvRelleno[0] <= 15f;
             int[] b = fuerzaLiquido(relleno, sobreRelleno,
-                    AppPalette.alpha(masHondo(relleno, 0.44f, 0f), 0xA6), AppPalette.alpha(masHondo(relleno, 0.28f, acentoRojo ? -14f : 20f), 0x99));
+                    AppPalette.alpha(masHondo(relleno, 0.44f, 0f), calma ? 0x60 : 0xA6), AppPalette.alpha(masHondo(relleno, 0.28f, calma ? -6f : acentoRojo ? -14f : 20f), calma ? 0x58 : 0x99));
             if ((b[0] >>> 24) < 0x40 && AppPalette.luminance(sobreRelleno) < luzMinima(relleno)) {
                 b = fuerzaLiquido(relleno, sobreRelleno,
                         AppPalette.alpha(masClaro(relleno, 0.42f, 0f), 0x99), AppPalette.alpha(masClaro(relleno, 0.26f, 16f), 0x8C));
@@ -521,8 +532,8 @@ final class JuegoCristal {
                 double tope = luzMinima(cartaNeutra);
                 n1 = hondo(android.graphics.Color.HSVToColor(new float[]{hsv[0], Math.max(0.80f, Math.min(hsv[1], 0.92f)), 0.70f}), tope);
                 n2 = hondo(android.graphics.Color.HSVToColor(new float[]{(hsv[0] + 24f) % 360f, Math.max(0.78f, Math.min(hsv[1], 0.90f)), 0.55f}), tope * 0.8);
-                alfa1 = 0xB8;
-                alfa2 = 0xA6;
+                alfa1 = calma ? 0x70 : 0xB8;
+                alfa2 = calma ? 0x68 : 0xA6;
             }
             int[] n = fuerzaLiquido(cartaNeutra, tinta, AppPalette.alpha(n1, alfa1), AppPalette.alpha(n2, alfa2));
             neutroLiquido1 = n[0];
@@ -556,14 +567,19 @@ final class JuegoCristal {
 
     // ------------------------------------------------------------------ colores
 
+    /** En calma, el boton principal: el color de una brasa que ya casi no arde, y el de su filo. */
+    private static final int BRASA = 0xFF481900, FILO_BRASA = 0xFF8C3800;
+
     /** Luminancia maxima de la pagina en un tema oscuro: con mas, una carta de color dejaria de dar 3:1 con ella. */
     private static final double PAGINA_OSCURA_MAX = 0.022;
+    /** Lo mismo en calma: la pagina es casi toda la luz que da la pantalla, asi que se queda en un tercio. */
+    private static final double PAGINA_CALMA_MAX = 0.007;
 
     /** Esa mancha con esa opacidad en su centro, rebajada si hace falta para no pasar de {@link #PAGINA_OSCURA_MAX}. */
     private int tope(int color, int alfa) {
         for (int a = alfa; a > 0; a -= 3) {
             int capa = AppPalette.alpha(color, a);
-            if (AppPalette.luminance(sobre(capa, fondo)) <= PAGINA_OSCURA_MAX) return capa;
+            if (AppPalette.luminance(sobre(capa, fondo)) <= (calma ? PAGINA_CALMA_MAX : PAGINA_OSCURA_MAX)) return capa;
         }
         return 0;
     }
@@ -756,7 +772,7 @@ final class JuegoCristal {
     }
 
     /** En calma, lo que queda de la opacidad de cada brillo y cada lamina de cristal. */
-    static final float LUMBRE_FUERZA = 0.66f;
+    static final float LUMBRE_FUERZA = 0.46f;
 
     /** Ese tinte con esa opacidad, oscurecido lo justo para que el blanco de 4,5:1 encima sobre cualquier fondo. */
     private int legible(int color, int alfa) {
@@ -813,6 +829,7 @@ final class JuegoCristal {
 
     /** Lo que asoma por debajo de una lamina: el halo de su color si es azul o roja; si no, una sombra blanda. */
     private void bajoLamina(Canvas cv, RectF r, float radio, int capa, boolean conSombra) {
+        if (calma) return;                               // en calma nada se levanta de la mesa: ni halo ni sombra
         if (conSombra && sombra != 0 && (capa == azul || capa == rojo)) {
             halo(cv, r, radio, capa);
         } else if (conSombra && sombra != 0 && (capa >>> 24) >= 0xA0) {
@@ -956,7 +973,7 @@ final class JuegoCristal {
         } else if (tipo == JuegoCarta.DOBLE) {
             // El halo (mezcla de sus dos colores) y su color: del azul al rojo en un fundido que sigue la diagonal.
             // Se escala el lienzo, no el degradado: asi el sombreador es siempre el mismo
-            if (sombra != 0 && conHalo) halo(cv, r, radio, AppPalette.blend(azul, rojo, 0.5f));
+            if (sombra != 0 && conHalo && !calma) halo(cv, r, radio, AppPalette.blend(azul, rojo, 0.5f));
             forma.rewind();
             forma.addRoundRect(r, radio, radio, Path.Direction.CW);
             int guardado = cv.save();
@@ -1013,6 +1030,12 @@ final class JuegoCristal {
         }
 
         int color = tintaCarta(tipo);
+        if (apagada && calma) {
+            // En calma la carta que ahora no se juega se queda en rescoldo: el velo oscurece su cristal y encima la
+            // cifra va en un ambar apagado, el justo para leerse. Menos luz que velar tambien la cifra
+            velar(cv, r, radio, VELO_RESCOLDO);
+            color = CIFRA_RESCOLDO;
+        }
         if (capaVelo != 0) {
             velar(cv, r, radio, capaVelo);
             // Una tinta oscura sobre carta clara se oscurece con el velo (gana contraste); una clara se pinta limpia encima
@@ -1027,13 +1050,15 @@ final class JuegoCristal {
             letra.setTypeface(medio);
             letra.setTextAlign(Paint.Align.CENTER);
             letra.setTextSize(Math.max(8f * dp, Math.min(h * 0.15f, 15f * dp)));
-            letra.setColor(tipo == NEUTRA && !contraste && capaVelo == 0 ? tenue : color);
+            letra.setColor(tipo == NEUTRA && !contraste && capaVelo == 0 && !calma ? tenue : color);
             Paint.FontMetrics fm = letra.getFontMetrics();
             cv.drawText(cifras, r.centerX(), r.top + h * 0.775f - (fm.ascent + fm.descent) / 2f, letra);
         }
-        // En la paleta chill la cifra es ambar, no blanca: con el velo de los demas temas se quedaba en 1,8:1
-        if (apagada) velar(cv, r, radio, calma ? 0x58000000 : velo);
+        if (apagada && !calma) velar(cv, r, radio, velo);
     }
+
+    /** En calma, el velo de una carta apagada (bajo su cifra) y el color de esa cifra (mas de 3:1 sobre cualquiera de ellas). */
+    private static final int VELO_RESCOLDO = 0x80000000, CIFRA_RESCOLDO = 0xFF945B00;
 
     /**
      * El destello: una estrella de cuatro puntas con centro en (cx, cy). Marca, junto a su contador, a quien va por
@@ -1074,15 +1099,49 @@ final class JuegoCristal {
     }
 
     /** Dibuja un hueco tenue: donde ira una carta de la mesa, o una carta de mano ya gastada. */
-    void hueco(Canvas cv, RectF r) {
+    void hueco(Canvas cv, RectF r) { hueco(cv, r, 1f); }
+
+    /** Ese hueco con solo una parte de su presencia (de 0 a 1), en su relleno y en su canto. */
+    void hueco(Canvas cv, RectF r, float presencia) {
         float radio = radioCarta(r);
-        lleno.setColor(huecoRelleno);
+        lleno.setColor(AppPalette.alpha(huecoRelleno, Math.round((huecoRelleno >>> 24) * presencia)));
         cv.drawRoundRect(r, radio, radio, lleno);
-        trazo.setColor(huecoCanto);
+        trazo.setColor(AppPalette.alpha(huecoCanto, Math.round((huecoCanto >>> 24) * presencia)));
         trazo.setStrokeWidth(Math.max(1f, dp));
         float m = Math.max(0.5f, dp / 2f);
         caja.set(r.left + m, r.top + m, r.right - m, r.bottom - m);
         cv.drawRoundRect(caja, Math.max(0f, radio - m), Math.max(0f, radio - m), trazo);
+    }
+
+    /** Lo mas que alumbra {@link #resplandor}, en su centro. */
+    private static final int RESPLANDOR = 0x16;
+
+    /** Esas superficies con el centro de {@link #resplandor} encima. */
+    private int[] alumbradas(int[] de) {
+        int[] out = new int[de.length];
+        for (int i = 0; i < de.length; i++) out[i] = sobre(AppPalette.alpha(lumbre, RESPLANDOR), de[i]);
+        return out;
+    }
+
+    /** Lo que alumbra {@link #resplandor}, del centro (0) al borde (1): se apaga antes de llegar, sin dejar linea. */
+    private static final float[] RESPLANDOR_HASTA = {0f, 0.35f, 0.70f, 1f};
+    private final Paint pozo = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+    private android.graphics.RadialGradient pozoUnidad;
+
+    /**
+     * En calma, el panel que tiene el turno o que gana la ronda no lleva anillo: un pozo de lumbre muy suave en su
+     * centro que se apaga hacia los bordes, sin linea ninguna. {@code fuerza}, de 0 a 1.
+     */
+    void resplandor(Canvas cv, RectF r, float radio, float fuerza) {
+        if (fuerza <= 0f) return;
+        if (pozoUnidad == null) pozoUnidad = new android.graphics.RadialGradient(0f, 0f, 1f, new int[]{AppPalette.alpha(lumbre, RESPLANDOR),
+                AppPalette.alpha(lumbre, 0x12), AppPalette.alpha(lumbre, 0x08), lumbre & 0x00FFFFFF}, RESPLANDOR_HASTA, Shader.TileMode.CLAMP);
+        encaje.setScale(r.width() * 0.62f, r.height() * 0.62f);
+        encaje.postTranslate(r.centerX(), r.centerY());
+        pozoUnidad.setLocalMatrix(encaje);
+        pozo.setShader(pozoUnidad);
+        pozo.setAlpha(Math.round(255 * Math.min(1f, fuerza)));
+        cv.drawRoundRect(r, radio, radio, pozo);
     }
 
     /** Anillo alrededor de una carta o de un panel, por dentro del borde de {@code r}. */
@@ -1435,7 +1494,7 @@ final class JuegoCristal {
             this.k = k;
             this.radio = radio;
             this.capa = capa;
-            this.conSombra = conSombra && k.sombra != 0;
+            this.conSombra = conSombra && k.sombra != 0;     // (en calma el sitio de la sombra se guarda, aunque no se pinte)
             canto.setStyle(Paint.Style.STROKE);
         }
 
@@ -1507,7 +1566,7 @@ final class JuegoCristal {
 
         @Override public void draw(Canvas cv) {
             if (r.isEmpty()) return;
-            if (conSombra && !apagado) {
+            if (conSombra && !apagado && !k.calma) {
                 // La sombra solo asoma por debajo: no oscurece el cristal, que es translucido
                 int guardado = cv.save();
                 cv.clipOutPath(forma);
@@ -1525,13 +1584,16 @@ final class JuegoCristal {
             // se mide contra el cristal liso
             if (liquido != null && !apagado) liquido.pintar(cv, r, forma);
             if (k.brilloArriba != 0) cv.drawRoundRect(r, radio, radio, brillo);
-            float m = k.cantoPx / 2f;
-            canto.setStrokeWidth(k.cantoPx);
-            caja.set(r.left + m, r.top + m, r.right - m, r.bottom - m);
-            cv.drawRoundRect(caja, Math.max(0f, radio - m), Math.max(0f, radio - m), canto);
+            // En calma los paneles y las hojas no llevan canto: son un sitio tranquilo, no una caja
+            if (!k.calma || (capa != k.panel && capa != k.panelVivo && capa != k.hoja)) {
+                float m = k.cantoPx / 2f;
+                canto.setStrokeWidth(k.cantoPx);
+                caja.set(r.left + m, r.top + m, r.right - m, r.bottom - m);
+                cv.drawRoundRect(caja, Math.max(0f, radio - m), Math.max(0f, radio - m), canto);
+            }
             // El anillo pedido o, si no hay, el que acompana al relleno de acento cuando el solo no se recorta bastante
             int aro = anillo != 0 && anilloPx > 0f ? anillo : capa == k.relleno ? k.rellenoAnillo : 0;
-            float aroPx = anillo != 0 && anilloPx > 0f ? anilloPx : Math.max(1.5f, 1.5f * k.dp);
+            float aroPx = anillo != 0 && anilloPx > 0f ? anilloPx : k.calma ? k.cantoPx : Math.max(1.5f, 1.5f * k.dp);
             if (aro != 0) {
                 lleno.setStyle(Paint.Style.STROKE);
                 lleno.setStrokeWidth(aroPx);

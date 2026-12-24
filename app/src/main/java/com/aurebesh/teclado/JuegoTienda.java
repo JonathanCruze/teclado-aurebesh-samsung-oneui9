@@ -296,8 +296,9 @@ final class JuegoTienda {
             nota.setVisibility(View.GONE);
             notaTipo = NOTA_NADA;
         }
-        // Sin saldo para ninguna (y sin una compra recien hecha que contar): la invitacion a jugar
-        boolean invitar = !alcanza && irMazo.getVisibility() != View.VISIBLE;
+        // Sin saldo para ninguna (y sin una compra recien hecha que contar): la invitacion a jugar. En modo zen no: se
+        // juega sin apuesta y no se gana ningun credito
+        boolean invitar = !casa.chill() && !alcanza && irMazo.getVisibility() != View.VISIBLE;
         invitacion.setVisibility(invitar ? View.VISIBLE : View.GONE);
         aJugar.setVisibility(invitar ? View.VISIBLE : View.GONE);
     }
