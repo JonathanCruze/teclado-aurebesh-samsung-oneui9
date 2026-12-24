@@ -164,12 +164,26 @@ final class JuegoMesa extends ViewGroup {
     private final Rect[] rPanel = {new Rect(), new Rect()};
     private final Rect[] rCartas = {new Rect(), new Rect(), new Rect(), new Rect()};
 
+    /**
+     * La mesa de una partida ya acabada y ya liquidada, para volver a ensenar su cartel (la actividad se rehizo con el
+     * abierto). {@code cambio}: los creditos que se ganaron (+) o se perdieron (-); el banco ya no se toca.
+     */
+    JuegoMesa(JuegoPantalla casa, JuegoPartida partida, int apuesta, int cambio) {
+        this(casa, partida, apuesta, true, cambio);
+    }
+
     JuegoMesa(JuegoPantalla casa, JuegoPartida partida, int apuesta) {
+        this(casa, partida, apuesta, false, 0);
+    }
+
+    private JuegoMesa(JuegoPantalla casa, JuegoPartida partida, int apuesta, boolean liquidada, int cambio) {
         super(casa.getContext());
         this.casa = casa;
         this.c = casa.getContext();
         this.p = partida;
         this.apuesta = apuesta;
+        this.liquidada = liquidada;
+        this.cambio = cambio;
         this.chill = JuegoBanco.chill(c);
         this.libre = apuesta == 0;
         this.tablero = chill ? JuegoBanco.TABLERO_ZEN : JuegoBanco.tablero(c);
@@ -232,7 +246,10 @@ final class JuegoMesa extends ViewGroup {
         acceso[JuegoAcceso.REGLAS] = new JuegoAcceso(ui, JuegoAcceso.REGLAS);
         acceso[JuegoAcceso.REGLAS].setContentDescription(c.getString(R.string.juego_reglas));
         acceso[JuegoAcceso.REGLAS].setOnClickListener(new OnClickListener() {
-            @Override public void onClick(View v) { if (!soloDespierta()) JuegoMesa.this.casa.reglasDesdeLaMesa(); }
+            @Override public void onClick(View v) {
+                // Si la partida acabo con el dedo ya puesto aqui, las reglas taparian el resultado y no se podria volver a el
+                if (!soloDespierta() && !p.terminada()) JuegoMesa.this.casa.reglasDesdeLaMesa();
+            }
         });
         acceso[JuegoAcceso.SONIDO] = new JuegoAcceso(ui, JuegoAcceso.SONIDO);
         acceso[JuegoAcceso.SONIDO].setOnClickListener(new OnClickListener() {
@@ -384,6 +401,11 @@ final class JuegoMesa extends ViewGroup {
     // ------------------------------------------------------------------ lo que usa JuegoPantalla
 
     JuegoPartida partida() { return p; }
+
+    int apuesta() { return apuesta; }
+
+    /** Lo que cambio el saldo al acabar la partida: ganado (+) o perdido (-). */
+    int cambio() { return cambio; }
 
     /** El acabado con el que se pinta ese tablero. */
     static int acabado(int tablero) {
@@ -1010,7 +1032,7 @@ final class JuegoMesa extends ViewGroup {
             String saldo = c.getString(R.string.juego_saldo, JuegoBanco.creditos(c));
             String delta = cambio == 0 ? "" : c.getString(gana ? R.string.juego_cambio_mas : R.string.juego_cambio_menos, Math.abs(cambio));
             cartelCreditos.setText(delta.isEmpty() ? saldo : delta + " \u00b7 " + saldo);
-            cartelCreditos.setTextColor(gana ? k.acento : cambio == 0 ? k.tenue : k.mal);     // sin apuesta no se pierde nada
+            cartelCreditos.setTextColor(gana ? k.acento : cambio == 0 ? k.tenue : k.aviso);     // sin apuesta no se pierde nada
             cartelCreditos.setVisibility(VISIBLE);
         } else {
             cartelCreditos.setVisibility(GONE);

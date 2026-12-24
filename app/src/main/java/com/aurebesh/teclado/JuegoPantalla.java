@@ -3,6 +3,7 @@ package com.aurebesh.teclado;
 import android.app.Activity;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -53,6 +54,12 @@ final class JuegoPantalla extends FrameLayout {
     static final String ESTADO_PANTALLA = "juego_pantalla", ESTADO_MAZO = "juego_mazo_edicion";
     /** ... y si las reglas se abrieron desde la mesa (Atras vuelve a ella). */
     static final String ESTADO_REGLAS_MESA = "juego_reglas_mesa";
+    /** ... lo que ofrece la hoja de compra abierta ({@link JuegoTienda#hoja}) y si el vestibulo dice que los creditos se repusieron. */
+    static final String ESTADO_HOJA = "juego_hoja", ESTADO_RESCATE = "juego_rescate";
+    /** ... por donde iba la lista de la pantalla: que panel quedaba arriba y que parte de el habia pasado ya. */
+    static final String ESTADO_SITIO = "juego_sitio";
+    /** ... y la partida acabada cuyo cartel sigue a la vista, con su apuesta y lo que cambio el saldo: ya no esta en el banco. */
+    static final String ESTADO_FIN = "juego_fin", ESTADO_FIN_APUESTA = "juego_fin_apuesta", ESTADO_FIN_CAMBIO = "juego_fin_cambio";
     /** Prefs.ui: la ultima apuesta elegida. */
     static final String UI_APUESTA = "juego_apuesta";
     /** Azar de las partidas nuevas. Las pruebas ponen aqui uno con semilla; null = azar de verdad. */
@@ -72,6 +79,13 @@ final class JuegoPantalla extends FrameLayout {
     private boolean visible;
     private int apuesta;
     private String mazoPendiente;            // edicion del mazo a recuperar tras un giro
+    private String hojaPendiente;            // ... y la hoja de compra que estaba abierta
+    private JuegoMesa finPendiente;          // ... y la mesa de la partida acabada, con su cartel
+    private ScrollView laLista;              // la lista de la pantalla puesta (null en la mesa)
+    private float[] sitio;                   // por donde iba la lista, hasta que la nueva se mide y se pone ahi
+    private int sitioPropio;                 // donde se puso ella sola al abrirse: eso no es de quien juega y no se guarda
+    private int anchoHecho;                  // el ancho de la ventana, en dp, con el que se hizo la pantalla puesta
+    private boolean rehecha;                 // la actividad se ha rehecho y la pantalla aun no se ha dispuesto
 
     JuegoMesa mesa;
     JuegoTienda tienda;
@@ -125,6 +139,11 @@ final class JuegoPantalla extends FrameLayout {
         if (estado != null) {
             cual = estado.getInt(ESTADO_PANTALLA, VESTIBULO);
             mazoPendiente = estado.getString(ESTADO_MAZO);
+            hojaPendiente = estado.getString(ESTADO_HOJA);
+            sitio = estado.getFloatArray(ESTADO_SITIO);
+            rescateSinDecir = estado.getBoolean(ESTADO_RESCATE);
+            finPendiente = finGuardado(estado);
+            rehecha = true;
         }
         // En modo chill, girar o plegar recien acabada la partida no corta la cadena: empieza la siguiente
         if (cual == MESA && chill && !JuegoBanco.enJuego(c)) empezarLibre();
@@ -223,7 +242,86 @@ final class JuegoPantalla extends FrameLayout {
         out.putInt(ESTADO_PANTALLA, pantalla);
         out.putBoolean(ESTADO_REGLAS_MESA, reglasDesdeMesa);
         if (mazo != null) out.putString(ESTADO_MAZO, JuegoCarta.codigoLista(mazo.dentro()));
+        if (tienda != null) out.putString(ESTADO_HOJA, tienda.hoja());
+        out.putFloatArray(ESTADO_SITIO, sitioDeLaLista());
+        out.putBoolean(ESTADO_RESCATE, rescateSinDecir);
+        // En modo zen no hay cartel: al rehacerse empieza la partida siguiente (ver el constructor)
+        if (mesa != null && !mesa.chill && mesa.partida().terminada()) {
+            out.putString(ESTADO_FIN, mesa.partida().guardar());
+            out.putInt(ESTADO_FIN_APUESTA, mesa.apuesta());
+            out.putInt(ESTADO_FIN_CAMBIO, mesa.cambio());
+        }
     }
+
+    /**
+     * La mesa de la partida que acabo justo antes de girar o plegar, con su cartel; null si no la hay. Sus cuentas ya
+     * estan hechas: ni al abrirla ni al cerrarla pasa por el banco, asi que no puede pagar ni cobrar otra vez.
+     */
+    private JuegoMesa finGuardado(Bundle estado) {
+        if (chill || JuegoBanco.enJuego(c)) return null;
+        JuegoPartida p = JuegoPartida.recuperar(estado.getString(ESTADO_FIN));
+        if (p == null || !p.terminada()) return null;
+        return new JuegoMesa(this, p, estado.getInt(ESTADO_FIN_APUESTA), estado.getInt(ESTADO_FIN_CAMBIO));
+    }
+
+    // ------------------------------------------------------------------ la ventana cambia de tamano
+
+    /**
+     * La ventana puede cambiar de ancho sin que Android rehaga la actividad (al desplegar, o al mover el divisor de la
+     * pantalla partida). La mesa se mide sola; las demas pantallas reparten su contenido segun el ancho al
+     * construirse, asi que se construyen de nuevo, con lo que tuvieran abierto y por donde iban.
+     */
+    @Override
+    protected void onConfigurationChanged(Configuration nueva) {
+        super.onConfigurationChanged(nueva);
+        if (mesa != null || pantalla < 0 || anchoDp() == anchoHecho) return;
+        boolean desdeMesa = reglasDesdeMesa;
+        if (mazo != null) mazoPendiente = JuegoCarta.codigoLista(mazo.dentro());
+        if (tienda != null) hojaPendiente = tienda.hoja();
+        sitio = sitioDeLaLista();
+        mostrar(pantalla);
+        reglasDesdeMesa = desdeMesa;
+        cambiaBajoElDedo();
+    }
+
+    /** Al cambiar de tamano (o al volver a salir, rehecha la actividad) todo se mueve de sitio bajo el dedo. */
+    @Override
+    protected void onSizeChanged(int w, int h, int antesW, int antesH) {
+        super.onSizeChanged(w, h, antesW, antesH);
+        if (rehecha || (antesW > 0 && antesH > 0)) cambiaBajoElDedo();
+        rehecha = false;
+    }
+
+    /** Por donde va la lista de la pantalla puesta: {panel que queda arriba, parte de el que ya ha pasado}; null si no se ha movido. */
+    private float[] sitioDeLaLista() {
+        if (sitio != null || laLista == null) return sitio;
+        int y = laLista.getScrollY();
+        if (y <= 0 || y == sitioPropio) return null;
+        ViewGroup col = columnaDe(laLista);
+        for (int i = 0; i < col.getChildCount(); i++) {
+            View v = col.getChildAt(i);
+            if (y < v.getBottom()) return new float[]{i, v.getHeight() <= 0 ? 0f : Math.max(0, y - v.getTop()) / (float) v.getHeight()};
+        }
+        return null;
+    }
+
+    /** La lista recien construida se pone, en cuanto se mide, donde iba la anterior. */
+    private void llevarAlSitio() {
+        if (sitio == null || laLista == null) return;
+        laLista.addOnLayoutChangeListener(new OnLayoutChangeListener() {
+            @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (b - t <= 0) return;
+                v.removeOnLayoutChangeListener(this);
+                if (v != laLista || sitio == null) return;
+                View h = sitio.length < 2 ? null : columnaDe(laLista).getChildAt((int) sitio[0]);
+                if (h != null) laLista.scrollTo(0, Math.max(0, h.getTop() + Math.round(sitio[1] * h.getHeight())));
+                sitio = null;
+            }
+        });
+    }
+
+    /** La columna de una lista hecha con {@link #desplazable}. */
+    private static ViewGroup columnaDe(ScrollView sv) { return (ViewGroup) ((ViewGroup) sv.getChildAt(0)).getChildAt(0); }
 
     /** Atras dentro del juego. Devuelve false en el vestibulo: de ahi se vuelve a la app. */
     boolean atras() {
@@ -295,6 +393,10 @@ final class JuegoPantalla extends FrameLayout {
 
     /** Pone esa pantalla, recien construida. La mesa sin partida en curso se queda en el vestibulo. */
     void mostrar(int cual) {
+        if (pantalla >= 0 && cual != pantalla) sitio = null; // lo que quedara por poner en su sitio era de otra pantalla
+        laLista = null;
+        sitioPropio = 0;
+        anchoHecho = anchoDp();
         if (cual != VESTIBULO) rescateSinDecir = false;      // al salir del vestibulo, el aviso del rescate ya esta dicho
         reglasDesdeMesa = false;
         boolean dormia = sueno() > 0f;
@@ -307,8 +409,9 @@ final class JuegoPantalla extends FrameLayout {
         View vista;
         String titulo;
         if (cual == MESA) {
-            JuegoPartida p = JuegoBanco.partidaEnCurso(c);
-            if (p == null) cual = VESTIBULO;
+            JuegoPartida p = finPendiente != null ? null : JuegoBanco.partidaEnCurso(c);
+            if (finPendiente != null) mesa = finPendiente;
+            else if (p == null) cual = VESTIBULO;
             else mesa = new JuegoMesa(this, p, JuegoBanco.apuestaEnCurso(c));
         }
         switch (cual) {
@@ -318,6 +421,7 @@ final class JuegoPantalla extends FrameLayout {
                 break;
             case TIENDA:
                 tienda = new JuegoTienda(this);
+                tienda.reabrir(hojaPendiente);
                 vista = tienda.vista;
                 titulo = c.getString(R.string.juego_tienda);
                 break;
@@ -337,6 +441,9 @@ final class JuegoPantalla extends FrameLayout {
                 break;
         }
         mazoPendiente = null;
+        hojaPendiente = null;
+        finPendiente = null;
+        llevarAlSitio();
         boolean cambia = pantalla != cual;
         // La pantalla se pone porque se acaba de tocar algo: aun no atiende al dedo (ver bajoElDedo). Tambien si es la
         // misma: el modo chill y dejar una partida sin apuesta rehacen el vestibulo, con otras cosas bajo el dedo
@@ -471,13 +578,16 @@ final class JuegoPantalla extends FrameLayout {
         fp.gravity = Gravity.CENTER_HORIZONTAL;
         marco.addView(col, fp);
         sv.addView(marco, new ViewGroup.LayoutParams(JuegoUi.MATCH, JuegoUi.WRAP));
+        laLista = sv;
         return sv;
     }
 
     /** Ancho de la ventana en px, segun la configuracion (vale antes de la primera medida). */
     int anchoPx() {
-        return ui.px(c.getResources().getConfiguration().screenWidthDp);
+        return ui.px(anchoDp());
     }
+
+    private int anchoDp() { return c.getResources().getConfiguration().screenWidthDp; }
 
     /** Ancho util de la columna de las pantallas desplazables, en px. */
     int anchoColumna() {
@@ -710,6 +820,7 @@ final class JuegoPantalla extends FrameLayout {
                 v.removeOnLayoutChangeListener(this);
                 int falta = panelApuesta.getTop() + botonJugar.getBottom() + ui.px(8) - (b - t);
                 if (falta > 0) v.scrollTo(0, Math.max(0, Math.min(falta, panelCreditos.getTop() - ui.px(56))));
+                if (v == laLista) sitioPropio = v.getScrollY();
             }
         });
         return sv;

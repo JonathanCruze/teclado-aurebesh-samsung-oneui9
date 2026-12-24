@@ -150,7 +150,7 @@ public class JuegoRevision32Test {
             usar(t, VINTAGE, d + ", y de vuelta");
             // Y despues, el aviso de lo que no alcanza sigue saliendo como aviso
             t.filaTablero[ZEN].performClick();
-            assertEquals(d, juego.ui.k.mal, t.nota.getCurrentTextColor());
+            assertEquals(d, juego.ui.k.aviso, t.nota.getCurrentTextColor());
             assertTrue(d, t.nota.getText().toString().contains("Zensational"));
             // con saldo para cartas, usar uno que se tiene tampoco mueve la lista al irse ese aviso
             if (creditos == 700) usar(t, CLASICO, d + ", tras no alcanzar");

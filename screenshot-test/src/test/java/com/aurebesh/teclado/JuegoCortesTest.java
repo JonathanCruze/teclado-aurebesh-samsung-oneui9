@@ -373,7 +373,14 @@ public class JuegoCortesTest {
             // Con el cartel final a la vista: giro, cierre y toque doble no cambian las cuentas
             girar();
             juego = juego();
-            assertEquals(s + ": tras girar con la partida acabada, al vestibulo", JuegoPantalla.VESTIBULO, juego.pantalla());
+            assertEquals(s + ": tras girar con la partida acabada, sigue el resultado", JuegoPantalla.MESA, juego.pantalla());
+            assertTrue(s, juego.mesa.cartelVisible());
+            assertEquals(s, app.getString(gana ? R.string.juego_fin_ganada : R.string.juego_fin_perdida), juego.mesa.cartelTitulo.getText().toString());
+            assertEquals(s + ": sin tocar las cuentas", esperado, JuegoBanco.creditos(app));
+            JuegoVistaArnes.pasar(JuegoMesa.GUARDA_MS);
+            juego.mesa.cartelBoton.performClick();
+            JuegoVistaArnes.disponer(act);
+            assertEquals(s + ": y de ahi, al vestibulo", JuegoPantalla.VESTIBULO, juego.pantalla());
             assertEquals(String.valueOf(esperado), juego.saldo.getText().toString());
             assertNotNull(juego.jugar);
             assertEquals(esperado, JuegoBanco.creditos(app));
@@ -531,6 +538,11 @@ public class JuegoCortesTest {
                     assertTrue(juego.mesa.cartelVisible());
                     girar();
                     juego = juego();
+                    assertEquals(s + ": tras girar sigue el resultado", JuegoPantalla.MESA, juego.pantalla());
+                    assertTrue(s, juego.mesa.cartelVisible());
+                    JuegoVistaArnes.pasar(JuegoMesa.GUARDA_MS);
+                    juego.mesa.cartelBoton.performClick();
+                    JuegoVistaArnes.disponer(act);
                 }
                 assertEquals(s, JuegoPantalla.VESTIBULO, juego.pantalla());
                 assertEquals(s + ": saldo", esperado, JuegoBanco.creditos(app));

@@ -423,6 +423,7 @@ public final class MainActivity extends Activity {
         paginador = JuegoPaginador.instalar(this, pal, savedInstanceState, new JuegoPaginador.Dueno() {
             @Override public boolean enPrincipal() { return openPage == null && query.isEmpty(); }
             @Override public View tecladoDePrueba() { return previewPanel; }
+            @Override public void enPagina(int cual) { checkWidth(); }
         });
     }
 
@@ -570,6 +571,22 @@ public final class MainActivity extends Activity {
     private void checkTheme() {
         if (pal == null || Themes.byId(Prefs.theme(this)).id.equals(pal.themeId)) return;   // ids normalizados: nunca un bucle
         requestRecreate();
+    }
+
+    /** La ventana puede cambiar de ancho sin que Android rehaga la actividad: al desplegar o al mover el divisor de la pantalla partida. */
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        checkWidth();
+    }
+
+    /**
+     * Las columnas y el reparto de los ajustes se calculan para un ancho: con otro, la pantalla se rehace. Con el juego
+     * delante no, que se arregla solo y se le cortaria la partida: se rehace al volver a los ajustes.
+     */
+    private void checkWidth() {
+        if (paginador == null || paginador.pagina() != JuegoPaginador.PRINCIPAL) return;
+        if (getResources().getConfiguration().screenWidthDp != screenWidthDp) requestRecreate();
     }
 
     /**

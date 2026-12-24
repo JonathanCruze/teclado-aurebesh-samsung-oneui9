@@ -401,23 +401,28 @@ final class JuegoTienda {
             filaTablero[cual].announceForAccessibility(dice);
             return;
         }
-        int creditos = JuegoBanco.creditos(c), cuesta = JuegoBanco.precioTablero(cual);
         faltaDe = null;
         faltaTablero = -1;
         if (!JuegoBanco.puedeComprarTablero(c, cual)) {
             JuegoSonido.tocar(c, JuegoSonido.NO);
             faltaTablero = cual;
-            decir(faltan(creditos), false, true);
+            decir(faltan(JuegoBanco.creditos(c)), false, true);
             notaTipo = NOTA_FALTAN;
             pintar(false);
             casa.cambiaBajoElDedo();                     // la pagina sube a decirlo: bajo el dedo queda otra cosa
             return;
         }
         JuegoSonido.tocar(c, JuegoSonido.TOQUE);
+        ofrecerTablero(cual);
+    }
+
+    /** Abre la hoja de compra de ese tablero. */
+    private void ofrecerTablero(int cual) {
+        String nombre = c.getString(NOMBRE_TABLERO[cual]);
         hojaDe = null;
         hojaTablero = cual;
         hojaMini.poner(cual);
-        abrirHoja(nombre, c.getString(QUE_TABLERO[cual]), nombre, cuesta, creditos, 0);
+        abrirHoja(nombre, c.getString(QUE_TABLERO[cual]), nombre, JuegoBanco.precioTablero(cual), JuegoBanco.creditos(c), 0);
     }
 
     private List<View> celdas(int tipo) {
@@ -536,6 +541,22 @@ final class JuegoTienda {
     /** El tablero que ofrece la hoja abierta, o -1. */
     int hojaTablero() { return hojaAbierta() && hojaDe == null ? hojaTablero : -1; }
 
+    /** Lo que ofrece la hoja abierta, para guardarlo: el codigo de la carta o el numero del tablero; null si esta cerrada. */
+    String hoja() { return !hojaAbierta() ? null : hojaDe != null ? hojaDe.codigo() : String.valueOf(hojaTablero); }
+
+    /** Vuelve a abrir la hoja que devolvio {@link #hoja} (null = ninguna), sin sonido, si lo que ofrecia aun se puede comprar. */
+    void reabrir(String que) {
+        if (que == null) return;
+        JuegoCarta carta = JuegoCarta.leer(que);
+        if (carta != null) {
+            if (enVenta.contains(carta) && JuegoBanco.puedeComprar(c, carta)) ofrecer(carta);
+            return;
+        }
+        for (int i = 0; i < JuegoBanco.TABLEROS; i++) {
+            if (que.equals(String.valueOf(i)) && JuegoBanco.puedeComprarTablero(c, i)) ofrecerTablero(i);
+        }
+    }
+
     /** Atras en la tienda: cierra la hoja si esta abierta. Devuelve si habia algo que cerrar. */
     boolean atras() {
         if (!hojaAbierta()) return false;
@@ -547,7 +568,7 @@ final class JuegoTienda {
     private void avisar(String s, int tipo) {
         nota.setMinLines(0);
         nota.setText(s);
-        nota.setTextColor(k.mal);
+        nota.setTextColor(k.aviso);
         nota.setVisibility(View.VISIBLE);
         notaTipo = tipo;
     }
@@ -565,11 +586,10 @@ final class JuegoTienda {
     /** Toque en una carta: la hoja de compra, o por que no se puede (cuanto falta, o que la coleccion esta llena). */
     private void pedir(JuegoCarta carta, JuegoCartaView dibujo) {
         int creditos = JuegoBanco.creditos(c);
-        int cuesta = JuegoBanco.precio(carta);
         if (!JuegoBanco.puedeComprar(c, carta)) {
             dibujo.temblar();
             JuegoSonido.tocar(c, JuegoSonido.NO);
-            boolean falta = creditos < cuesta;
+            boolean falta = creditos < JuegoBanco.precio(carta);
             faltaTablero = -1;
             faltaDe = falta ? carta : null;
             decir(falta ? faltan(creditos) : c.getString(R.string.juego_tienda_tope, JuegoBanco.COMPRADAS_MAX), false, true);
@@ -580,11 +600,16 @@ final class JuegoTienda {
         JuegoSonido.tocar(c, JuegoSonido.TOQUE);
         faltaDe = null;
         faltaTablero = -1;
+        ofrecer(carta);
+    }
+
+    /** Abre la hoja de compra de esa carta. */
+    private void ofrecer(JuegoCarta carta) {
         hojaDe = carta;
         hojaCarta.poner(carta, false);
         abrirHoja(c.getString(carta.tipo == JuegoCarta.NEGATIVA ? R.string.juego_tienda_titulo_resta : R.string.juego_tienda_titulo_doble, carta.valor),
                 c.getString(carta.tipo == JuegoCarta.NEGATIVA ? R.string.juego_tienda_hace_resta : R.string.juego_tienda_hace_doble, carta.valor),
-                JuegoPantalla.nombre(c, carta), cuesta, creditos, JuegoBanco.copias(c, carta));
+                JuegoPantalla.nombre(c, carta), JuegoBanco.precio(carta), JuegoBanco.creditos(c), JuegoBanco.copias(c, carta));
     }
 
     /**
@@ -679,7 +704,7 @@ final class JuegoTienda {
     private void decir(String s, boolean conMazo, boolean aviso) {
         nota.setMinLines(0);
         nota.setText(s);
-        nota.setTextColor(aviso ? k.mal : k.tinta);
+        nota.setTextColor(aviso ? k.aviso : k.tinta);
         nota.setVisibility(View.VISIBLE);
         irMazo.setVisibility(conMazo ? View.VISIBLE : View.GONE);
         nota.announceForAccessibility(s);

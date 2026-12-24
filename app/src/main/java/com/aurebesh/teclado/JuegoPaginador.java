@@ -51,11 +51,15 @@ final class JuegoPaginador extends ViewGroup {
         boolean enPrincipal();
         /** El panel del teclado de prueba: un toque que empieza sobre el no arrastra la pagina. Puede ser null. */
         View tecladoDePrueba();
+        /** Una pagina acaba de quedarse quieta a la vista: {@link #PRINCIPAL} o {@link #JUEGO}. */
+        void enPagina(int cual);
     }
 
     static final int PRINCIPAL = 0, JUEGO = 1;
     /** Clave del estado guardado: en que pagina se estaba. */
     static final String ESTADO_PAGINA = "juego_pagina";
+    /** ... y lo que el juego tuviera abierto ({@link JuegoPantalla#guardar}), aunque la pagina a la vista fuera la principal. */
+    static final String ESTADO_JUEGO = "juego_estado";
     /** Prefs.ui: el juego ya se visito alguna vez (el marcador deja de llamar la atencion). */
     static final String UI_VISTO = "juego_visto";
     /** Prefs.ui: cuantas veces se ha abierto la app con el aviso del marcador. */
@@ -163,8 +167,8 @@ final class JuegoPaginador extends ViewGroup {
         boolean animar = !visto && (estado != null ? avisos <= AVISOS_MAX : avisos < AVISOS_MAX);
         if (!visto && estado == null && avisos < AVISOS_MAX) sp.edit().putInt(UI_AVISOS, avisos + 1).apply();
         marcador.avisar(!visto, animar);
+        if (estado != null) estadoJuego = estado.getBundle(ESTADO_JUEGO);
         if (estado != null && estado.getInt(ESTADO_PAGINA, PRINCIPAL) == JUEGO) {
-            estadoJuego = estado;
             crearJuego();
             pos = 1f;
             asentado(JUEGO);
@@ -177,7 +181,9 @@ final class JuegoPaginador extends ViewGroup {
     /** Guarda en que pagina se esta (y lo que el juego tenga abierto) para recuperarlo tras un giro o un cambio de tema. */
     void guardar(Bundle out) {
         out.putInt(ESTADO_PAGINA, destino);
-        if (juego != null) juego.guardar(out);
+        Bundle suyo = estadoJuego;                       // sin crear aun: lo que ya estaba por recuperar
+        if (juego != null) juego.guardar(suyo = new Bundle());
+        out.putBundle(ESTADO_JUEGO, suyo);
     }
 
     /**
@@ -317,6 +323,7 @@ final class JuegoPaginador extends ViewGroup {
         aspecto();
         velarMarcador();
         ponerMarcador();
+        dueno.enPagina(cual);
     }
 
     /** El marcador se ve en el juego y en la principal sin pagina de ajustes abierta; su descripcion dice a donde lleva. */

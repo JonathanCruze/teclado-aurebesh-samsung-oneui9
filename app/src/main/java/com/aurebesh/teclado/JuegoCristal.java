@@ -182,6 +182,11 @@ final class JuegoCristal {
     final int estadoBien, estadoMal, sobreEstadoBien, sobreEstadoMal;
     /** El aviso escrito en un panel, con su mismo rojo (>= 4,5:1): con el velo de quien no tiene el turno y sin el. */
     final int estadoMalTexto, estadoMalBrillo;
+    /**
+     * El aviso escrito fuera de los paneles de la mesa (lo que falta para comprar, los creditos perdidos en el cartel):
+     * {@link #mal} menos en un tema claro, donde ese, corregido tambien contra el velo de los paneles, sale casi negro.
+     */
+    final int aviso;
     final int sobreTinte;        // texto sobre las cartas azules y rojas
     final int sobreRelleno;      // texto sobre el boton principal
     final int malLleno;          // el aviso como relleno de una marca (se paso): opaco
@@ -623,6 +628,18 @@ final class JuegoCristal {
             sobreEstadoMal = sobreMal;
             estadoMalTexto = mal;
             estadoMalBrillo = malBrillo;
+        }
+        if (!oscuro && !contraste && !baquelita) {
+            // La pagina, un panel (la cabecera de la tienda, con su brillo o sin el) y una hoja: ahi no hay velo ni liquido
+            int[] fuera = new int[bases.length * 3];
+            for (int i = 0; i < bases.length; i++) {
+                fuera[i * 3] = bases[i];
+                fuera[i * 3 + 1] = sobre(panel, bases[i]);
+                fuera[i * 3 + 2] = sobre(hoja, bases[i]);
+            }
+            aviso = AppPalette.toward(ROJO_CLARO, NEGRO, 4.6, fuera);
+        } else {
+            aviso = mal;
         }
         double borde = 21;
         for (int i = 0; i < superficies.length; i++) {
@@ -1440,8 +1457,9 @@ final class JuegoCristal {
         // color de la carta el que se derrama un poco
         int luz = oscuro || contraste ? lumbre
                 : tipo == JuegoCarta.NEGATIVA ? rojo : tipo == JuegoCarta.DOBLE ? AppPalette.blend(azul, rojo, 0.5f) : azul;
-        // (en un tablero minimo ninguna otra carta lleva halo y todo lo demas calla: el de la pista se recorta 3:1 de la pagina)
-        boolean marcado = minimo && !calma;
+        // (en un tablero minimo ninguna otra carta lleva halo y todo lo demas calla: el de la pista se recorta 3:1 de la pagina;
+        // y tambien en el cristal de un tema claro, donde el color derramado se perdia sobre la pagina)
+        boolean marcado = minimo ? !calma : acabado == ACABADO_CRISTAL && !oscuro && !contraste;
         int cerca = oscuro || contraste ? marcado ? 0x80 : 0x57 : marcado ? 0xE0 : 0x80, cae = marcado ? oscuro || contraste ? 0x2C : 0x50 : 0x1C;
         for (int i = 0; i < 3; i++) {
             float fuera = (i + 0.5f) * 0.9f * dp;
