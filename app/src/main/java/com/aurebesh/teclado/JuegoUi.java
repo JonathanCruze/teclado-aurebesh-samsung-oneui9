@@ -64,8 +64,14 @@ final class JuegoUi {
      */
     JuegoUi conAcabado(int acabado) {
         // (el retro trae ademas sus propios colores)
-        return k.calma || k.acabado == acabado ? this : new JuegoUi(c, acabado == JuegoCristal.ACABADO_RETRO ? JuegoRetro.paleta(pal) : pal, acabado);
+        if (k.calma || k.acabado == acabado) return this;
+        // Las de la ultima mesa se guardan: entrar otra vez no recalcula ni sus colores ni el fondo de su pagina
+        if (deMesa == null || deMesa.k.acabado != acabado) deMesa = new JuegoUi(c, acabado == JuegoCristal.ACABADO_RETRO ? JuegoRetro.paleta(pal) : pal, acabado);
+        deMesa.leerAyuda();
+        return deMesa;
     }
+
+    private JuegoUi deMesa;
 
     private JuegoUi(Context c, AppPalette pal, int acabado) {
         this.c = c;

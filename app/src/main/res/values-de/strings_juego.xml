@@ -3,7 +3,7 @@
     <!-- Das Kartenspiel auf der zweiten Seite der App. Sein sichtbarer Name steht nur hier. -->
     <string name="juego_nombre">Zwanzig</string>
     <string name="juego_buscar">Ein Kartenspiel: komm auf 20, ohne darüber zu gehen</string>
-    <string name="juego_kw">spiel spiele karte karten zwanzig 20 spielen einsatz wetten credits deck kartenspiel</string>
+    <string name="juego_kw">spiel spiele karte karten zwanzig 20 spielen einsatz wetten credits deck kartenspiel spieltisch spieltische zen</string>
     <string name="juego_lema">Komm auf 20, ohne dich zu überkaufen. Wer 3 Runden gewinnt, gewinnt die Partie.</string>
     <string name="juego_marcador_ir">Zu %1$s (Seite 2 von 2)</string>
     <string name="juego_marcador_volver">Zurück zu den Tastatureinstellungen (Seite 1 von 2)</string>
@@ -45,7 +45,7 @@
         <item quantity="other">Deine 10 Handkarten · %d gekauft</item>
     </plurals>
     <string name="juego_tienda">Laden</string>
-    <string name="juego_tienda_resumen">Minuskarten für %1$d, Wendekarten für %2$d</string>
+    <string name="juego_tienda_resumen">Karten für %1$d und %2$d Credits, dazu Spieltische</string>
     <string name="juego_reglas">So wird gespielt</string>
     <string name="juego_reglas_resumen">Die Regeln in einer Minute</string>
 
@@ -225,9 +225,9 @@
     <string name="juego_chill_fin_rival">Seine Partie</string>
     <string name="juego_chill_veinte">Genau 20</string>
     <string name="juego_chill_reglas_mesa">Auf deinen Tisch passen 9 Karten: Füllst du ihn, ohne dich zu überkaufen, gewinnst du die Runde sofort. Die erste Runde beginnst du; danach beginnt, wer die vorige verloren hat, und nach einem Unentschieden, wer diese Runde nicht begonnen hat.</string>
-    <string name="juego_chill_reglas_paneles">Dein Feld ist das untere oder, wenn beide nebeneinanderliegen, das linke; das andere gehört dem Gegner. Die große Zahl ist die Summe jedes Spielers. Die Punkte sind gewonnene Runden: Wer 3 füllt, gewinnt die Partie. Das Feld mit etwas mehr Licht gehört dem, der am Zug ist, und ein paar Worte auf jedem Feld sagen, wie es steht: am Zug, hält, genau 20, über 20, überkauft, gewonnen oder verloren. Die verdeckten Karten, falls zu sehen, sind die, die der Gegner noch auf der Hand hat. Stehen neben deinem Feld ein „?“ und ein Lautsprecher, öffnet das erste diese Regeln, ohne die Partie zu verlassen, und der zweite schaltet den Ton ein oder aus. Verlässt du den Tisch mit dem Pfeil, wird die Partie gespeichert und du kannst sie fortsetzen.</string>
+    <string name="juego_chill_reglas_paneles">Dein Feld ist das untere oder, wenn beide nebeneinanderliegen, das linke; das andere gehört dem Gegner. Die große Zahl ist die Summe jedes Spielers. Die Punkte sind gewonnene Runden: Wer 3 füllt, gewinnt die Partie. Das Feld mit etwas mehr Licht gehört dem, der am Zug ist, und ein paar Worte auf jedem Feld sagen, wie es steht: am Zug, hält, genau 20, über 20, überkauft, gewonnen, verloren oder Remis; endet eine Partie im Zen-Modus, sagen sie, wessen Partie es ist. Die verdeckten Karten, falls zu sehen, sind die, die der Gegner noch auf der Hand hat. Stehen neben deinem Feld ein „?“ und ein Lautsprecher, öffnet das erste diese Regeln, ohne die Partie zu verlassen, und der zweite schaltet den Ton ein oder aus. Verlässt du den Tisch mit dem Pfeil, wird die Partie gespeichert und du kannst sie fortsetzen.</string>
     <string name="juego_reglas_9_t">Zen-Modus</string>
-    <string name="juego_reglas_9">Für eine Partie ohne Eile vor dem Schlafen, bei der es wenig zu denken gibt. Der Tisch zeigt nur das Nötige: die Summen, die Karten, die liegen, und wer am Zug ist. Es gibt keinen Einsatz: Du gewinnst und verlierst keine Credits, und die Partien zählen nicht als gewonnen oder verloren. Der Bildschirm ist dunkel und warm, Runden und Partien laufen von selbst weiter, und wenn du nicht mehr tippst, wird der Tisch langsam dunkel; ein Tippen holt ihn zurück. Der Ton ist aus und klingt, wenn du ihn einschaltest, sehr leise. Ein- und ausgeschaltet wird er auf der Startseite des Spiels.</string>
+    <string name="juego_reglas_9">Für eine Partie ohne Eile vor dem Schlafen, bei der es wenig zu denken gibt. Der Tisch zeigt nur das Nötige: die Summen, die Karten, die liegen, und wer am Zug ist. Es gibt keinen Einsatz: Du gewinnst und verlierst keine Credits, und die Partien zählen nicht als gewonnen oder verloren. Der Bildschirm ist dunkel und warm, Runden und Partien laufen von selbst weiter, und wenn du nicht mehr tippst, wird der Tisch langsam dunkel; ein Tippen holt ihn zurück. Der Ton ist aus und klingt, wenn du ihn einschaltest, sehr leise. Den Zen-Modus schaltest du auf der Startseite des Spiels ein und aus.</string>
 
     <!-- Tableros: sus nombres van en ingles en todos los idiomas -->
     <string name="juego_tablero_clasico">Classic Board</string>
@@ -238,7 +238,7 @@
     <string name="juego_tableros_zen">Der Zen-Modus hat immer seinen eigenen Tisch.</string>
     <string name="juego_tablero_clasico_que">Zwei Glasstreifen, einer pro Spieler.</string>
     <string name="juego_tablero_vintage_que">Zwei 3&#160;×&#160;3-Raster wie an einem alten Gerät.</string>
-    <string name="juego_tablero_zen_que">Nur die Summen und die Karten, sonst nichts.</string>
+    <string name="juego_tablero_zen_que">Die Summen und die Karten, sonst nur das Nötigste.</string>
     <string name="juego_tablero_usar">Nutzen</string>
     <string name="juego_tablero_en_uso">Aktiv</string>
     <string name="juego_tablero_a11y_precio">%1$s. %2$s Kostet %3$d Credits.</string>

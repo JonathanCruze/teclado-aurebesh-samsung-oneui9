@@ -176,7 +176,7 @@ final class JuegoTablero extends View {
         // El anillo del panel dice como esta su jugador: gana la ronda (el color de ganar, grueso), la pierde o se
         // paso (el color de aviso) o tiene el turno (el acento)
         boolean pierde = this.marcaTipo == PASADO || this.marcaTipo == PIERDE;
-        anilloColor = ganador ? k.bien : pierde ? k.mal : activo ? k.acentoTrazo : 0;
+        anilloColor = ganador ? k.estadoBien : pierde ? k.estadoMal : activo ? k.acentoTrazo : 0;
         anilloGrosor = (ganador ? 3.5f : 2.5f) * ui.dp;
         if (k.retro != null) anilloColor = ganador ? k.retro.filoBien : pierde ? k.retro.filoMal : activo ? k.retro.filoTurno : 0;
         if (k.minimo) {
@@ -209,7 +209,9 @@ final class JuegoTablero extends View {
     private void alumbrar(boolean si) {
         if (encendido == si) return;
         encendido = si;
-        if (animLuz != null) animLuz.cancel();
+        final ValueAnimator vieja = animLuz;
+        animLuz = null;                                  // antes de cancelarla: si aun fuera la suya, al acabar llevaria la luz a su final de golpe
+        if (vieja != null) vieja.cancel();
         final float hasta = si ? 1f : 0f;
         if (!JuegoUi.animaciones() || !isAttachedToWindow()) {
             animLuz = null;
@@ -1458,8 +1460,9 @@ final class JuegoTablero extends View {
     @Override
     protected void onDraw(Canvas cv) {
         if (p == null || sw <= 0) return;
-        // Con el liquido parado, o mientras algo se anima (una carta que llega, una marca que se gana), se pinta directamente
-        if (!moviendo || anim != null || gesto != null || animMarca != null || animFila != null || getWidth() <= 0 || getHeight() <= 0) {
+        // Con el liquido parado, o mientras algo se anima (una carta que llega, una marca que se gana, la luz que pasa de un panel a otro), se pinta directamente
+        if (!moviendo || anim != null || gesto != null || animMarca != null || animFila != null || animLuz != null || (animSubida != null && animSubida.isRunning())
+                || getWidth() <= 0 || getHeight() <= 0) {
             contenido(cv);
             return;
         }
@@ -1510,7 +1513,7 @@ final class JuegoTablero extends View {
         // Las tintas del juego ya estan corregidas contra el interior de los paneles, con el velo y con el liquido.
         // Sin velo el cristal ensena todo su brillo: el aviso y el acento van entonces corregidos tambien contra el
         boolean sinVelo = !oscurecido();
-        int tMal = sinVelo ? k.malBrillo : k.mal, tAcento = sinVelo ? k.acentoBrillo : k.acento, tTinta = k.tinta;
+        int tMal = sinVelo ? k.estadoMalBrillo : k.estadoMalTexto, tAcento = sinVelo ? k.acentoBrillo : k.acento, tTinta = k.tinta;
         int tTenue = k.tenue, tTrazo = k.acentoTrazo;
 
         // --- Nombre y senal de turno
@@ -1536,7 +1539,7 @@ final class JuegoTablero extends View {
                     trazo.setStrokeWidth(Math.max(1.5f, 2f * d));
                     cv.drawCircle(cx, cy, radio * (1f + 1.5f * suave(tGesto)), trazo);
                 }
-                lleno.setColor(k.calma ? tTinta : tTrazo);
+                lleno.setColor(k.calma ? tTinta : k.minimo ? tTrazo : k.acentoDestello);
                 cv.drawCircle(cx, cy, radio * bote, lleno);
             } else {
                 float g = Math.max(1.5f, dm * 0.1f);
@@ -1622,7 +1625,7 @@ final class JuegoTablero extends View {
             cv.drawText(cifras, xAyuda + aparta, yAyuda, texto);
         }
         // --- Quien va por delante en la ronda: un destello junto a su contador
-        if (hayDestello) k.destello(cv, rDestello.centerX() + aparta, rDestello.centerY(), rDestello.width() / 2f, franja ? k.acentoDestello : tTrazo);
+        if (hayDestello) k.destello(cv, rDestello.centerX() + aparta, rDestello.centerY(), rDestello.width() / 2f, k.retro != null ? tTrazo : k.acentoDestello);
 
         // --- La rejilla de nueve huecos o, en franja, su fila
         int enMesa = p.enMesa(jugador), casillas = animFila != null ? JuegoPartida.MESA_MAX : huecos();
@@ -1733,19 +1736,19 @@ final class JuegoTablero extends View {
                 encima = k.sobreRelleno;
                 break;
             case VEINTE: case GANA:
-                lleno.setColor(k.bienLleno);
+                lleno.setColor(k.estadoBien);
                 cv.drawRoundRect(donde, radio, radio, lleno);
-                encima = k.sobreBien;
+                encima = k.sobreEstadoBien;
                 break;
             case PASADO: case PIERDE:
-                lleno.setColor(k.malLleno);
+                lleno.setColor(k.estadoMal);
                 cv.drawRoundRect(donde, radio, radio, lleno);
-                encima = k.sobreMal;
+                encima = k.sobreEstadoMal;
                 break;
             case SOBRE:
                 // Mas de 20 pero aun puede salvarse: sin relleno, el aviso escrito dentro de un aro de su color
                 // (sobre el cristal sin velo, con todo su brillo debajo, el aviso va en su version mas clara)
-                encima = oscurecido() ? k.mal : k.malBrillo;
+                encima = oscurecido() ? k.estadoMalTexto : k.estadoMalBrillo;
                 k.anillo(cv, donde, radio, encima, Math.max(1.5f, 2f * ui.dp));
                 break;
             default:

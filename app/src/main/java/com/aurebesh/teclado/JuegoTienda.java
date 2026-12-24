@@ -75,6 +75,7 @@ final class JuegoTienda {
     // La hoja inferior de compra
     final FrameLayout velo;
     final LinearLayout hoja;
+    private final android.widget.ScrollView hojaOferta;
     final JuegoCartaView hojaCarta;
     final JuegoMiniatura hojaMini;
     final TextView hojaTitulo, hojaHace;
@@ -178,7 +179,8 @@ final class JuegoTienda {
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f);
         tp.leftMargin = ui.px(16);
         arriba.addView(textos, tp);
-        hoja.addView(arriba, ui.bloque(0));
+        LinearLayout oferta = ui.columna();
+        oferta.addView(arriba, ui.bloque(0));
 
         LinearLayout datos = new LinearLayout(c);
         datos.setOrientation(LinearLayout.HORIZONTAL);
@@ -190,7 +192,12 @@ final class JuegoTienda {
         datos.addView(ui.dato(c.getString(R.string.juego_tienda_te_queda), hojaQueda, Gravity.LEFT), new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f));
         hojaTienes = ui.cifra(16, k.tinta);
         datos.addView(ui.dato(c.getString(R.string.juego_tienda_tienes_t), hojaTienes, Gravity.LEFT), new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f));
-        hoja.addView(datos, ui.bloque(18));
+        oferta.addView(datos, ui.bloque(18));
+        // Lo que se vende se desplaza si no cabe (la tapa de un plegable con la letra muy grande): "Cancelar" y "Comprar"
+        // van fuera y conservan siempre su tamano. Donde cabe todo, mide lo mismo que sin desplazamiento
+        hojaOferta = new android.widget.ScrollView(c);
+        hojaOferta.addView(oferta, new FrameLayout.LayoutParams(JuegoUi.MATCH, JuegoUi.WRAP));
+        hoja.addView(hojaOferta, new LinearLayout.LayoutParams(JuegoUi.MATCH, JuegoUi.WRAP, 1f));
 
         LinearLayout botones = new LinearLayout(c);
         botones.setOrientation(LinearLayout.HORIZONTAL);
@@ -208,7 +215,17 @@ final class JuegoTienda {
         botones.addView(hojaComprar, cp);
         hoja.addView(botones, ui.bloque(20));
 
-        FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(Math.min(casa.anchoPx() - ui.px(20), ui.px(520)), JuegoUi.WRAP);
+        int anchoHoja = Math.min(casa.anchoPx() - ui.px(20), ui.px(520));
+        // Los dos rotulos, en una linea y del mismo tamano: con la letra muy grande encogen lo justo para caber en su boton
+        float reparto = anchoHoja - 2 * ui.px(20) - ui.px(10), letra = 1f;
+        Button[] dos = {hojaCancelar, hojaComprar};
+        for (int i = 0; i < dos.length; i++) {
+            float sitio = reparto * (i == 0 ? 1f : 1.4f) / 2.4f - 2 * ui.px(10);
+            letra = Math.min(letra, sitio / dos[i].getPaint().measureText(dos[i].getText().toString()));
+        }
+        if (letra < 1f) for (int i = 0; i < dos.length; i++) dos[i].setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, dos[i].getTextSize() * letra);
+
+        FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(anchoHoja, JuegoUi.WRAP);
         hp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         hp.bottomMargin = ui.px(12);
         velo.addView(hoja, hp);
@@ -583,6 +600,7 @@ final class JuegoTienda {
         hojaCarta.setVisibility(esCarta ? View.VISIBLE : View.GONE);
         hojaMini.setVisibility(esCarta ? View.GONE : View.VISIBLE);
         ((View) hojaTienes.getParent()).setVisibility(esCarta ? View.VISIBLE : View.GONE);     // un tablero se compra una vez
+        hojaOferta.scrollTo(0, 0);
         hojaTitulo.setText(titulo);
         hojaHace.setText(hace);
         hojaPrecio.poner(cuesta);

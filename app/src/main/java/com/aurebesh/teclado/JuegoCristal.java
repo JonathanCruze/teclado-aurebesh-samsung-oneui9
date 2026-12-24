@@ -172,8 +172,16 @@ final class JuegoCristal {
     final int acentoBrillo, malBrillo, bienBrillo;
     private final int cifraApagada;  // la cifra de una carta de mano que ahora no se puede jugar, donde va encima del velo (>= 3:1)
     private final int acentoDorso;   // el acento del rombo de una carta boca abajo (>= 3:1)
-    /** El acento de los dibujos de la mesa de frente (>= 3:1): el rombo de una carta boca abajo suelta sobre la pagina y el destello, sobre todo el brillo del panel. */
+    /** El acento de los dibujos de la mesa (>= 3:1): el rombo de una carta boca abajo suelta sobre la pagina; y el destello y las rondas ganadas, sobre todo el brillo del panel. */
     final int acentoSuelto, acentoDestello;
+    /**
+     * Ganar y perder en los paneles de la mesa: el anillo y el relleno de la pastilla (>= 3:1 con el panel). Son
+     * {@link #bienLleno} y {@link #malLleno} menos con el cristal de un tema claro: alli esos dos, corregidos para
+     * leerse como texto, acababan casi en el negro de la tinta (y del turno); estos se oscurecen sin perder su color.
+     */
+    final int estadoBien, estadoMal, sobreEstadoBien, sobreEstadoMal;
+    /** El aviso escrito en un panel, con su mismo rojo (>= 4,5:1): con el velo de quien no tiene el turno y sin el. */
+    final int estadoMalTexto, estadoMalBrillo;
     final int sobreTinte;        // texto sobre las cartas azules y rojas
     final int sobreRelleno;      // texto sobre el boton principal
     final int malLleno;          // el aviso como relleno de una marca (se paso): opaco
@@ -472,8 +480,8 @@ final class JuegoCristal {
             acento = AppPalette.toward(pal.accent, tinta, 4.5, sinCartasTodo);
             acentoTrazo = AppPalette.toward(pal.accent, tinta, calma ? 3.1 : 3.0, sinCartasTodo);
             // (en calma perder no lleva rojo ni relleno: solo su texto, tenue; este aviso es el del total de quien se pasa)
-            mal = AppPalette.toward(calma ? 0xFFC05000 : baquelita ? oscuro ? 0xFFFF8F72 : 0xFFA02C1C : oscuro ? 0xFFFF8A80 : 0xFFC62828, tinta, 4.5, sinCartasTodo);
-            bien = AppPalette.toward(calma ? 0xFFD88A00 : baquelita ? oscuro ? 0xFFA9D67C : 0xFF4B6B22 : oscuro ? 0xFF7BE0A0 : 0xFF1B7A43, tinta, 4.5, sinCartasTodo);
+            mal = AppPalette.toward(calma ? 0xFFC05000 : baquelita ? oscuro ? 0xFFFF8F72 : 0xFFA02C1C : oscuro ? 0xFFFF8A80 : ROJO_CLARO, tinta, 4.5, sinCartasTodo);
+            bien = AppPalette.toward(calma ? 0xFFD88A00 : baquelita ? oscuro ? 0xFFA9D67C : 0xFF4B6B22 : oscuro ? 0xFF7BE0A0 : VERDE_CLARO, tinta, 4.5, sinCartasTodo);
         }
         // El acento y el aviso escritos en un panel sin velo, que ensena todo su brillo: bajo un texto claro (fondo
         // oscuro) el brillo quita contraste, y se corrigen tambien contra el cristal con el. Hacia el blanco, que les
@@ -494,6 +502,12 @@ final class JuegoCristal {
                 dorsos[i * 2] = sobre(brilloArriba, cartas[i]);
                 dorsos[i * 2 + 1] = sobre(brilloArriba, conLuz[i]);
             }
+            acentoDorso = AppPalette.toward(acentoTrazo, extremo, 3.1, dorsos);
+        } else if (!calma && !contraste && !baquelita) {
+            // En el cristal de siempre, donde el panel lleva dentro la mano del oponente (la tapa, el telefono apaisado):
+            // contra la carta con todo lo que puede tener debajo y con su propio brillo encima
+            int[] dorsos = new int[interioresCarta.length];
+            for (int i = 0; i < dorsos.length; i++) dorsos[i] = sobre(brilloArriba, interioresCarta[i]);
             acentoDorso = AppPalette.toward(acentoTrazo, extremo, 3.1, dorsos);
         } else {
             acentoDorso = acentoTrazo;
@@ -594,6 +608,22 @@ final class JuegoCristal {
         bienLleno = bien | 0xFF000000;
         sobreBien = AppPalette.contrast(claro, bienLleno) >= 4.5 ? claro
                 : AppPalette.contrast(NEGRO, bienLleno) >= AppPalette.contrast(claro, bienLleno) ? NEGRO : claro;
+        if (!oscuro && !contraste && this.acabado == ACABADO_CRISTAL) {
+            int[] sinVelo = new int[interiores.length / 2];
+            for (int i = 0; i < sinVelo.length; i++) sinVelo[i] = interiores[i * 2];     // van por parejas: sin velo y con el
+            estadoBien = AppPalette.toward(VERDE_CLARO, NEGRO, 3.1, interiores);
+            estadoMal = AppPalette.toward(ROJO_CLARO, NEGRO, 3.1, interiores);
+            sobreEstadoBien = sobreEstadoMal = BLANCO;                                  // muy por encima de 4,5:1 sobre los dos
+            estadoMalTexto = AppPalette.toward(ROJO_CLARO, NEGRO, 4.5, interiores);
+            estadoMalBrillo = AppPalette.toward(ROJO_CLARO, NEGRO, 4.5, sinVelo);
+        } else {
+            estadoBien = bienLleno;
+            estadoMal = malLleno;
+            sobreEstadoBien = sobreBien;
+            sobreEstadoMal = sobreMal;
+            estadoMalTexto = mal;
+            estadoMalBrillo = malBrillo;
+        }
         double borde = 21;
         for (int i = 0; i < superficies.length; i++) {
             if (i % 6 == 2 || i % 6 == 3) continue;
@@ -669,6 +699,9 @@ final class JuegoCristal {
 
     /** En calma, el boton principal: el color de una brasa que ya casi no arde, y el de su filo. */
     private static final int BRASA = 0xFF481900, FILO_BRASA = 0xFF8C3800;
+
+    /** Lo que sale bien y el aviso en un tema claro, antes de corregirlos. */
+    private static final int VERDE_CLARO = 0xFF1B7A43, ROJO_CLARO = 0xFFC62828;
 
     /** Luminancia maxima de la pagina en un tema oscuro: con mas, una carta de color dejaria de dar 3:1 con ella. */
     private static final double PAGINA_OSCURA_MAX = 0.022;
@@ -1407,10 +1440,13 @@ final class JuegoCristal {
         // color de la carta el que se derrama un poco
         int luz = oscuro || contraste ? lumbre
                 : tipo == JuegoCarta.NEGATIVA ? rojo : tipo == JuegoCarta.DOBLE ? AppPalette.blend(azul, rojo, 0.5f) : azul;
+        // (en un tablero minimo ninguna otra carta lleva halo y todo lo demas calla: el de la pista se recorta 3:1 de la pagina)
+        boolean marcado = minimo && !calma;
+        int cerca = oscuro || contraste ? marcado ? 0x80 : 0x57 : marcado ? 0xE0 : 0x80, cae = marcado ? oscuro || contraste ? 0x2C : 0x50 : 0x1C;
         for (int i = 0; i < 3; i++) {
             float fuera = (i + 0.5f) * 0.9f * dp;
             trazo.setStrokeWidth(0.9f * dp + 0.6f);
-            trazo.setColor(AppPalette.alpha(luz, Math.min(255, Math.round(((oscuro || contraste ? 0x57 : 0x80) - 0x1C * i) * fuerza))));
+            trazo.setColor(AppPalette.alpha(luz, Math.min(255, Math.round((cerca - cae * i) * fuerza))));
             caja.set(r.left - fuera, r.top - fuera, r.right + fuera, r.bottom + fuera);
             cv.drawRoundRect(caja, radio + fuera, radio + fuera, trazo);
         }
@@ -1468,10 +1504,16 @@ final class JuegoCristal {
 
     // ------------------------------------------------------------------ fondos de vistas
 
-    /** El fondo de la pagina del juego: la malla de degradados del tema, calculada una vez por tamano y guardada. */
+    /**
+     * El fondo de la pagina del juego: la malla de degradados del tema, calculada una vez por tamano y guardada. Es
+     * siempre el mismo: volver a el (al salir de una mesa con sus propios colores) no la calcula otra vez.
+     */
     Drawable fondoPagina() {
-        return new Fondo(this);
+        if (fondoGuardado == null) fondoGuardado = new Fondo(this);
+        return fondoGuardado;
     }
+
+    private Fondo fondoGuardado;
 
     /** El liquido de un panel (cada panel el suyo: {@code semilla} decide por donde se mueven sus manchas); null sin liquido. */
     Liquido liquido(int semilla) {

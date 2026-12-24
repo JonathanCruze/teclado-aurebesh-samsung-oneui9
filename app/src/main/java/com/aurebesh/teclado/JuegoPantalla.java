@@ -392,7 +392,7 @@ final class JuegoPantalla extends FrameLayout {
             return;
         }
         final int enJuego = JuegoBanco.apuestaEnCurso(c);
-        ui.pal.dialog(c)
+        uiDeLaPagina().pal.dialog(c)
                 .setTitle(R.string.juego_abandonar_titulo)
                 .setMessage(c.getString(R.string.juego_abandonar_texto, enJuego))
                 .setNegativeButton(R.string.juego_abandonar_no, null)

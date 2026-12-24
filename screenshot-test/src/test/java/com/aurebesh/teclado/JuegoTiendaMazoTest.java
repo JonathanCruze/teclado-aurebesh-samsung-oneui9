@@ -225,7 +225,7 @@ public class JuegoTiendaMazoTest {
         MainActivity a = abrir();
         JuegoPantalla juego = JuegoVistaArnes.alJuego(a);
         assertTrue("el vestibulo dice los dos precios", JuegoVistaArnes.hayTexto(juego, app.getString(R.string.juego_tienda_resumen, 120, 175)));
-        assertEquals("Cartas que restan a 120 y dobles a 175", app.getString(R.string.juego_tienda_resumen, 120, 175));
+        assertEquals("Cartas a 120 y 175 créditos, y tableros", app.getString(R.string.juego_tienda_resumen, 120, 175));
         juego.filaTienda.performClick();
         JuegoVistaArnes.disponer(a);
         JuegoTienda t = juego.tienda;

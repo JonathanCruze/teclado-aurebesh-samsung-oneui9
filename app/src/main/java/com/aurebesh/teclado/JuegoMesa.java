@@ -258,6 +258,7 @@ final class JuegoMesa extends ViewGroup {
             final int hueco = i;
             cartas[i] = new JuegoCartaView(ui);
             cartas[i].conLiquido(i);
+            cartas[i].cifraSobreVelo(true);              // apagada, su cifra se sigue leyendo
             cartas[i].setClickable(true);
             cartas[i].setFocusable(true);
             JuegoUi.comoBoton(cartas[i]);
@@ -1482,7 +1483,6 @@ final class JuegoMesa extends ViewGroup {
     private void enFranjas(boolean si) {
         deFrente = si;
         for (int j = 0; j < 2; j++) panel[j].franja(si);
-        for (int i = 0; i < cartas.length; i++) cartas[i].cifraSobreVelo(si);
     }
 
     /** True si la ultima medida puso la mesa de frente: dos franjas a todo el ancho, el oponente arriba y el jugador abajo. */
