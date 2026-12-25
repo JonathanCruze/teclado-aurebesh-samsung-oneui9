@@ -241,7 +241,7 @@
     <string name="juego_tableros_sub">Cambian cómo se ve la mesa, no las reglas.</string>
     <string name="juego_tableros_zen">El modo zen usa siempre su propia mesa.</string>
     <string name="juego_tablero_clasico_que">Dos franjas de cristal, una por jugador.</string>
-    <string name="juego_tablero_vintage_que">Dos rejillas de 3&#160;×&#160;3, como en una nave vieja.</string>
+    <string name="juego_tablero_vintage_que">Dos rejillas de 3&#160;×&#160;3, como en una nave&#160;vieja.</string>
     <string name="juego_tablero_zen_que">Los totales y las cartas, con lo mínimo alrededor.</string>
     <string name="juego_tablero_usar">Usar</string>
     <string name="juego_tablero_en_uso">En uso</string>

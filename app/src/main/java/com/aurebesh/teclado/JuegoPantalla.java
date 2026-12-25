@@ -369,6 +369,9 @@ final class JuegoPantalla extends FrameLayout {
     /** La pantalla puesta: {@link #VESTIBULO}, {@link #MESA}, {@link #TIENDA}, {@link #MAZO} o {@link #REGLAS}. */
     int pantalla() { return pantalla; }
 
+    /** La hoja de compra, si la tienda la tiene abierta; si no, null. */
+    View hojaDeCompra() { return pantalla == TIENDA && tienda != null && tienda.hojaAbierta() ? tienda.hoja : null; }
+
     /**
      * Cuando cambio lo que hay bajo el dedo fuera de la mesa (otra pantalla puesta por un toque; en la tienda, la
      * hoja de compra que sale o se quita) y cuando se levanto el dedo por ultima vez, en el reloj de uptimeMillis

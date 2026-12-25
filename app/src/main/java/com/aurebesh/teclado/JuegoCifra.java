@@ -168,6 +168,16 @@ final class JuegoCifra extends View {
         super.onDetachedFromWindow();
     }
 
+    /** El ancho que pediria la vista con las cifras de ese alto y ese relleno a cada lado, en px. */
+    int anchoA(float altoDp, int relleno) {
+        return Math.max((int) Math.ceil(ui.k.anchoNumero(visto(), altoDp * ui.dp)) + 2 * relleno, getSuggestedMinimumWidth());
+    }
+
+    /** El alto que pediria la vista con las cifras de ese alto y ese relleno arriba y abajo, en px. */
+    int altoA(float altoDp, int relleno) {
+        return Math.max((int) Math.ceil(altoDp * ui.dp * 1.3f) + 2 * relleno, getSuggestedMinimumHeight());
+    }
+
     @Override
     protected void onMeasure(int wSpec, int hSpec) {
         float ancho = ui.k.anchoNumero(visto(), alto);

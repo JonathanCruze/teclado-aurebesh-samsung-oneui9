@@ -7,6 +7,7 @@ import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.MotionEvent;
@@ -326,9 +327,24 @@ final class JuegoPaginador extends ViewGroup {
         dueno.enPagina(cual);
     }
 
+    /**
+     * True si la hoja de compra de la tienda llega hasta la pastilla del marcador (la tapa de un plegable con la letra
+     * grande). El marcador se pinta por encima de todo y caia sobre la hoja: mientras ella esta abierta, se quita.
+     */
+    private boolean hojaEncima() {
+        View hoja = juego == null ? null : juego.hojaDeCompra();
+        if (hoja == null || hoja.getWidth() == 0) return false;
+        Rect r = new Rect(0, 0, hoja.getWidth(), hoja.getHeight());
+        juego.offsetDescendantRectToMyCoords(hoja, r);
+        android.graphics.RectF p = marcador.rectPastilla();
+        p.offset(marcador.getLeft(), marcador.getTop());
+        return p.intersects(r.left, r.top, r.right, r.bottom);
+    }
+
     /** El marcador se ve en el juego y en la principal sin pagina de ajustes abierta; su descripcion dice a donde lleva. */
     private void ponerMarcador() {
         boolean ver = destino == JUEGO || pos > 0f || dueno.enPrincipal();
+        if (ver && pagina == JUEGO && pos == 1f && hojaEncima()) ver = false;
         if ((marcador.getVisibility() == VISIBLE) != ver) marcador.setVisibility(ver ? VISIBLE : GONE);
         String d = destino == JUEGO
                 ? actividad.getString(R.string.juego_marcador_volver)

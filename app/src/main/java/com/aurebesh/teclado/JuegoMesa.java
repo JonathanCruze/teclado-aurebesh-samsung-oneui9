@@ -1159,49 +1159,80 @@ final class JuegoMesa extends ViewGroup {
      */
     private static final int[][] BARRA_RESPIROS = {{6, 18, 12}, {4, 12, 8}, {2, 8, 4}};
 
+    /** Hasta donde crece "Abandonar" con la letra del sistema, en dp: lo que su pastilla, de {@link JuegoUi#PASTILLA_DP} dp, deja respirar. */
+    private static final float ABANDONAR_MAX_DP = 20f;
+    /** Lo mas pequeno a lo que encogen los rotulos de la ronda y de la apuesta, en dp: lo que miden con la letra del sistema a su tamano. */
+    static final float ROTULO_BARRA_MIN_DP = 11.5f;
+    /** Altura de la cifra y relleno a los lados de la ficha de la apuesta encogida, en dp, y su relleno normal. */
+    private static final int FICHA_JUSTA_DP = 13, FICHA_JUSTA_RELLENO_DP = 6, FICHA_RELLENO_DP = 10;
+
+    // El tamano de los rotulos de la ronda y de la apuesta con la letra del sistema, en px
+    private float rotuloNormal;
+
     /**
      * En un telefono estrecho con la letra grande la barra no cabe entera (flecha, ronda, apuesta, abandonar y el
-     * sitio del marcador de pagina): antes de que "Abandonar" salga cortado se aprietan los respiros y, si aun
-     * falta, encoge su letra lo justo.
+     * sitio del marcador de pagina): antes de que "Abandonar" salga cortado se aprietan los respiros, encoge su letra lo
+     * justo y, si aun falta, la ficha de la apuesta. Con la letra enorme (mas del 130 %) ni eso basta: encogen tambien los
+     * rotulos de la ronda y de la apuesta, hasta que "Abandonar" llega a su minimo o los tres se leen al mismo tamano.
+     * Y antes que nada, los rotulos no crecen mas de lo que deja el alto de la barra: aplastaban los numeros de debajo.
      */
-    private void ajustarBarra(int w) {
-        if (fichaJustaEn >= 0 && fichaJustaEn != w) fichaJusta(-1);
-        int libre = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
-        if (!k.minimo) datoRonda.measure(libre, libre);  // con lo minimo no esta: no ocupa
-        datoApuesta.measure(libre, libre);
+    private void ajustarBarra(int w, int alto) {
+        TextView[] rotulos = {(TextView) datoRonda.getChildAt(0), (TextView) datoApuesta.getChildAt(0)};
+        if (rotuloNormal == 0f) rotuloNormal = rotulos[0].getTextSize();
+        boolean ronda = datoRonda.getVisibility() != GONE, apuesta = datoApuesta.getVisibility() != GONE;
         android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
-        float normal = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, ABANDONAR_SP, dm);
-        float minimo = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, ABANDONAR_MIN_SP, dm);
-        int sitio = w - barra.getPaddingLeft() - barra.getPaddingRight() - ui.px(48) - datoRonda.getMeasuredWidth() - datoApuesta.getMeasuredWidth()
-                - ui.px(ABANDONAR_APARTE_DP);
-        android.graphics.Paint pincel = new android.graphics.Paint(abandonar.getPaint());
-        pincel.setTextSize(normal);
-        float texto = pincel.measureText(abandonar.getText().toString());
-        int[] respiros = BARRA_RESPIROS[BARRA_RESPIROS.length - 1];
-        for (int i = 0; i < BARRA_RESPIROS.length; i++) {
-            int[] r = BARRA_RESPIROS[i];
-            if (ui.px(r[0]) + ui.px(r[1]) + 2 * ui.px(rellenoAbandonar(r)) + Math.ceil(texto) + 1 <= sitio) {
-                respiros = r;
-                break;
+        float normal = Math.min(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, ABANDONAR_SP, dm), ABANDONAR_MAX_DP * dm.density);
+        float minimo = Math.min(normal, android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, ABANDONAR_MIN_SP, dm));
+        float suelo = Math.min(rotuloNormal, ROTULO_BARRA_MIN_DP * dm.density);
+        android.graphics.Paint pincel = new android.graphics.Paint(rotulos[0].getPaint());
+        float letra = rotuloNormal;
+        // Lo que el alto de la barra deja al rotulo, encima del numero mas alto
+        int numero = 0;
+        if (ronda) numero = cifraRonda.altoA(CIFRA_BARRA_DP, 0);
+        if (apuesta) numero = Math.max(numero, cifraApuesta.altoA(CIFRA_APUESTA_DP, ui.px(3)));
+        int sitioRotulo = alto - ui.px(5) - numero;
+        for (pincel.setTextSize(letra); letra > suelo && altoLinea(pincel) > sitioRotulo; pincel.setTextSize(letra)) letra = Math.max(suelo, letra - 0.5f);
+
+        android.graphics.Paint suyo = new android.graphics.Paint(abandonar.getPaint());
+        suyo.setTextSize(normal);
+        float texto = suyo.measureText(abandonar.getText().toString());
+        int fijo = w - barra.getPaddingLeft() - barra.getPaddingRight() - ui.px(48) - ui.px(ABANDONAR_APARTE_DP);
+        int entera = apuesta ? cifraApuesta.anchoA(CIFRA_APUESTA_DP, ui.px(FICHA_RELLENO_DP)) : 0;
+        int encogida = apuesta ? cifraApuesta.anchoA(FICHA_JUSTA_DP, ui.px(FICHA_JUSTA_RELLENO_DP)) : 0;
+        boolean justa;
+        int[] respiros;
+        float hueco;
+        while (true) {
+            pincel.setTextSize(letra);
+            int anchoRonda = ronda ? Math.max(ancho(rotulos[0], pincel), cifraRonda.anchoA(CIFRA_BARRA_DP, 0)) : 0;
+            int nombre = apuesta ? ancho(rotulos[1], pincel) : 0;
+            justa = false;
+            respiros = respiros(fijo - anchoRonda - Math.max(nombre, entera), texto);
+            hueco = hueco(fijo - anchoRonda - Math.max(nombre, entera), respiros);
+            if (texto * minimo / normal > hueco && apuesta && entera >= nombre) {
+                // Ni con los respiros mas apretados y la letra a su minimo cabe: encoge la ficha, si es ella la que manda en el ancho
+                justa = true;
+                respiros = respiros(fijo - anchoRonda - Math.max(nombre, encogida), texto);
+                hueco = hueco(fijo - anchoRonda - Math.max(nombre, encogida), respiros);
             }
+            if (texto * minimo / normal <= hueco || letra <= suelo || letra <= normal * hueco / texto) break;
+            letra = Math.max(suelo, letra - 0.5f);
         }
-        float hueco = sitio - ui.px(respiros[0]) - ui.px(respiros[1]) - 2 * ui.px(rellenoAbandonar(respiros)) - 1;
-        if (texto * minimo / normal > hueco) {
-            // Ni con los respiros mas apretados y la letra a su minimo cabe (360 dp con la letra grande): antes de que
-            // "Abandonar" salga cortado encoge la ficha de la apuesta, si es ella la que manda en el ancho, y se ajusta
-            // de nuevo; y si ni asi, la letra baja hasta los mismos 10 dp que mide con la letra del sistema a su tamano
-            if (fichaJustaEn < 0 && cifraApuesta.getMeasuredWidth() >= datoApuesta.getMeasuredWidth()) {
-                fichaJusta(w);
-                ajustarBarra(w);
-                return;
-            }
-            minimo = Math.min(minimo, ABANDONAR_MIN_SP * dm.density);
-        }
+        // Si ni asi, la letra de "Abandonar" baja hasta los mismos 10 dp que mide con la letra del sistema a su tamano
+        if (texto * minimo / normal > hueco) minimo = Math.min(minimo, ABANDONAR_MIN_SP * dm.density);
         float px = normal;
         if (texto > hueco && texto > 0) px = Math.max(minimo, (float) Math.floor(px * hueco / texto * 2f) / 2f);
         // El ancho del rotulo no baja en proporcion exacta con su letra (cada glifo redondea el suyo): se mide al tamano
         // elegido y, si aun pasa del hueco, la letra baja de medio en medio px
-        for (pincel.setTextSize(px); px > minimo && Math.ceil(pincel.measureText(abandonar.getText().toString())) > hueco + 1; pincel.setTextSize(px)) px -= 0.5f;
+        for (suyo.setTextSize(px); px > minimo && Math.ceil(suyo.measureText(abandonar.getText().toString())) > hueco + 1; suyo.setTextSize(px)) px -= 0.5f;
+
+        // Y se pone todo, solo si cambia: aqui se esta midiendo y pedir otra medida cada vez no acabaria nunca
+        fichaJusta(justa);
+        for (int i = 0; i < 2; i++) if (rotulos[i].getTextSize() != letra) rotulos[i].setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, letra);
+        // (lo que miden los dos datos lo usa tambien tanteoEnLaBarra, aunque la apuesta no este a la vista)
+        int libre = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+        if (!k.minimo) datoRonda.measure(libre, libre);  // con lo minimo no esta: no ocupa
+        datoApuesta.measure(libre, libre);
         ((LinearLayout.LayoutParams) datoRonda.getLayoutParams()).leftMargin = ui.px(respiros[0]);
         ((LinearLayout.LayoutParams) datoApuesta.getLayoutParams()).leftMargin = ui.px(respiros[1]);
         // Dentro de la pastilla el rotulo lleva siempre el mismo aire (la pastilla no engorda donde sobra sitio); solo
@@ -1211,16 +1242,39 @@ final class JuegoMesa extends ViewGroup {
         if (abandonar.getTextSize() != px) abandonar.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px);
     }
 
-    /** El ancho de mesa para el que la ficha de la apuesta va encogida (-1: va a su tamano). */
-    private int fichaJustaEn = -1;
+    /** Los respiros mas holgados con los que "Abandonar", de ese ancho, cabe en ese sitio; si no cabe, los mas apretados. */
+    private int[] respiros(int sitio, float texto) {
+        for (int[] r : BARRA_RESPIROS) if (ui.px(r[0]) + ui.px(r[1]) + 2 * ui.px(rellenoAbandonar(r)) + Math.ceil(texto) + 1 <= sitio) return r;
+        return BARRA_RESPIROS[BARRA_RESPIROS.length - 1];
+    }
 
-    /** Encoge la ficha de la apuesta para ese ancho de mesa (cifra de 13 dp y menos relleno) o, con -1, la devuelve a su tamano. */
-    private void fichaJusta(int w) {
-        boolean cambia = (fichaJustaEn >= 0) != (w >= 0);
-        fichaJustaEn = w;
-        if (!cambia) return;
-        cifraApuesta.alto(w >= 0 ? 13f : CIFRA_APUESTA_DP);
-        cifraApuesta.setPadding(ui.px(w >= 0 ? 6 : 10), ui.px(3), ui.px(w >= 0 ? 6 : 10), ui.px(3));
+    /** Lo que ese sitio deja al rotulo de "Abandonar" con esos respiros, en px. */
+    private float hueco(int sitio, int[] respiros) {
+        return sitio - ui.px(respiros[0]) - ui.px(respiros[1]) - 2 * ui.px(rellenoAbandonar(respiros)) - 1;
+    }
+
+    /** El alto de una linea con ese pincel, en px. */
+    private static int altoLinea(android.graphics.Paint pincel) {
+        android.graphics.Paint.FontMetricsInt m = pincel.getFontMetricsInt();
+        return m.bottom - m.top;
+    }
+
+    /** El ancho del texto de esa vista tal como se ve (en mayusculas, si va en ellas) con ese pincel, en px. */
+    private static int ancho(TextView t, android.graphics.Paint pincel) {
+        CharSequence s = t.getTransformationMethod() == null ? t.getText() : t.getTransformationMethod().getTransformation(t.getText(), t);
+        return (int) Math.ceil(pincel.measureText(s.toString()));
+    }
+
+    /** La ficha de la apuesta va encogida. */
+    private boolean fichaVaJusta;
+
+    /** Encoge la ficha de la apuesta (cifra de 13 dp y menos relleno) o la devuelve a su tamano. */
+    private void fichaJusta(boolean si) {
+        if (fichaVaJusta == si) return;
+        fichaVaJusta = si;
+        cifraApuesta.alto(si ? FICHA_JUSTA_DP : CIFRA_APUESTA_DP);
+        int lado = ui.px(si ? FICHA_JUSTA_RELLENO_DP : FICHA_RELLENO_DP);
+        cifraApuesta.setPadding(lado, ui.px(3), lado, ui.px(3));
     }
 
     /** Deja el acceso del sonido como esta el sonido: su dibujo y lo que dice a un lector de pantalla. */
@@ -1266,6 +1320,9 @@ final class JuegoMesa extends ViewGroup {
         float hueco = anchoPx - 2 * relleno - 2;
         float px = normal;
         if (texto > hueco && texto > 0) px = Math.max(minimo, (float) Math.floor(normal * hueco / texto * 2f) / 2f);
+        // El ancho no baja en proporcion exacta con la letra: se mide al tamano elegido y, si aun pasa de lo que deja el boton,
+        // baja de medio en medio px (un pixel de mas partia el rotulo en dos lineas y la segunda no se ve)
+        for (pincel.setTextSize(px); px > minimo && Math.ceil(pincel.measureText(b.getText().toString())) > hueco + 2; pincel.setTextSize(px)) px = Math.max(minimo, px - 0.5f);
         if (b.getPaddingLeft() != relleno) b.setPadding(relleno, 0, relleno, ui.sombraPx);
         if (b.getTextSize() != px) b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px);
     }
@@ -1330,7 +1387,7 @@ final class JuegoMesa extends ViewGroup {
         if (tablero == JuegoBanco.TABLERO_CLASICO && !ancha && !pareados && w < ui.px(600)) medirDeFrente(w, h, lado, barraH, abajo);
         // Con los paneles uno encima del otro y sin ancho de sobra, los nombres del tanteo salen de la fila: cada uno, del lado de su panel
         tanteo.escalonado(!pareados && !frenteAncha && !rTanteo.isEmpty());
-        ajustarBarra(w);
+        ajustarBarra(w, barraH);
         medir(barra, w, barraH);
         if (pareados && ancha && !libro) tanteoEnLaBarra(w, barraH);    // en el libro, cada pagina lleva las rondas de su jugador
         medir(manoRival, rMano.width(), rMano.height());
