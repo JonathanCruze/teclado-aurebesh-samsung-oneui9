@@ -62,6 +62,7 @@ final class JuegoBanco {
     private static final String K_CHILL = "chill";           // el modo chill; ausente = apagado
     private static final String K_SONIDO_CHILL = "sonido_chill";   // el sonido en modo chill; ausente = apagado
     private static final String K_LIBRE = "libre";           // hay una partida sin apuesta en curso (modo chill)
+    private static final String K_RACHA = "racha_libre";     // las partidas sin apuesta ganadas seguidas; ausente = 0
     private static final String K_TABLEROS = "tableros";     // los tableros comprados, un bit por tablero (el 1 y el 2)
     private static final String K_TABLERO = "tablero";       // el tablero elegido; ausente = el clasico
     private static final int TODOS_LOS_TABLEROS = (1 << 1) | (1 << 2);
@@ -191,10 +192,36 @@ final class JuegoBanco {
         return p;
     }
 
-    /** Cierra la partida sin apuesta en curso (acabada o dejada): no hay cuentas que hacer. */
+    /**
+     * Cierra la partida sin apuesta en curso (acabada o dejada): no hay cuentas que hacer. Si la que habia guardada
+     * estaba acabada, cuenta para la racha; una dejada a medias, no.
+     */
     static synchronized void cerrarLibre(Context c) {
-        if (!libre(c)) return;
-        prefs(c).edit().remove(K_LIBRE).remove(K_PARTIDA).apply();
+        if (libre(c)) cerrarLibre(c, JuegoPartida.recuperar(leerTexto(prefs(c), K_PARTIDA)));
+    }
+
+    /**
+     * Cierra {@code p}, la partida sin apuesta en curso, y en la misma edicion apunta como deja la racha. Solo se llama
+     * con una partida sin apuesta abierta, y la deja cerrada: por eso cada partida cuenta una sola vez.
+     */
+    private static void cerrarLibre(Context c, JuegoPartida p) {
+        SharedPreferences.Editor e = prefs(c).edit().remove(K_LIBRE).remove(K_PARTIDA);
+        if (p != null && p.terminada() && !p.abandonada()) {
+            if (p.ganador() == JuegoPartida.HUMANO) e.putInt(K_RACHA, Math.min(RACHA_MAX, racha(c) + 1));
+            else if (p.ganador() == JuegoPartida.RIVAL) e.remove(K_RACHA);
+        }
+        e.apply();
+    }
+
+    /** Lo mas que cuenta la racha. */
+    static final int RACHA_MAX = 9999;
+
+    /**
+     * Las partidas sin apuesta que el jugador lleva ganadas seguidas: una mas con cada una que gana y cero con la que
+     * pierde. Ni las que se dejan a medias ni las partidas con apuesta la cambian.
+     */
+    static synchronized int racha(Context c) {
+        return Math.min(RACHA_MAX, leerInt(prefs(c), K_RACHA, 0, 0, Integer.MAX_VALUE));
     }
 
     /**
@@ -240,7 +267,7 @@ final class JuegoBanco {
         if (p == null || !p.terminada()) return 0;
         int apuesta = apuestaEnCurso(c);
         if (apuesta == 0) {
-            cerrarLibre(c);                              // una partida sin apuesta: se cierra sin cuentas
+            if (libre(c)) cerrarLibre(c, p);             // una partida sin apuesta: se cierra sin mas cuentas que la racha
             return 0;
         }
         if (p.ganador() == JuegoPartida.HUMANO) {

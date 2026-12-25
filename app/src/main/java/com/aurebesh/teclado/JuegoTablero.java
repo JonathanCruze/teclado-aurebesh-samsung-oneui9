@@ -673,6 +673,22 @@ final class JuegoTablero extends View {
         return hayTurno ? new RectF(rTurno) : turnoEnMarca ? new RectF(rMarca) : null;
     }
 
+    /**
+     * Lo que queda libre a la derecha de las marcas de rondas, en su fila: de la ultima marca ({@code left}) a lo
+     * siguiente ({@code right}), con el alto de una marca. Junto al contador se cuenta con el total mas ancho, para que
+     * el sitio no cambie con cada carta.
+     */
+    RectF libreTrasRondas() {
+        colocar();
+        RectF ultima = rRonda[rRonda.length - 1];
+        float fin = rInfo.right;
+        if (mini) {
+            float ancha = Math.max(k.anchoNumero("20", altoCifra), Math.max(k.anchoNumero("26", altoCifra), k.anchoNumero("28", altoCifra)));
+            fin -= Math.min(ancha, anchoContador(rInfo.width())) + (ui.ayuda() ? 0.2f * altoCifra + anchoTexto("20", ayudaMini(altoCifra)) : 0f);
+        } else if (libro && compacto && (hayMarca || turnoEnMarca)) fin = rMarca.left;
+        return new RectF(ultima.right, ultima.top, fin, ultima.bottom);
+    }
+
     /** La marca de la ronda i (0 a 2). */
     RectF rectRonda(int i) {
         colocar();

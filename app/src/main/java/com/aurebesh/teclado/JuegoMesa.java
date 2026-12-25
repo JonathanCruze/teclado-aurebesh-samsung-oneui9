@@ -89,12 +89,15 @@ final class JuegoMesa extends ViewGroup {
     final LinearLayout barra;
     /** La ronda y la apuesta de la barra, en cifras Aurebesh. */
     final JuegoCifra cifraRonda, cifraApuesta;
-    private final LinearLayout datoRonda, datoApuesta;
+    private final LinearLayout datoRonda;
+    final LinearLayout datoApuesta;
     final TextView abandonar;
     /** Los dos paneles, por jugador: {@link JuegoPartida#HUMANO} y {@link JuegoPartida#RIVAL}. */
     final JuegoTablero[] panel = new JuegoTablero[2];
     /** El tanteo de la partida: las rondas que lleva cada uno. */
     final JuegoTanteo tanteo;
+    /** La racha del modo zen, junto a los puntos del jugador; null fuera de el. */
+    final JuegoRacha racha;
     /**
      * Lo que va al lado de cada panel en vertical, en la columna que deja libre: junto al del oponente, su mano
      * boca abajo ({@link #manoRival}); junto al del jugador, dos accesos para no salir de la partida ({@link #acceso}:
@@ -270,6 +273,8 @@ final class JuegoMesa extends ViewGroup {
         tanteo.nombres(c.getString(R.string.juego_tu), rival);
         tanteo.fijar(p.rondasGanadas(YO), p.rondasGanadas(EL));
         addView(tanteo);
+        racha = chill ? new JuegoRacha(ui) : null;
+        if (racha != null) addView(racha);
 
         for (int i = 0; i < cartas.length; i++) {
             final int hueco = i;
@@ -946,11 +951,14 @@ final class JuegoMesa extends ViewGroup {
             String turno = activo != j ? "" : c.getString(j == YO ? R.string.juego_turno_tu : R.string.juego_turno_rival);
             panel[j].estado(activo == j, ganador == j, textoMarca(j, tipo), tipo, turno,
                     delante == JuegoPartida.NADIE ? 0 : delante == j ? 1 : -1);
-            panel[j].setContentDescription(describir(j, delante != j ? 0 : acabada ? (j == YO ? R.string.juego_a11y_ganaste : R.string.juego_a11y_gano)
-                    : j == YO ? R.string.juego_a11y_delante_tu : R.string.juego_a11y_delante));
+            String dicho = describir(j, delante != j ? 0 : acabada ? (j == YO ? R.string.juego_a11y_ganaste : R.string.juego_a11y_gano)
+                    : j == YO ? R.string.juego_a11y_delante_tu : R.string.juego_a11y_delante);
+            if (j == YO) dichoTuyo = dicho;              // se pone con la racha, si la hay
+            else panel[j].setContentDescription(dicho);
         }
         tanteo.poner(p.rondasGanadas(YO), p.rondasGanadas(EL));
-        tanteo.setContentDescription(c.getString(R.string.juego_rondas_marcador, p.rondasGanadas(YO), rival, p.rondasGanadas(EL)));
+        if (racha != null) racha.poner(JuegoBanco.racha(c));
+        ponerRacha();
 
         if (cerrada) ponerCartel(fin);
         // En modo chill no sale cartel: lo que paso lo dicen los paneles y el tanteo (y un lector de pantalla lo oye
@@ -968,6 +976,42 @@ final class JuegoMesa extends ViewGroup {
         // El acceso a las reglas lo quita onLayout al acabar la partida; en modo chill no sale un cartel que la pida
         if (fin && acceso[JuegoAcceso.REGLAS].getVisibility() == VISIBLE) requestLayout();
     }
+
+    /**
+     * Pone la racha en el sitio libre que haya junto a los puntos del jugador, sin mover nada: por su lado de fuera o,
+     * donde las rondas van dentro de su panel (que alli empieza justo en ellas o en el nombre), por el otro. Y deja dicho
+     * el tanteo.
+     */
+    private void ponerRacha() {
+        boolean conTanteo = tanteo.getVisibility() == VISIBLE;
+        String rondas = c.getString(R.string.juego_rondas_marcador, p.rondasGanadas(YO), rival, p.rondasGanadas(EL)), tuyo = dichoTuyo;
+        if (racha != null && racha.partidas() > 0) {
+            // Se dice una vez: con las rondas, que sin el tanteo a la vista las cuenta el panel del jugador
+            String dicha = c.getResources().getQuantityString(R.plurals.juego_a11y_racha, racha.partidas(), racha.partidas());
+            if (conTanteo) rondas += ". " + dicha;
+            else tuyo += " " + dicha + ".";
+        }
+        tanteo.setContentDescription(rondas);
+        panel[YO].setContentDescription(tuyo);
+        if (racha == null || getWidth() == 0) return;
+        // En la barra, lo ultimo que hay a la izquierda: la flecha o la ficha de una apuesta (una partida empezada antes de encender el modo)
+        View antes = datoApuesta.getVisibility() == VISIBLE ? datoApuesta : barra.getChildAt(0);
+        if (conTanteo) {
+            android.graphics.RectF punto = tanteo.rectPunto(YO, 0), nombre = tanteo.rectNombre(YO);
+            boolean aparte = tanteo.escalonado();
+            racha.colocar(rTanteo.left + (aparte ? Math.min(punto.left, nombre.left) : nombre.left), aparte ? 0f : antes.getRight(),
+                    rTanteo.top + punto.centerY(), punto.width());
+        } else {
+            android.graphics.RectF libre = panel[YO].libreTrasRondas();
+            if (racha.colocar(rPanel[YO].left + libre.left, rPanel[YO].left + libre.right, rPanel[YO].top + libre.centerY(), libre.height())) return;
+            // En un panel pequeno, entre los puntos y el total no caben tres cifras (ni a veces una): va encima de el, en
+            // la barra
+            float fin = abandonar.getVisibility() == VISIBLE ? abandonar.getLeft() : barra.getWidth() - barra.getPaddingRight();
+            racha.colocar(antes.getRight(), fin, rBarra.exactCenterY(), libre.height());
+        }
+    }
+
+    private String dichoTuyo = "";       // lo que se dice del panel del jugador, sin la racha
 
     /**
      * Quien va por delante en la ronda en juego: quien esta mas cerca de 20 sin pasarse. {@link JuegoPartida#NADIE}
@@ -1932,6 +1976,7 @@ final class JuegoMesa extends ViewGroup {
         poner(signo, rSigno);
         poner(cartel, rCartel);
         if (k.retro != null) marcarFranja();
+        ponerRacha();
     }
 
     // Con el acabado retro, donde se corta la franja pintada de la mesa (o, con las zonas una junto a otra, por donde baja)

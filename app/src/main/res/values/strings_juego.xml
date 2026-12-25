@@ -221,11 +221,15 @@
     <string name="juego_chill_dormida">The table has faded out. Tap to carry on.</string>
     <string name="juego_chill_despierta">The table is back.</string>
     <string name="juego_chill_otra">Another match begins.</string>
+    <plurals name="juego_a11y_racha">
+        <item quantity="one">Streak: %d match won in a row</item>
+        <item quantity="other">Streak: %d matches won in a row</item>
+    </plurals>
     <string name="juego_chill_fin_tu">Your match</string>
     <string name="juego_chill_fin_rival">Their match</string>
     <string name="juego_chill_veinte">Exactly 20</string>
     <string name="juego_chill_reglas_mesa">Your table holds 9 cards: fill it without busting and you win the round at once. You start the first round; after that, whoever lost the previous one starts and, after a tie, whoever did not start the tied round.</string>
-    <string name="juego_chill_reglas_paneles">Your panel is the bottom one or, when they sit side by side, the left one; the other is your opponent\'s. The big number is each player\'s total. The dots are rounds won: fill 3 and you win the match. The panel with a little more light is the one whose turn it is, and a few words on each panel say how that player is doing: turn, standing, exactly 20, over 20, bust, won, lost or tie; when a match ends in Zen mode, they say whose match it is. The face-down cards, if shown, are the ones left in your opponent\'s hand. If there is a “?” and a speaker next to your panel, the first opens these rules without leaving the match and the second turns the sound on or off. If you leave with the arrow, the match is saved and you can continue it.</string>
+    <string name="juego_chill_reglas_paneles">Your panel is the bottom one or, when they sit side by side, the left one; the other is your opponent\'s. The big number is each player\'s total. The dots are rounds won: fill 3 and you win the match. In Zen mode, the flame next to the score counts the matches you have won in a row. The panel with a little more light is the one whose turn it is, and a few words on each panel say how that player is doing: turn, standing, exactly 20, over 20, bust, won, lost or tie; when a match ends in Zen mode, they say whose match it is. The face-down cards, if shown, are the ones left in your opponent\'s hand. If there is a “?” and a speaker next to your panel, the first opens these rules without leaving the match and the second turns the sound on or off. If you leave with the arrow, the match is saved and you can continue it.</string>
     <string name="juego_reglas_9_t">Zen mode</string>
     <string name="juego_reglas_9">For an unhurried match before bed, with little to think about. The table shows only what you need: the totals, the cards in play and whose turn it is. There is no bet: you neither win nor lose credits, and matches do not count as won or lost. The screen is dim and warm, rounds and matches carry on by themselves, and if you stop tapping the table fades out until it is dark; one tap brings it back. Sound is off and, if you turn it on, it plays very quietly. Turn Zen mode on and off on the game\'s main screen.</string>
 
