@@ -58,6 +58,8 @@ final class JuegoPantalla extends FrameLayout {
     static final String ESTADO_HOJA = "juego_hoja", ESTADO_RESCATE = "juego_rescate";
     /** ... por donde iba la lista de la pantalla: que panel quedaba arriba y que parte de el habia pasado ya. */
     static final String ESTADO_SITIO = "juego_sitio";
+    /** ... lo que decia la cabecera de la tienda (la carta comprada, lo que falta...) */
+    static final String ESTADO_AVISO = "juego_aviso";
     /** ... y la partida acabada cuyo cartel sigue a la vista, con su apuesta y lo que cambio el saldo: ya no esta en el banco. */
     static final String ESTADO_FIN = "juego_fin", ESTADO_FIN_APUESTA = "juego_fin_apuesta", ESTADO_FIN_CAMBIO = "juego_fin_cambio";
     /** Prefs.ui: la ultima apuesta elegida. */
@@ -80,6 +82,7 @@ final class JuegoPantalla extends FrameLayout {
     private int apuesta;
     private String mazoPendiente;            // edicion del mazo a recuperar tras un giro
     private String hojaPendiente;            // ... y la hoja de compra que estaba abierta
+    private String avisoPendiente;           // ... y lo que decia la cabecera de la tienda
     private JuegoMesa finPendiente;          // ... y la mesa de la partida acabada, con su cartel
     private ScrollView laLista;              // la lista de la pantalla puesta (null en la mesa)
     private float[] sitio;                   // por donde iba la lista, hasta que la nueva se mide y se pone ahi
@@ -140,6 +143,7 @@ final class JuegoPantalla extends FrameLayout {
             cual = estado.getInt(ESTADO_PANTALLA, VESTIBULO);
             mazoPendiente = estado.getString(ESTADO_MAZO);
             hojaPendiente = estado.getString(ESTADO_HOJA);
+            avisoPendiente = estado.getString(ESTADO_AVISO);
             sitio = estado.getFloatArray(ESTADO_SITIO);
             rescateSinDecir = estado.getBoolean(ESTADO_RESCATE);
             finPendiente = finGuardado(estado);
@@ -242,7 +246,10 @@ final class JuegoPantalla extends FrameLayout {
         out.putInt(ESTADO_PANTALLA, pantalla);
         out.putBoolean(ESTADO_REGLAS_MESA, reglasDesdeMesa);
         if (mazo != null) out.putString(ESTADO_MAZO, JuegoCarta.codigoLista(mazo.dentro()));
-        if (tienda != null) out.putString(ESTADO_HOJA, tienda.hoja());
+        if (tienda != null) {
+            out.putString(ESTADO_HOJA, tienda.hoja());
+            out.putString(ESTADO_AVISO, tienda.aviso());
+        }
         out.putFloatArray(ESTADO_SITIO, sitioDeLaLista());
         out.putBoolean(ESTADO_RESCATE, rescateSinDecir);
         // En modo zen no hay cartel: al rehacerse empieza la partida siguiente (ver el constructor)
@@ -277,7 +284,10 @@ final class JuegoPantalla extends FrameLayout {
         if (mesa != null || pantalla < 0 || anchoDp() == anchoHecho) return;
         boolean desdeMesa = reglasDesdeMesa;
         if (mazo != null) mazoPendiente = JuegoCarta.codigoLista(mazo.dentro());
-        if (tienda != null) hojaPendiente = tienda.hoja();
+        if (tienda != null) {
+            hojaPendiente = tienda.hoja();
+            avisoPendiente = tienda.aviso();
+        }
         sitio = sitioDeLaLista();
         mostrar(pantalla);
         reglasDesdeMesa = desdeMesa;
@@ -421,6 +431,7 @@ final class JuegoPantalla extends FrameLayout {
                 break;
             case TIENDA:
                 tienda = new JuegoTienda(this);
+                tienda.reponerAviso(avisoPendiente);
                 tienda.reabrir(hojaPendiente);
                 vista = tienda.vista;
                 titulo = c.getString(R.string.juego_tienda);
@@ -442,6 +453,7 @@ final class JuegoPantalla extends FrameLayout {
         }
         mazoPendiente = null;
         hojaPendiente = null;
+        avisoPendiente = null;
         finPendiente = null;
         llevarAlSitio();
         boolean cambia = pantalla != cual;
@@ -556,6 +568,8 @@ final class JuegoPantalla extends FrameLayout {
         barra.setMinimumHeight(ui.px(56));
         barra.addView(flechaAtras(), new LinearLayout.LayoutParams(ui.px(48), ui.px(48)));
         TextView t = ui.texto(titulo, 20, ui.k.tinta, true);
+        // Con la letra muy grande el titulo encoge antes de que se corte; nunca por debajo de lo que mide con la letra a su tamano
+        encoger(t, (anchoPx() - ui.px(4 + JuegoMarcador.RESERVA_DP + 48 + 8) - 1) / t.getPaint().measureText(titulo), 20);
         t.setMaxLines(1);
         t.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f);
@@ -566,6 +580,11 @@ final class JuegoPantalla extends FrameLayout {
         col[0].setPadding(ui.px(16), ui.px(4), ui.px(16), ui.px(24));
         todo.addView(desplazable(col[0]), new LinearLayout.LayoutParams(JuegoUi.MATCH, 0, 1f));
         return todo;
+    }
+
+    /** Encoge la letra de ese texto por {@code f} (si es menos de 1), sin bajar de {@code minimoDp}. */
+    private void encoger(TextView t, float f, float minimoDp) {
+        if (f < 1f) t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Math.max(Math.min(t.getTextSize(), minimoDp * ui.dp), t.getTextSize() * f));
     }
 
     /** ScrollView con la columna dentro, centrada y de 600 dp como mucho. */
@@ -683,6 +702,11 @@ final class JuegoPantalla extends FrameLayout {
         LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(JuegoUi.WRAP, JuegoUi.WRAP);
         pp.leftMargin = ui.px(18);
         banco.addView(perdidas, pp);
+        // Los tres rotulos, enteros: con la letra muy grande encogen los tres lo mismo, lo justo para caber en su linea
+        LinearLayout[] datos = {izq, ganadas, perdidas};
+        float piden = 0f;
+        for (int i = 0; i < datos.length; i++) piden += rotuloDe(datos[i]) + 1f;
+        for (int i = 0; i < datos.length; i++) encoger((TextView) datos[i].getChildAt(0), (anchoColumna() - ui.px(20 + 20 + 12 + 18)) / piden, 11.5f);
         if (!chill) col.addView(banco, ui.bloque(8));
 
         // Jugar: la partida a medias, la apuesta nueva o el aviso de que no quedan creditos
@@ -824,6 +848,12 @@ final class JuegoPantalla extends FrameLayout {
             }
         });
         return sv;
+    }
+
+    /** El ancho, en px, del rotulo de ese dato tal como se escribe: en mayusculas y con su espaciado. */
+    private static float rotuloDe(LinearLayout dato) {
+        TextView t = (TextView) dato.getChildAt(0);
+        return t.getPaint().measureText(t.getText().toString().toUpperCase(java.util.Locale.getDefault()));
     }
 
     /** Pone las fichas de apuesta, el rival que toca y lo que se gana o se pierde segun la apuesta elegida. */

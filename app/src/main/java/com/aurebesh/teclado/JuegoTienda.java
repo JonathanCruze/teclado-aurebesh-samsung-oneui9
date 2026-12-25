@@ -92,6 +92,10 @@ final class JuegoTienda {
     /** Lo mismo con el tablero que se toco sin saldo (-1 = ninguno). */
     private int faltaTablero = -1;
     private int saldoPintado = -1;
+    /** De que habla el aviso de algo hecho: la carta comprada, o el tablero y si se compro ahora (si no, solo se puso). */
+    private JuegoCarta notaCarta;
+    private int notaTablero = -1;
+    private boolean notaTableroComprado;
 
     JuegoTienda(JuegoPantalla casa) {
         this.casa = casa;
@@ -165,6 +169,14 @@ final class JuegoTienda {
         LinearLayout arriba = new LinearLayout(c);
         arriba.setOrientation(LinearLayout.HORIZONTAL);
         arriba.setGravity(Gravity.CENTER_VERTICAL);
+        int anchoHoja = Math.min(casa.anchoPx() - ui.px(20), ui.px(520));
+        // Con la letra muy grande el dibujo no deja sitio a su lado: va encima del texto o, si la ventana es baja, no va
+        apilada = c.getResources().getConfiguration().fontScale >= 1.5f && anchoHoja < ui.px(440);
+        sinDibujo = apilada && c.getResources().getConfiguration().screenHeightDp < 480;
+        if (apilada) {
+            arriba.setOrientation(LinearLayout.VERTICAL);
+            arriba.setGravity(Gravity.LEFT);
+        }
         hojaCarta = new JuegoCartaView(ui);
         hojaCarta.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         arriba.addView(hojaCarta, new LinearLayout.LayoutParams(ui.px(104), JuegoUi.WRAP));
@@ -176,8 +188,8 @@ final class JuegoTienda {
         textos.addView(hojaTitulo, ui.bloque(0));
         hojaHace = ui.texto("", 14.5f, k.tenue, false);
         textos.addView(hojaHace, ui.bloque(4));
-        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f);
-        tp.leftMargin = ui.px(16);
+        LinearLayout.LayoutParams tp = apilada ? ui.bloque(sinDibujo ? 0 : 12) : new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f);
+        if (!apilada) tp.leftMargin = ui.px(16);
         arriba.addView(textos, tp);
         LinearLayout oferta = ui.columna();
         oferta.addView(arriba, ui.bloque(0));
@@ -192,13 +204,13 @@ final class JuegoTienda {
         datos.addView(ui.dato(c.getString(R.string.juego_tienda_te_queda), hojaQueda, Gravity.LEFT), new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f));
         hojaTienes = ui.cifra(16, k.tinta);
         datos.addView(ui.dato(c.getString(R.string.juego_tienda_tienes_t), hojaTienes, Gravity.LEFT), new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f));
-        oferta.addView(datos, ui.bloque(18));
-        // Lo que se vende se desplaza si no cabe (la tapa de un plegable con la letra muy grande): "Cancelar" y "Comprar"
-        // van fuera y conservan siempre su tamano. Donde cabe todo, mide lo mismo que sin desplazamiento
+        // Lo que se vende se desplaza si no cabe (la tapa de un plegable con la letra muy grande): lo que cuesta y lo que queda,
+        // "Cancelar" y "Comprar" van fuera, siempre a la vista y a su tamano. Donde cabe todo, mide lo mismo que sin desplazamiento
         hojaOferta = new android.widget.ScrollView(c);
         hojaOferta.addView(oferta, new FrameLayout.LayoutParams(JuegoUi.MATCH, JuegoUi.WRAP));
         hoja.addView(hojaOferta, new LinearLayout.LayoutParams(JuegoUi.MATCH, JuegoUi.WRAP, 1f));
 
+        hoja.addView(datos, ui.bloque(18));
         LinearLayout botones = new LinearLayout(c);
         botones.setOrientation(LinearLayout.HORIZONTAL);
         hojaCancelar = ui.boton(c.getString(R.string.juego_cancelar), false);
@@ -215,7 +227,6 @@ final class JuegoTienda {
         botones.addView(hojaComprar, cp);
         hoja.addView(botones, ui.bloque(20));
 
-        int anchoHoja = Math.min(casa.anchoPx() - ui.px(20), ui.px(520));
         // Los dos rotulos, en una linea y del mismo tamano: con la letra muy grande encogen lo justo para caber en su boton
         float reparto = anchoHoja - 2 * ui.px(20) - ui.px(10), letra = 1f;
         Button[] dos = {hojaCancelar, hojaComprar};
@@ -228,6 +239,7 @@ final class JuegoTienda {
         FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(anchoHoja, JuegoUi.WRAP);
         hp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         hp.bottomMargin = ui.px(12);
+        if (apilada) hp.topMargin = ui.px(BAJO_MARCADOR_DP);     // el marcador de pagina se pinta por encima de todo: que no caiga sobre el nombre
         velo.addView(hoja, hp);
         velo.setVisibility(View.GONE);
 
@@ -236,6 +248,11 @@ final class JuegoTienda {
         vista.addView(velo, new FrameLayout.LayoutParams(JuegoUi.MATCH, JuegoUi.MATCH));
         pintar(false);
     }
+
+    /** Lo que el marcador de pagina ocupa arriba (acaba a 51 dp) y un respiro, en dp. */
+    private static final int BAJO_MARCADOR_DP = 56;
+    /** La hoja de compra lleva el dibujo encima del texto, y no al lado; y no lo lleva, si ademas la ventana es baja. */
+    private final boolean apilada, sinDibujo;
 
     /** Una seccion: panel de cristal con su titulo, una linea que la explica y la rejilla de sus seis cartas. */
     private View seccion(int titulo, int explicacion, int tipo, int columnas) {
@@ -394,6 +411,8 @@ final class JuegoTienda {
                 nota.setTextColor(k.tinta);
                 nota.setMinLines(lineas);
                 notaTipo = NOTA_TABLERO;
+                notaTablero = cual;
+                notaTableroComprado = false;
             }
             faltaTablero = -1;
             pintar(false);
@@ -557,6 +576,50 @@ final class JuegoTienda {
         }
     }
 
+    // Lo que dice la cabecera, para guardarlo: que es y de que carta o de que tablero habla
+    private static final String AVISO_COMPRADA = "compra:", AVISO_TABLERO = "tablero:", AVISO_PUESTO = "puesto:", AVISO_FALTA = "falta:", AVISO_FALTA_TABLERO = "faltan:";
+
+    /** Lo que dice ahora la cabecera (algo comprado, el tablero puesto o lo que falta para lo que se toco), para guardarlo; null si nada de eso. */
+    String aviso() {
+        if (notaTipo == NOTA_COMPRADA && notaCarta != null) return AVISO_COMPRADA + notaCarta.codigo();
+        if (notaTipo == NOTA_TABLERO && notaTablero >= 0) return (notaTableroComprado ? AVISO_TABLERO : AVISO_PUESTO) + notaTablero;
+        if (notaTipo == NOTA_FALTAN && faltaDe != null) return AVISO_FALTA + faltaDe.codigo();
+        if (notaTipo == NOTA_FALTAN && faltaTablero >= 0) return AVISO_FALTA_TABLERO + faltaTablero;
+        return null;
+    }
+
+    /** Vuelve a decir en la cabecera lo que devolvio {@link #aviso} (null = nada), si sigue siendo verdad: sin anunciarlo ni mover la lista. */
+    void reponerAviso(String que) {
+        int corte = que == null ? -1 : que.indexOf(':');
+        if (corte < 0) return;
+        String clase = que.substring(0, corte + 1), cual = que.substring(corte + 1);
+        JuegoCarta carta = JuegoCarta.leer(cual);
+        int tablero = -1;
+        for (int i = 0; i < JuegoBanco.TABLEROS; i++) if (cual.equals(String.valueOf(i))) tablero = i;
+        String dice = null;
+        if (clase.equals(AVISO_COMPRADA) && carta != null && JuegoBanco.copias(c, carta) > 0) {
+            dice = c.getString(R.string.juego_tienda_comprada, JuegoUi.rotulo(carta));
+            notaTipo = NOTA_COMPRADA;
+            notaCarta = carta;
+            irMazo.setVisibility(View.VISIBLE);
+        } else if ((clase.equals(AVISO_TABLERO) || clase.equals(AVISO_PUESTO)) && tablero >= 0 && JuegoBanco.tablero(c) == tablero) {
+            notaTableroComprado = clase.equals(AVISO_TABLERO);
+            dice = c.getString(notaTableroComprado ? R.string.juego_tablero_comprado : R.string.juego_tablero_puesto, c.getString(NOMBRE_TABLERO[tablero]));
+            notaTipo = NOTA_TABLERO;
+            notaTablero = tablero;
+        } else if (clase.equals(AVISO_FALTA) && carta != null && enVenta.contains(carta)) {
+            faltaDe = carta;                             // (lo que falta lo escribe pintar, con el saldo de ahora)
+        } else if (clase.equals(AVISO_FALTA_TABLERO) && tablero >= 0 && !JuegoBanco.tieneTablero(c, tablero)) {
+            faltaTablero = tablero;
+        }
+        if (dice != null) {
+            nota.setText(dice);
+            nota.setTextColor(k.tinta);
+            nota.setVisibility(View.VISIBLE);
+        }
+        pintar(false);
+    }
+
     /** Atras en la tienda: cierra la hoja si esta abierta. Devuelve si habia algo que cerrar. */
     boolean atras() {
         if (!hojaAbierta()) return false;
@@ -622,8 +685,8 @@ final class JuegoTienda {
             notaTipo = NOTA_NADA;
         }
         boolean esCarta = hojaDe != null;
-        hojaCarta.setVisibility(esCarta ? View.VISIBLE : View.GONE);
-        hojaMini.setVisibility(esCarta ? View.GONE : View.VISIBLE);
+        hojaCarta.setVisibility(esCarta && !sinDibujo ? View.VISIBLE : View.GONE);
+        hojaMini.setVisibility(esCarta || sinDibujo ? View.GONE : View.VISIBLE);
         ((View) hojaTienes.getParent()).setVisibility(esCarta ? View.VISIBLE : View.GONE);     // un tablero se compra una vez
         hojaOferta.scrollTo(0, 0);
         hojaTitulo.setText(titulo);
@@ -673,6 +736,7 @@ final class JuegoTienda {
             JuegoSonido.tocar(c, JuegoSonido.COMPRA);
             decir(c.getString(R.string.juego_tienda_comprada, JuegoUi.rotulo(carta)), true, false);
             notaTipo = NOTA_COMPRADA;
+            notaCarta = carta;
             pintar(true);
             int i = enVenta.indexOf(carta);
             if (i >= 0 && JuegoUi.animaciones() && insignias.get(i).isAttachedToWindow()) {
@@ -698,6 +762,8 @@ final class JuegoTienda {
         JuegoSonido.tocar(c, JuegoSonido.COMPRA);
         decir(c.getString(R.string.juego_tablero_comprado, c.getString(NOMBRE_TABLERO[cual])), false, false);
         notaTipo = NOTA_TABLERO;
+        notaTablero = cual;
+        notaTableroComprado = true;
         pintar(true);
     }
 

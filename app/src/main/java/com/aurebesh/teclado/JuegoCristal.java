@@ -116,6 +116,8 @@ final class JuegoCristal {
     final int relleno;           // boton principal y ficha elegida: cristal tenido con el acento
     final int rellenoAnillo;     // anillo que acompana al relleno cuando el solo no da 3:1 con lo de alrededor (0 = no hace falta)
     final int huecoRelleno, huecoCanto;
+    /** El brillo de un cristal baja en diagonal: lo que queda de el, en partes, a la altura de la cifra de una carta. */
+    private static final float BRILLO_CIFRA = 0.7f;
     final int cantoArriba, cantoAbajo;
     final int brilloArriba, brilloAbajo;
     final int brilloTinte;       // el brillo sobre los cristales de color (cartas azules y rojas, boton principal): mas leve
@@ -174,6 +176,13 @@ final class JuegoCristal {
     private final int acentoDorso;   // el acento del rombo de una carta boca abajo (>= 3:1)
     /** El acento de los dibujos de la mesa (>= 3:1): el rombo de una carta boca abajo suelta sobre la pagina; y el destello y las rondas ganadas, sobre todo el brillo del panel. */
     final int acentoSuelto, acentoDestello;
+    /**
+     * La cifra de una carta del mazo principal en la mesa, y su numero normal: la tinta y la tenue de siempre, corregidas ademas
+     * contra el cristal claro de la carta con su brillo y con el del panel encendido debajo (fondo oscuro, acabado de cristal).
+     */
+    final int cifraNeutra, cifraNeutraTenue;
+    /** El acento escrito en una hoja, que ensena su brillo ("Cancelar", en la de signo). */
+    final int acentoHoja;
     /**
      * Ganar y perder en los paneles de la mesa: el anillo y el relleno de la pastilla (>= 3:1 con el panel). Son
      * {@link #bienLleno} y {@link #malLleno} menos con el cristal de un tema claro: alli esos dos, corregidos para
@@ -522,6 +531,22 @@ final class JuegoCristal {
         acentoSuelto = contraste ? acentoTrazo : AppPalette.toward(acentoTrazo, extremo, 3.1, sueltas);
         acentoDestello = contraste ? acentoTrazo : AppPalette.toward(acentoTrazo, extremo, 3.1, conBrillo);
         acentoBrillo = contraste ? acento : AppPalette.toward(acento, extremo, 4.5, conBrillo);
+        if (oscuro && !contraste && !minimo && !acero) {
+            int[] cartas = new int[bases.length * 2], hojas = new int[bases.length];
+            int medio = AppPalette.alpha(brilloArriba, Math.round((brilloArriba >>> 24) * BRILLO_CIFRA));
+            for (int i = 0; i < bases.length; i++) {
+                cartas[i * 2] = sobre(medio, sobre(cartaNeutra, sobre(medio, sobre(panel, bases[i]))));
+                cartas[i * 2 + 1] = sobre(medio, sobre(cartaNeutra, sobre(medio, sobre(panelVivo, bases[i]))));
+                hojas[i] = sobre(brilloArriba, sobre(hoja, bases[i]));
+            }
+            cifraNeutra = AppPalette.toward(tinta, extremo, 4.6, cartas);
+            cifraNeutraTenue = AppPalette.toward(tenue, extremo, 4.6, cartas);
+            acentoHoja = AppPalette.toward(acento, extremo, 4.6, hojas);
+        } else {
+            cifraNeutra = tinta;
+            cifraNeutraTenue = tenue;
+            acentoHoja = acento;
+        }
         malBrillo = contraste ? mal : AppPalette.toward(mal, extremo, 4.5, conBrillo);
 
         // Azul y rojo: un punto de la tinta del tema para que combinen y, despues, tan oscuros como haga falta para
@@ -947,6 +972,9 @@ final class JuegoCristal {
         return contraste ? NEGRO : retro != null ? retro.fichaTinta : tinta;
     }
 
+    /** La tinta de la cifra de una carta ya sobre un panel: la de {@link #tintaCarta}, salvo en las neutras del cristal oscuro. */
+    private int tintaEnPanel(int tipo) { return tipo == NEUTRA && !contraste && retro == null ? cifraNeutra : tintaCarta(tipo); }
+
     /** True si la capa es un cristal de color (azul, rojo o el del acento): su brillo es mas leve que el del neutro. */
     boolean tenida(int capa) {
         return capa == azul || capa == rojo || capa == relleno;
@@ -1192,7 +1220,7 @@ final class JuegoCristal {
             if (capa == relleno && rellenoAnillo != 0) anillo(cv, r, radio, rellenoAnillo, Math.max(1.5f, 1.5f * dp));
         }
 
-        int color = tintaCarta(tipo);
+        int color = tintaEnPanel(tipo);
         if (apagada && cifraSobreVelo) {
             // Con lo minimo la carta que ahora no se juega se queda en rescoldo: el velo oscurece su cristal y encima la
             // cifra va apagada (en el modo zen, en ambar), lo justo para leerse. Velando tambien la cifra se quedaba en 2:1
@@ -1214,7 +1242,7 @@ final class JuegoCristal {
             letra.setTypeface(medio);
             letra.setTextAlign(Paint.Align.CENTER);
             letra.setTextSize(Math.max(8f * dp, Math.min(h * 0.15f, 15f * dp)));
-            letra.setColor(tipo == NEUTRA && !contraste && retro == null && capaVelo == 0 && !calma ? tenue : color);
+            letra.setColor(tipo == NEUTRA && !contraste && retro == null && capaVelo == 0 && !calma ? cifraNeutraTenue : color);
             Paint.FontMetrics fm = letra.getFontMetrics();
             cv.drawText(cifras, r.centerX(), r.top + h * 0.775f - (fm.ascent + fm.descent) / 2f, letra);
         }

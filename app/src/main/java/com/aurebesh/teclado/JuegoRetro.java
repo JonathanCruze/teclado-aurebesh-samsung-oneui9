@@ -43,6 +43,13 @@ final class JuegoRetro {
     /** El burlete que rodea la mesa: lo que se aparta del borde de la pagina, su grueso y el corte de sus esquinas, en dp. */
     private static final float BURLETE_APARTE_DP = 2f, BURLETE_DP = 3.5f, BURLETE_CORTE_DP = 11f;
 
+    /** Desde el borde de la mesa hasta donde acaba el burlete con su linea clara, en dp: lo que se escriba junto a el empieza despues. */
+    static final float ORILLA_DP = BURLETE_APARTE_DP + BURLETE_DP + 0.8f;
+    /** Con las zonas una junto a otra, lo que la franja pintada empieza por debajo de donde empiezan ellas, en dp. */
+    static final int FRANJA_ENTRA_DP = 16;
+    /** Lo que baja el faldon de una tecla fina, en dp: su rotulo va en el centro de la cara, no de la tecla. */
+    static final float FALDON_FINO_DP = 1.5f;
+
     private final float dp;
     private final boolean contraste, oscuro;
 
@@ -394,16 +401,19 @@ final class JuegoRetro {
         cv.drawPath(pintura, lleno);
         lleno.setColor(pinturaLinea);
         cv.drawPath(lineaFina, lleno);
-        // Los roces
+        // Los roces: son de la mesa, no de su burlete ni de lo que asoma por fuera
+        float a = BURLETE_APARTE_DP * dp, g = BURLETE_DP * dp, c = BURLETE_CORTE_DP * dp;
+        cara.set(0f, 0f, w, h);
+        cv.save();
+        cv.clipPath(placa(forma, cara, a + g / 2f, c));
         trazo.setStrokeWidth(Math.max(1f, 0.5f * dp));
         trazo.setColor(sombra(oscuro ? 0x40 : 0x1F));
         cv.drawPath(rocesHondos, trazo);
-        trazo.setColor(luz(oscuro ? 0x2E : 0x80));
+        // (sin la fuerza de mas de una mesa casi negra: alli se verian como pelos sobre la pantalla, mas que el canto de una casilla)
+        trazo.setColor(AppPalette.alpha(brillo, oscuro ? 0x2E : 0x80));
         cv.drawPath(rocesLuz, trazo);
+        cv.restore();
         // El burlete, y el canto de la mesa por fuera
-        float a = BURLETE_APARTE_DP * dp, g = BURLETE_DP * dp, c = BURLETE_CORTE_DP * dp;
-        caja.set(0f, 0f, w, h);
-        cara.set(caja);
         trazo.setColor(luz(oscuro ? 0x33 : 0x99));
         trazo.setStrokeWidth(Math.max(1f, 0.8f * dp));
         cv.drawPath(placa(forma, cara, a + g + 0.4f * dp, c), trazo);
@@ -435,7 +445,7 @@ final class JuegoRetro {
             tramo(libre.right + aire, w - borde, cy, g, true, azar);
         } else if (!libre.isEmpty()) {
             float cx = libre.centerX(), q = Math.min(3f * dp, libre.width() * 0.2f);
-            costuras.moveTo(cx, borde);
+            costuras.moveTo(cx, Math.max(borde, libre.top - FRANJA_ENTRA_DP * dp));       // la de las dos zonas: no sube a la barra, donde cruzaria lo escrito
             costuras.lineTo(cx, h - borde);
             pintura.moveTo(cx - q, libre.top + q);
             pintura.lineTo(cx + q, libre.top - q);
@@ -617,7 +627,7 @@ final class JuegoRetro {
             return;
         }
         boolean fina = grueso <= 0f;                     // la de abandonar: poco marco y poco faldon
-        float m = (fina ? 1.6f : 2.6f) * dp, faldon = (fina ? 1.5f : 3f) * dp;
+        float m = (fina ? 1.6f : 2.6f) * dp, faldon = (fina ? FALDON_FINO_DP : 3f) * dp;
         cara.set(r.left, r.top, r.right, r.bottom + grueso);
         relleno(cv, cara, 0f, corte, ranura);
         canto(cv, cara, 0f, corte, hundido, Math.max(1f, 1.2f * dp));

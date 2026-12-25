@@ -79,6 +79,12 @@ final class JuegoTablero extends View {
     private boolean compacto, mini, marcaArriba;
     /** En un panel pequeno y muy estrecho del retro, las tres teselas del tanteo van una sobre otra y el lector se queda con todo el ancho que dejan. */
     private boolean rondasEnColumna;
+    /**
+     * Con el retro, en una ventana bajisima (partida o flotante, de unos 300 dp de alto o menos) el lector, el nombre y la fila de las
+     * marcas ya no caben uno debajo de otro: el lector se queda con todo el alto, el tanteo va en columna a su lado y el nombre no se
+     * pone (de quien es cada zona lo sigue diciendo su sitio, y lo dice su descripcion).
+     */
+    private boolean apretado;
     /** Lo que miden entonces esas teselas y lo que se aparta de ellas el lector, en dp. */
     private static final float RONDA_COLUMNA_DP = 8f, LECTOR_APARTE_DP = 3f;
     private float pad, sep, sepX, sw, sh, xHuecos, yHuecos;    // sepX: la separacion entre columnas (la misma, salvo en una pagina del libro)
@@ -1005,7 +1011,7 @@ final class JuegoTablero extends View {
     private void calcular(float w, float alto) {
         float d = ui.dp;
         float h = alto - ui.sombraPx;
-        rondasEnColumna = false;
+        rondasEnColumna = apretado = false;
         if (franja) {
             calcularFranja(w, h);
             return;
@@ -1106,6 +1112,13 @@ final class JuegoTablero extends View {
             // El contador, tan grande como quepa: con su cifra de ayuda debajo y sitio a su derecha para el destello
             float libre = alt - hNombre - hFilaB - hMarca - (sinFila ? 2 : 3) * gi;
             altoCifra = Math.min(Math.min(libre / 1.36f, 76 * d), anc * 0.5f);
+            float bajoLaFila = alt - hNombre - gi - hFilaB - hMarca - 7 * d;          // lo que le queda al lector del retro bajo las marcas
+            apretado = k.retro != null && !sinFila && bajoLaFila < Math.max(14 * d, altoCifra) + 8 * d;
+            if (apretado) {
+                float lector = Math.max(0f, alt - hMarca - 5 * d);
+                altoCifra = Math.min(36 * d, lector * 0.62f);
+                dm = Math.min(RONDA_COLUMNA_DP * d, (lector - 4 * d) / LADO);
+            }
         }
         mh = mw / JuegoUi.PROPORCION;
         // ... y que quepan dos cifras de las anchas sin encoger: el contador no cambia de tamano al pasar de 9 a 10
@@ -1128,7 +1141,7 @@ final class JuegoTablero extends View {
             }
         }
         if (pide > sitio && pide > 0) altoCifra *= sitio / pide;
-        altoCifra = Math.max(altoCifra, 14 * d);
+        altoCifra = Math.max(altoCifra, (apretado ? 8 : 14) * d);
     }
 
     /** En un panel pequeno, el tamano de la cifra normal de un total de ese alto; con el tanteo en columna, lo que la separa de el, en partes de ese alto. */
@@ -1146,6 +1159,7 @@ final class JuegoTablero extends View {
         if (libro && compacto) return anc * 0.38f;                  // a su derecha, la mano del oponente
         if (libro) return anc - 28 * d;                             // los dos totales, siempre del mismo tamano
         if (compacto) return anc * (marcaArriba ? 0.6f : 0.44f);
+        if (apretado) return anc - (RONDA_COLUMNA_DP + LECTOR_APARTE_DP + 28) * d;
         return anc - (k.minimo ? jugador == JuegoPartida.HUMANO ? 28 - CORRE_CALMA_DP : 28 : 28) * d;                             // a su derecha, el destello
     }
 
@@ -1340,6 +1354,7 @@ final class JuegoTablero extends View {
         }
         altoNombre = altoN;
         rNombre.set(x0, cyA - altoN * 0.62f, x0 + anchoNombre, cyA + altoN * 0.62f);
+        if (apretado) rNombre.set(x0, rInfo.top, x0, rInfo.top);
 
         // --- Fila de marcas: las tres rondas a la izquierda y, en el panel del rival, su mano boca abajo a la derecha
         float hm = dm * 0.36f;
@@ -1359,10 +1374,14 @@ final class JuegoTablero extends View {
                 float y = cyB + (i - 1) * (dm + Math.min(4 * d, (hFilaB - 3 * dm) / 2f));
                 rRonda[i].set(x0, y - dm / 2f, x0 + dm, y + dm / 2f);
             }
+            if (apretado && conRondas) {
+                float y = rVisor.centerY() + (i - 1) * (dm + Math.max(0f, Math.min(4 * d, (rVisor.height() - 3 * dm) / 2f)));
+                rRonda[i].set(x0, y - dm / 2f, x0 + dm, y + dm / 2f);
+            }
         }
         float finMarcas = conRondas && !sinFila ? rRonda[rRonda.length - 1].right : x0 - 8 * d;
         hayDorsos = false;
-        if (rival && !sinFila && !rondasEnColumna) {
+        if (rival && !sinFila && !rondasEnColumna && !apretado && !(mini && k.retro != null)) {     // (en la tapa, su sitio es del lector del retro)
             float mg = Math.max(3 * d, mw * 0.18f);
             float tope = mini ? rDestello.left - 6 * d : x1;
             float manoW = JuegoPartida.MANO * mw + (JuegoPartida.MANO - 1) * mg;
@@ -1556,7 +1575,7 @@ final class JuegoTablero extends View {
         int tTenue = k.tenue, tTrazo = k.acentoTrazo;
 
         // --- Nombre y senal de turno
-        if (!sinNombre()) k.letras(cv, nombreLetras, rNombre.left, rNombre.centerY(), altoNombre, (activo || ganador) && !k.minimo ? tTinta : tTenue);
+        if (!sinNombre() && !apretado) k.letras(cv, nombreLetras, rNombre.left, rNombre.centerY(), altoNombre, (activo || ganador) && !k.minimo ? tTinta : tTenue);
         if (hayTurno) pastilla(cv, rTurno, turno, TURNO);
 
         // --- Las tres marcas de rondas: rellenas las ganadas; la recien ganada, con su gesto
@@ -1894,11 +1913,18 @@ final class JuegoTablero extends View {
         } else {
             // En columna, una sola linea: el total y, a su derecha, el destello arriba y el numero normal abajo, siempre en el mismo sitio
             float cy = rContador.centerY(), dentro = 12 * d;
-            float izq = rInfo.left, der = rInfo.right;    // a plomo con el nombre y con la tesela
-            float arribaMax = rInfo.top + hNombre + 3 * d, abajoMax = rInfo.bottom - hMarca - 5 * d;
+            float izq = rInfo.left + (apretado && conRondas ? (RONDA_COLUMNA_DP + LECTOR_APARTE_DP) * d : 0f);     // a plomo con el nombre y con la tesela
+            // (en una tableta, sin pasar de lo que piden dos cifras: con todo el ancho, el numero normal quedaba lejos del total y en medio no habia nada)
+            float dos = Math.max(k.anchoNumero("20", altoCifra), k.anchoNumero("18", altoCifra));
+            float der = Math.min(rInfo.right, izq + Math.max(180 * d, dos + 48 * d));
+            float arribaMax = rInfo.top + (apretado ? 0f : hNombre + 3 * d), abajoMax = rInfo.bottom - hMarca - 5 * d;
             if (libro) arribaMax = Math.max(arribaMax, rContador.top - dentro);
             else cy = (arribaMax + abajoMax) / 2f;
-            float medio = Math.min(altoCifra / 2f + dentro, Math.min(cy - arribaMax, abajoMax - cy));
+            float medio = Math.min(altoCifra / 2f + dentro, Math.min(cy - arribaMax, abajoMax - cy)), bajoLaFila = rInfo.top + hNombre + gi + hFilaB + 2 * d;
+            if (!libro && !sinFila && !apretado && cy - medio < bajoLaFila) {      // con poco alto no se monta en las marcas: va debajo de ellas
+                cy = (bajoLaFila + abajoMax) / 2f;
+                medio = Math.min(altoCifra / 2f + dentro, (abajoMax - bajoLaFila) / 2f);
+            }
             rVisor.set(izq, cy - medio, der, cy + medio);
             float ancho = rContador.width(), alto = rContador.height(), columna = der - 5.5f * d, radio = Math.min(6 * d, rDestello.width() / 2f);
             rContador.set(izq + 6 * d, cy - alto / 2f, izq + 6 * d + ancho, cy + alto / 2f);
@@ -1906,9 +1932,17 @@ final class JuegoTablero extends View {
             float anchoAyuda = anchoTexto("20", Math.max(10f * d, tamAyuda)), xc = columna - Math.max(anchoAyuda, 2 * radio) / 2f;
             xAyuda = xc - (tamAyuda > 0f ? anchoTexto(String.valueOf(p == null ? 0 : p.total(jugador)), tamAyuda) : 0f) / 2f;
             yAyuda = cy + altoCifra / 2f;
+            // El destello, encima de la cifra normal: con poco alto encoge para no pisarla y, si ni asi cabe, va a su izquierda (o no va)
+            float encima = altoCifra - (tamAyuda > 0f ? tamAyuda * 0.72f + 1.5f * d : 0f);
+            if (encima >= 6 * d) radio = Math.min(radio, encima / 2f);
+            else {
+                radio = Math.min(radio, altoCifra / 2f);
+                xc = xAyuda - 2 * d - radio;
+                if (xc - radio < rContador.right + 2 * d) hayDestello = false;
+            }
             rDestello.set(xc - radio, cy - altoCifra / 2f, xc + radio, cy - altoCifra / 2f + 2 * radio);
             // Y la tesela de estado, del ancho del lector (sin nada que decir, ahi no se pinta nada)
-            if (hayMarca || turnoEnMarca) rMarca.set(izq, rInfo.bottom - hMarca, der, rInfo.bottom);
+            if (hayMarca || turnoEnMarca) rMarca.set(rInfo.left, rInfo.bottom - hMarca, der, rInfo.bottom);
         }
     }
 

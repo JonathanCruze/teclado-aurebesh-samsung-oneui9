@@ -231,7 +231,7 @@
     <string name="juego_chill_reglas_mesa">En tu mesa caben 9 cartas: si la llenas sin pasarte, ganas la ronda al momento. La primera ronda la empiezas tú; después empieza quien perdió la anterior y, tras un empate, quien no empezó esa ronda.</string>
     <string name="juego_chill_reglas_paneles">Tu panel es el de abajo o, cuando van uno junto al otro, el de la izquierda; el otro es el del oponente. El número grande es el total de cada uno. Los puntos son las rondas ganadas: quien rellena 3 gana la partida. En el modo zen, la llama junto al marcador cuenta las partidas que llevas ganadas seguidas. El panel con algo más de luz es el de quien tiene el turno, y en cada uno unas palabras dicen cómo va: turno, plantado, 20 justos, más de 20, se pasó, ganó, perdió o empate; al acabar una partida en modo zen, dicen de quién es la partida. Las cartas boca abajo, si se ven, son las que le quedan en la mano al oponente. Si junto a tu panel hay un «?» y un altavoz, el primero abre estas reglas sin salir de la partida y el segundo pone o quita el sonido. Si sales con la flecha, la partida se guarda y puedes continuarla.</string>
     <string name="juego_reglas_9_t">Modo zen</string>
-    <string name="juego_reglas_9">Para jugar sin prisa antes de dormir y con poco que pensar. La mesa enseña solo lo necesario: los totales, las cartas que hay y de quién es el turno. No hay apuesta: no ganas ni pierdes créditos, y las partidas no cuentan como ganadas ni perdidas. La pantalla lleva poca luz y colores cálidos, las rondas y las partidas siguen solas, y si dejas de tocar la mesa se va apagando hasta quedar a oscuras; un toque la devuelve. El sonido va apagado y, si lo enciendes, suena muy bajo. El modo zen se enciende y se apaga en la pantalla principal del juego.</string>
+    <string name="juego_reglas_9">Para jugar sin prisa antes de dormir y con poco que pensar. La mesa enseña solo lo necesario: los totales, las cartas que hay y de quién es el turno. No hay apuesta: no ganas ni pierdes créditos, y las partidas no se suman a tus ganadas y perdidas; solo cuenta tu racha, la llama junto al marcador. La pantalla lleva poca luz y colores cálidos, las rondas y las partidas siguen solas, y si dejas de tocar la mesa se va apagando hasta quedar a oscuras; un toque la devuelve. El sonido va apagado y, si lo enciendes, suena muy bajo. El modo zen se enciende y se apaga en la pantalla principal del juego.</string>
 
     <!-- Tableros: sus nombres van en ingles en todos los idiomas -->
     <string name="juego_tablero_clasico">Classic Board</string>
@@ -241,7 +241,7 @@
     <string name="juego_tableros_sub">Cambian cómo se ve la mesa, no las reglas.</string>
     <string name="juego_tableros_zen">El modo zen usa siempre su propia mesa.</string>
     <string name="juego_tablero_clasico_que">Dos franjas de cristal, una por jugador.</string>
-    <string name="juego_tablero_vintage_que">Dos rejillas de 3&#160;×&#160;3, como la consola de una nave vieja.</string>
+    <string name="juego_tablero_vintage_que">Dos rejillas de 3&#160;×&#160;3, como en una nave vieja.</string>
     <string name="juego_tablero_zen_que">Los totales y las cartas, con lo mínimo alrededor.</string>
     <string name="juego_tablero_usar">Usar</string>
     <string name="juego_tablero_en_uso">En uso</string>

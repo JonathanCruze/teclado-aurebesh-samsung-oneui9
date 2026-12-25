@@ -582,10 +582,11 @@ public final class MainActivity extends Activity {
 
     /**
      * Las columnas y el reparto de los ajustes se calculan para un ancho: con otro, la pantalla se rehace. Con el juego
-     * delante no, que se arregla solo y se le cortaria la partida: se rehace al volver a los ajustes.
+     * delante no, que se arregla solo y se le cortaria la partida: se rehace al volver a los ajustes. Y con un dialogo abierto
+     * (la ventana de los ajustes no tiene el foco) tampoco: se perderia con lo que se llevara escrito en el; al cerrarlo.
      */
     private void checkWidth() {
-        if (paginador == null || paginador.pagina() != JuegoPaginador.PRINCIPAL) return;
+        if (sinFoco || paginador == null || paginador.pagina() != JuegoPaginador.PRINCIPAL) return;
         if (getResources().getConfiguration().screenWidthDp != screenWidthDp) requestRecreate();
     }
 
@@ -602,6 +603,8 @@ public final class MainActivity extends Activity {
         return ratio > 0.85f && ratio < 1.3f;
     }
 
+    private boolean sinFoco;                             // el foco lo tiene otra ventana: un dialogo, un desplegable u otra app
+
     /** recreate() una sola vez por pantalla viva (tema, idioma o ajustes importados). */
     private void requestRecreate() {
         if (recreating || isFinishing() || isDestroyed()) return;
@@ -612,7 +615,10 @@ public final class MainActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) updateSetup();
+        sinFoco = !hasFocus;
+        if (!hasFocus) return;
+        updateSetup();
+        checkWidth();
     }
 
     /**

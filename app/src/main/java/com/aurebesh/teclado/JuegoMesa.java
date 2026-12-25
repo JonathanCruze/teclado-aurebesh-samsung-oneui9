@@ -227,6 +227,8 @@ final class JuegoMesa extends ViewGroup {
         abandonar.setOnClickListener(new OnClickListener() {
             @Override public void onClick(View v) { if (!soloDespierta()) JuegoMesa.this.casa.confirmarAbandono(p); }
         });
+        // (en una tecla del retro, en el centro de su cara: sin contar el faldon)
+        if (k.retro != null && !k.contraste) abandonar.setPadding(0, abandonar.getPaddingTop(), 0, abandonar.getPaddingBottom() + ui.px(JuegoRetro.FALDON_FINO_DP));
         // Abajo en la barra y con su pastilla un poco mas baja: a la altura de la pastilla del marcador de pagina
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(JuegoUi.WRAP, ui.px(48));
         bp.gravity = Gravity.BOTTOM;
@@ -315,6 +317,7 @@ final class JuegoMesa extends ViewGroup {
         signoTitulo = ui.texto("", 16, k.tinta, true);
         signoCabeza.addView(signoTitulo, new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f));
         signoCancelar = ui.enlace(c.getString(R.string.juego_cancelar));
+        signoCancelar.setTextColor(k.acentoHoja);
         signoCancelar.setOnClickListener(new OnClickListener() {
             @Override public void onClick(View v) { if (!soloDespierta()) cerrarSigno(); }
         });
@@ -1204,7 +1207,7 @@ final class JuegoMesa extends ViewGroup {
         // Dentro de la pastilla el rotulo lleva siempre el mismo aire (la pastilla no engorda donde sobra sitio); solo
         // en una barra muy justa lleva algo menos
         int lado = ui.px(rellenoAbandonar(respiros));
-        if (abandonar.getPaddingLeft() != lado) abandonar.setPadding(lado, abandonar.getPaddingTop(), lado, 0);
+        if (abandonar.getPaddingLeft() != lado) abandonar.setPadding(lado, abandonar.getPaddingTop(), lado, abandonar.getPaddingBottom());
         if (abandonar.getTextSize() != px) abandonar.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px);
     }
 
@@ -1335,14 +1338,17 @@ final class JuegoMesa extends ViewGroup {
 
         for (int j = 0; j < 2; j++) medir(panel[j], rPanel[j].width(), rPanel[j].height());
         int lado48 = ui.px(48);
-        boolean esquina = pareados && panel[YO].esquinaLibre(c.getString(R.string.juego_turno_tu)) >= 2 * lado48 + ui.px(8 + 8);
+        float enEsquina = pareados ? panel[YO].esquinaLibre(c.getString(R.string.juego_turno_tu)) : 0f;
+        boolean esquina = pareados && enEsquina >= 2 * lado48 + ui.px(8 + 8);
         // Sobre un panel o sobre el cartel del libro, que ya son cristal, van sin relleno: con otra capa clara el dibujo perdia contraste
         for (int j = 0; j < 2; j++) acceso[j].enPanel(esquina || (libro && cartelVisible()));
         if (esquina) {
             // Con los paneles juntos no hay columna libre: los accesos van en la esquina de arriba a la derecha del panel
             // del jugador (a la derecha de su nombre y de su senal de turno no lleva nada), uno junto al otro y con su
             // cristal a 10 y 12 dp del borde
-            int xA = rPanel[YO].right - ui.px(8) - 2 * lado48, yA = rPanel[YO].top + ui.px(6);
+            // (con el retro, cuyo canal de luz va metido en la zona, otro tanto mas adentro: que no se monten en el)
+            int dentro = k.retro != null ? ui.px(6) : 0;
+            int xA = rPanel[YO].right - ui.px(8) - Math.min(dentro, (int) enEsquina - 2 * lado48 - ui.px(8)) - 2 * lado48, yA = rPanel[YO].top + ui.px(6) + dentro;
             for (int j = 0; j < 2; j++) {
                 rAcceso[j].set(xA + j * lado48, yA, xA + (j + 1) * lado48, yA + lado48);
                 medir(acceso[j], lado48, lado48);
@@ -1369,7 +1375,7 @@ final class JuegoMesa extends ViewGroup {
         // Las dos cartas de la hoja: a su tamano o, en una pantalla grande, lo que deje el sitio de la mano (sin subir sobre los paneles)
         hojaPrieta(bajoPanel && !aLoAncho && cartaDeHoja(false) < ui.px(72));
         int cartaSigno = bajoPanel && !aLoAncho ? cartaDeHoja(hojaPrieta) : !aLoAncho ? ui.px(72) : Math.max(ui.px(48), Math.min(ui.px(80),
-                Math.round((minimo - ui.sombraPx - ui.px(12 + 16 + 4) - signoMasTexto.getLineHeight()) * JuegoUi.PROPORCION) - 1));
+                Math.round((minimo - ui.sombraPx - ui.px(12 + 2 * marcoHoja() + 16 + 4) - signoMasTexto.getLineHeight()) * JuegoUi.PROPORCION) - 1));
         if (signoMasCarta.getLayoutParams().width != cartaSigno) {
             signoMasCarta.getLayoutParams().width = cartaSigno;
             signoMenosCarta.getLayoutParams().width = cartaSigno;
@@ -1795,7 +1801,7 @@ final class JuegoMesa extends ViewGroup {
         signoCabeza.setOrientation(si ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         signoCabeza.setGravity(si ? Gravity.LEFT : Gravity.CENTER_VERTICAL);
         signoTitulo.setTextSize(si ? 20 : 16);
-        ui.dentro(signo, 18, 6, 8, si ? 6 : 12);
+        ui.dentro(signo, 18, si ? 6 + marcoHoja() : 6, 8, si ? 6 + marcoHoja() : 12);
         signoCancelar.setPadding(si ? 0 : signoCancelar.getPaddingRight(), signoCancelar.getPaddingTop(), signoCancelar.getPaddingRight(), signoCancelar.getPaddingBottom());
         signoTitulo.setLayoutParams(si ? ui.bloque(0) : new LinearLayout.LayoutParams(0, JuegoUi.WRAP, 1f));
         signoCabeza.setLayoutParams(si ? mitad(ui.px(6), medio) : ui.bloque(0));
@@ -1809,6 +1815,9 @@ final class JuegoMesa extends ViewGroup {
         cartelBoton.setMinimumHeight(ui.px(si ? 76 : 60) + ui.sombraPx);
         cartelBoton.setLayoutParams(si ? mitad(medio, 0) : ui.bloque(12));
     }
+
+    /** Lo que el marco de la hoja de signo del retro, que va por dentro de su borde, pide de mas arriba y abajo cuando va a lo ancho, en dp. */
+    private int marcoHoja() { return k.retro != null ? 4 : 0; }
 
     // Lo que encogen las letras y los respiros del cartel (1 = nada) y para que contenido y sitio se midio
     private float letraCartel = 1f;
@@ -1950,6 +1959,7 @@ final class JuegoMesa extends ViewGroup {
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         poner(barra, rBarra);
+        rotulosDeLaBarra();
         for (int j = 0; j < 2; j++) poner(panel[j], rPanel[j]);
         for (int i = 0; i < cartas.length; i++) poner(cartas[i], rCartas[i]);
         poner(plantar, rPlantar);
@@ -1979,6 +1989,33 @@ final class JuegoMesa extends ViewGroup {
         ponerRacha();
     }
 
+    /** Lo que queda como poco entre el burlete del retro y los rotulos de la barra, en dp. */
+    static final float AIRE_BURLETE_DP = 4.3f;
+
+    /**
+     * Los rotulos de la ronda y de la apuesta, a la misma altura aunque sus numeros no midan lo mismo; y con el retro, cuya
+     * mesa lleva un burlete por encima de la barra, apartados de el. Se mueven solo ellos: los numeros se quedan donde estan.
+     */
+    private void rotulosDeLaBarra() {
+        LinearLayout[] datos = {datoRonda, datoApuesta};
+        int linea = 0;
+        for (LinearLayout dato : datos) {
+            if (dato.getVisibility() == GONE) continue;
+            TextView rotulo = (TextView) dato.getChildAt(0);
+            linea = Math.max(linea, dato.getTop() + rotulo.getTop() + rotulo.getBaseline());
+            if (k.retro != null && !k.contraste) {
+                linea = Math.max(linea, (int) Math.ceil((JuegoRetro.ORILLA_DP + AIRE_BURLETE_DP) * ui.dp + ALTO_MAYUSCULA * rotulo.getTextSize()));
+            }
+        }
+        for (LinearLayout dato : datos) {
+            View rotulo = dato.getChildAt(0);
+            if (dato.getVisibility() != GONE) rotulo.setTranslationY(linea - dato.getTop() - rotulo.getTop() - rotulo.getBaseline());
+        }
+    }
+
+    /** Alto de una mayuscula de la letra del sistema, en partes de su tamano. */
+    private static final float ALTO_MAYUSCULA = 0.711f;
+
     // Con el acabado retro, donde se corta la franja pintada de la mesa (o, con las zonas una junto a otra, por donde baja)
     private final android.graphics.RectF franja = new android.graphics.RectF();
 
@@ -1986,7 +2023,7 @@ final class JuegoMesa extends ViewGroup {
         franja.setEmpty();
         if (pareados) {
             int izq = Math.min(rPanel[YO].right, rPanel[EL].right), der = Math.max(rPanel[YO].left, rPanel[EL].left);
-            if (der > izq) franja.set(izq, rPanel[YO].top + ui.px(16), der, rPanel[YO].bottom - ui.sombraPx - ui.px(16));
+            if (der > izq) franja.set(izq, rPanel[YO].top + ui.px(JuegoRetro.FRANJA_ENTRA_DP), der, rPanel[YO].bottom - ui.sombraPx - ui.px(JuegoRetro.FRANJA_ENTRA_DP));
         } else if (!rTanteo.isEmpty()) {
             franja.set(tanteo.rectNombre(YO));
             franja.union(tanteo.rectNombre(EL));
