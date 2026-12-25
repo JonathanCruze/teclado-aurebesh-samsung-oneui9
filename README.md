@@ -12,12 +12,12 @@
 
 <p align="center">
   <a href="https://github.com/JonathanCruze/teclado-aurebesh-samsung-oneui9/raw/main/releases/TecladoAurebesh.apk">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20%20DESCARGAR%20APK%20%E2%80%94%20Teclado%20Aurebesh%203.1-1B2838?style=for-the-badge&logoColor=white&labelColor=1B2838&color=7FD3F0" alt="Descargar APK">
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20%20DESCARGAR%20APK%20%E2%80%94%20Teclado%20Aurebesh%203.2-1B2838?style=for-the-badge&logoColor=white&labelColor=1B2838&color=7FD3F0" alt="Descargar APK">
   </a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-3.1-7FD3F0?style=flat-square" alt="versión 3.1">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-3.2-7FD3F0?style=flat-square" alt="versión 3.2">
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square" alt="Android 8+">
   <img src="https://img.shields.io/badge/Samsung-One%20UI%209.0-1428A0?style=flat-square" alt="Samsung One UI 9.0">
   <img src="https://img.shields.io/badge/sin%20anuncios-%E2%9C%93-2E7D32?style=flat-square" alt="sin anuncios">
@@ -39,7 +39,7 @@
 ## Instalar en tres pasos (sin saber qué es GitHub)
 
 1. **Descarga el APK** desde el teléfono con el botón grande de arriba. Si el navegador pregunta, elige *Descargar de todas formas*:
-   es un archivo de ~2,5 MB firmado por este proyecto.
+   es un archivo de ~2,6 MB firmado por este proyecto.
 2. **Abre el archivo** desde la barra de notificaciones o desde *Mis archivos › Descargas*. Si Android dice que no permite instalar
    apps desconocidas, toca **Ajustes** en ese aviso y activa *Permitir de esta fuente* para el navegador; vuelve atrás y toca **Instalar**.
 3. **Abre Teclado Aurebesh** y sigue la tarjeta **Ponlo en 3 pasos**: activar el teclado en los ajustes del teléfono, elegirlo
@@ -62,6 +62,48 @@ Para actualizar, descarga el nuevo APK e instálalo encima: conserva tus ajustes
 > nada, el código está en este repositorio, el APK va firmado con la clave del proyecto (nueva desde la 2.9) y su huella SHA-256 está en
 > [releases/README.md](releases/README.md) para comprobar que el archivo es el publicado aquí. Instálala solo si la
 > descargaste de esta página.
+
+### Novedades de la 3.2
+Casi todo en el juego de cartas «Veinte» (la segunda pantalla, deslizando a la izquierda):
+
+- **Tableros: tres mesas para elegir.** La tienda tiene una sección nueva, «Tableros». Los tableros cambian cómo se
+  ve la mesa, no las reglas, y valen para las partidas con apuesta. Comprar uno lo deja puesto; se cambia con «Usar».
+  - *Classic Board*, el de fábrica, sustituye a la mesa de la 3.1: el oponente arriba y tú abajo, cada uno en su
+    franja de cristal, con el total grande y las cartas en una fila (seis casillas que pasan a nueve al llegar la
+    séptima carta). Entre las dos franjas, el tanteo, con las reglas y el sonido en las puntas. En la pantalla de
+    tapa y con el teléfono apaisado, donde no hay alto, van dos rejillas de 3 × 3 lado a lado.
+  - *Vintage Board* (400 créditos): dos rejillas de 3 × 3 sobre la mesa de juego de una nave vieja. Una sola
+    superficie de metal gastado; la zona de cada jugador la marca una línea de luz embutida, que se enciende con el
+    turno, en verde al ganar la ronda y en rojo al perderla. El total va en un lector con visera.
+    Sigue al tema del teclado, como los demás: la mesa toma el color de fondo de tu teclado, y las luces y los
+    números del total, el color de acento (en el tema Contraste, los números van en blanco).
+  - *Zensational Board* (600 créditos): la mesa del modo zen —los totales y las cartas, con lo mínimo alrededor— en
+    las partidas con apuesta y con los colores de tu tema.
+- **El modo chill ahora se llama modo zen**, y enseña menos: los totales, las cartas y de quién es el turno, sin
+  casillas vacías, bordes ni anillos. Sigue sin apuestas, con poca luz y colores cálidos, y si dejas de tocar la mesa
+  se va apagando sola. Lleva siempre su propia mesa, elijas el tablero que elijas.
+- **Racha en el modo zen.** Junto al marcador, una llama pequeña cuenta las partidas que llevas ganadas seguidas.
+  Sube al ganar y vuelve a cero al perder; salir a media partida no la cambia. Si no llevas ninguna, no se ve.
+- **Plegables.** En el Fold desplegado, el Classic Board pone las dos franjas a lo ancho, y el Vintage y el
+  Zensational, las dos rejillas lado a lado, con la mano del oponente a la vista. Si pliegas, despliegas o giras con
+  el cartel de fin de partida abierto, el resultado ya no se pierde; y el vestíbulo, la tienda, el mazo y las reglas
+  se acomodan al ancho nuevo.
+- **Más fácil de leer.** Con el Classic Board, las cartas de tu mano apagadas (mientras juega el oponente), los rombos
+  de los dorsos y las rondas ganadas se distinguen también en la pantalla de tapa y con el teléfono apaisado. En los
+  temas claros, ganar va en verde y perder en rojo, en lugar de casi negro.
+- **Con la letra del sistema muy grande.** «Terminar turno» y «Plantarse» se leen enteros en los tres tableros y en
+  el modo zen, y «Abandonar», en los tres tableros: en vertical, apaisado, en la pantalla de tapa y en el Fold
+  desplegado. En la hoja de compra, «Comprar» y «Cancelar» quedan siempre a la vista.
+- **Detalles.** El vestíbulo dice que la tienda vende tableros y, si buscas «tablero» en la app, sale el juego. El
+  aviso de lo que acabas de comprar ya no se pierde al desplegar o girar. Con lector de pantalla, cada panel dice su
+  estado.
+- **Fuera del juego.** Si la ventana cambia de ancho (al desplegar o al mover el divisor de la pantalla dividida),
+  los ajustes del teclado se acomodan al ancho nuevo; con un diálogo abierto, esperan a que lo cierres para no perder
+  lo que escribías.
+- **Pendiente conocido.** En una ventana muy estrecha (pantalla dividida o flotante), «Abandonar» puede quedar en
+  parte debajo del marcador de página. En la pantalla de tapa (en inglés y en alemán) y en teléfonos pequeños
+  apaisados, el Classic y el Vintage no siempre enseñan la marca de turno: el turno se sigue viendo por el borde
+  encendido del panel.
 
 ### Novedades de la 3.1
 Todo en el juego de cartas «Veinte» (la segunda pantalla, deslizando a la izquierda):
