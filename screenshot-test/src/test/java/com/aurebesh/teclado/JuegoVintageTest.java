@@ -43,9 +43,6 @@ public class JuegoVintageTest {
     private static final float DP = 420 / 160f;
     private static final String TELEFONO = "w411dp-h960dp-420dpi", TAPA = "w360dp-h400dp-420dpi", FOLD = "w750dp-h832dp-420dpi",
             APAISADO = "w914dp-h411dp-420dpi", PEQUENO = "w360dp-h640dp-420dpi", GIRADO = "w832dp-h750dp-420dpi", BAJO = "w411dp-h914dp-420dpi";
-    /** Las dos maneras de seguir al tema: la mesa entera o solo sus luces. */
-    private static final int[] VARIANTES = {JuegoRetro.TEMA, JuegoRetro.LUCES};
-    private final int deSerie = JuegoRetro.variante;
     private Application app;
     private org.robolectric.android.controller.ActivityController<MainActivity> abierta;
 
@@ -60,7 +57,6 @@ public class JuegoVintageTest {
         cerrar();
         JuegoPantalla.azarFijo = null;
         JuegoBanco.borrarTodo(app);
-        JuegoRetro.variante = deSerie;
         RuntimeEnvironment.setFontScale(1f);
         animaciones(1f);
     }
@@ -208,10 +204,9 @@ public class JuegoVintageTest {
     @Test
     public void seLeeEnLosOchoTemas() {
         List<String> mal = new ArrayList<>();
-        for (int variante : VARIANTES) for (Themes.Theme tema : Themes.ALL) for (String q : new String[]{TELEFONO, TAPA, FOLD}) {
-            JuegoRetro.variante = variante;
+        for (Themes.Theme tema : Themes.ALL) for (String q : new String[]{TELEFONO, TAPA, FOLD}) {
             pantalla(q);
-            String d = "variante " + variante + ", " + tema.id + " " + q.substring(0, 12);
+            String d = tema.id + " " + q.substring(0, 12);
             JuegoMesa m = mesa(MI_TURNO, VINTAGE, tema.id);
             paneles(mal, d + ", mi turno", m);
             Bitmap b = foto();
@@ -269,8 +264,7 @@ public class JuegoVintageTest {
     @Test
     public void lasCartasDiceLoSuyoYSeRecortan() {
         List<String> mal = new ArrayList<>();
-        for (int variante : VARIANTES) for (Themes.Theme tema : Themes.ALL) {
-            JuegoRetro.variante = variante;
+        for (Themes.Theme tema : Themes.ALL) {
             JuegoCristal k = mesa(MI_TURNO, VINTAGE, tema.id).k();
             for (int capa : new int[]{k.azul, k.rojo}) {
                 if (AppPalette.contrast(k.sobreTinte, capa) < 4.5) mal.add(tema.id + ": la cifra sobre " + Integer.toHexString(capa));
@@ -321,8 +315,7 @@ public class JuegoVintageTest {
     public void cadaEstadoSeDistinguePorColorDibujoYTexto() {
         int[] tipos = {JuegoTablero.TURNO, JuegoTablero.PLANTADO, JuegoTablero.VEINTE, JuegoTablero.SOBRE, JuegoTablero.PASADO, JuegoTablero.GANA, JuegoTablero.PIERDE, JuegoTablero.EMPATE};
         int[] color = {0, 1, 2, 3, 3, 2, 3, 1};          // turno; ni bien ni mal; bien; mal
-        for (int variante : VARIANTES) for (Themes.Theme tema : Themes.ALL) {
-            JuegoRetro.variante = variante;
+        for (Themes.Theme tema : Themes.ALL) {
             JuegoTablero t = mesa(MI_TURNO, VINTAGE, tema.id).panel[H];
             Bitmap[] b = new Bitmap[tipos.length];
             for (int i = 0; i < tipos.length; i++) b[i] = pastilla(t, tipos[i], "Hola");
@@ -463,10 +456,9 @@ public class JuegoVintageTest {
         }
     }
 
-    /** Con la mesa del tema: su color es el del fondo del teclado, y dos temas no dan la misma mesa. */
+    /** La mesa sigue al tema: su color es el del fondo del teclado, y dos temas no dan la misma mesa. */
     @Test
     public void laMesaCambiaConElTema() {
-        JuegoRetro.variante = JuegoRetro.TEMA;
         for (Themes.Theme tema : Themes.ALL) {
             JuegoCristal k = mesa(MI_TURNO, VINTAGE, tema.id).k();
             assertEquals("no deja de saber que tema hay puesto", tema.id, k.pal.themeId);
@@ -488,40 +480,14 @@ public class JuegoVintageTest {
         sinFallos("las mesas de dos temas", mal);
     }
 
-    /** Con solo las luces: los materiales, los mismos en todos los oscuros y en todos los claros; el fosforo, el de cada tema. */
-    @Test
-    public void conSoloLasLucesLosMaterialesNoCambian() {
-        JuegoRetro.variante = JuegoRetro.LUCES;
-        JuegoCristal[] primero = new JuegoCristal[2];
-        for (Themes.Theme tema : Themes.ALL) {
-            JuegoCristal k = mesa(MI_TURNO, VINTAGE, tema.id).k();
-            assertEquals(tema.id + ": la tecla grande, en el acento", tema.accent, k.relleno);
-            if (k.contraste) {
-                assertEquals(0xFF000000, k.fondo);
-                continue;
-            }
-            JuegoCristal otro = primero[k.oscuro ? 0 : 1];
-            if (otro == null) {
-                primero[k.oscuro ? 0 : 1] = k;
-                continue;
-            }
-            assertEquals(otro.fondo, k.fondo);
-            assertEquals(otro.panel, k.panel);
-            assertEquals(otro.cartaNeutra, k.cartaNeutra);
-            assertEquals(otro.retro.oxido, k.retro.oxido);
-            assertTrue(tema.id + ": su propia luz", otro.retro.visorTinta != k.retro.visorTinta);
-        }
-    }
-
     /** Quien tiene el turno y quien pierde no se confunden, tampoco donde el acento es rojo; ni las luces con las cartas de sumar y de restar. */
     @Test
     public void elTurnoYElAvisoNoSeConfunden() {
         List<String> mal = new ArrayList<>();
-        for (int variante : VARIANTES) for (Themes.Theme tema : Themes.ALL) {
-            JuegoRetro.variante = variante;
+        for (Themes.Theme tema : Themes.ALL) {
             JuegoCristal k = mesa(MI_TURNO, VINTAGE, tema.id).k();
             JuegoRetro m = k.retro;
-            String d = "variante " + variante + ", " + tema.id;
+            String d = tema.id;
             if (lejos(m.filoTurno, m.filoMal) < 40) mal.add(d + ": el canal del turno y el del aviso, " + f(lejos(m.filoTurno, m.filoMal)));
             if (lejos(m.visorTurno, m.visorMal) < 60) mal.add(d + ": la tesela del turno y la del aviso, " + f(lejos(m.visorTurno, m.visorMal)));
             if (lejos(m.filoTurno, m.filoBien) < 40) mal.add(d + ": el canal del turno y el de ganar, " + f(lejos(m.filoTurno, m.filoBien)));
@@ -533,8 +499,7 @@ public class JuegoVintageTest {
     /** Sin nada que decir no hay tesela: en su sitio no queda nada pintado, solo el metal de su zona. */
     @Test
     public void sinEstadoNoSePintaLaTesela() {
-        for (int variante : VARIANTES) for (Themes.Theme tema : new Themes.Theme[]{Themes.NOCHE, Themes.ESTELAR, Themes.CONTRASTE}) for (String q : new String[]{TELEFONO, FOLD, GIRADO, APAISADO, TAPA}) {
-            JuegoRetro.variante = variante;
+        for (Themes.Theme tema : new Themes.Theme[]{Themes.NOCHE, Themes.ESTELAR, Themes.CONTRASTE}) for (String q : new String[]{TELEFONO, FOLD, GIRADO, APAISADO, TAPA}) {
             pantalla(q);
             JuegoTablero t = mesa(MI_TURNO, VINTAGE, tema.id).panel[EL];
             String d = tema.id + " " + q;

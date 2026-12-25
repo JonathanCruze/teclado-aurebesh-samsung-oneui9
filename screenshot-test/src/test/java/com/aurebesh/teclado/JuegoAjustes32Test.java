@@ -491,7 +491,7 @@ public class JuegoAjustes32Test {
             assertEquals(s + ": el mensaje", pal.text, ((TextView) d.findViewById(android.R.id.message)).getCurrentTextColor());
             assertEquals(s + ": los botones", pal.accentText, d.getButton(AlertDialog.BUTTON_POSITIVE).getCurrentTextColor());
             // (con la mesa del color del tema, en uno casi negro la tarjeta puede coincidir con la de la casa: ahi solo cuenta de quien es la paleta)
-            if (tablero == VINTAGE) assertTrue(s + ": no son los de la casa", pal != juego.ui.pal && (JuegoRetro.variante == JuegoRetro.TEMA || pal.card != juego.ui.pal.card));
+            if (tablero == VINTAGE) assertTrue(s + ": no son los de la casa", pal != juego.ui.pal);
             d.dismiss();
             JuegoVistaArnes.idle();
         }

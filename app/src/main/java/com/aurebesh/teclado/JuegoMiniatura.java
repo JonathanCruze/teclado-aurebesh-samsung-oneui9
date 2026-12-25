@@ -157,7 +157,7 @@ final class JuegoMiniatura extends View {
         float m = 5 * u, entre = 5 * u, ancho = (w - 2 * m - entre) / 2f, alto = h - 2 * m, dentro = 4 * u;
         if (!brasas && !k.contraste) {
             // La franja de pintura vieja, entre las dos zonas
-            lleno.setColor(retro.oxido);
+            lleno.setColor(retro.pinturaVieja);
             cv.drawRect(w / 2f - 0.9f * u, m + 3 * u, w / 2f + 0.9f * u, h - m - 3 * u, lleno);
         }
         for (int j = 0; j < 2; j++) {

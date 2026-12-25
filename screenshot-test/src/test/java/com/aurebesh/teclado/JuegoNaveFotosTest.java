@@ -29,7 +29,7 @@ public class JuegoNaveFotosTest {
 
     private static final int H = JuegoPartida.HUMANO, EL = JuegoPartida.RIVAL;
     private Application app;
-    private String tema = "estelar", pre = "";
+    private String tema = "estelar";
     private org.robolectric.android.controller.ActivityController<MainActivity> abierta;
 
     @Before
@@ -43,7 +43,6 @@ public class JuegoNaveFotosTest {
         cerrar();
         JuegoPantalla.azarFijo = null;
         JuegoBanco.borrarTodo(app);
-        JuegoRetro.variante = JuegoRetro.TEMA;
         RuntimeEnvironment.setFontScale(1f);
     }
 
@@ -62,7 +61,7 @@ public class JuegoNaveFotosTest {
 
     private void foto(String nombre) throws Exception {
         android.content.res.Configuration g = app.getResources().getConfiguration();
-        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(abierta.get()), pre + nombre + "_" + g.screenWidthDp + "x" + g.screenHeightDp + "_" + tema + ".png");
+        JuegoVistaArnes.guardar(JuegoVistaArnes.foto(abierta.get()), nombre + "_" + g.screenWidthDp + "x" + g.screenHeightDp + "_" + tema + ".png");
     }
 
     private JuegoMesa mesa(int fase, int turno, int ronda, int ultima, String mano, String usada, String mesaH, boolean plantadoH, int ganadasH,
@@ -178,10 +177,9 @@ public class JuegoNaveFotosTest {
 
     private void tamano(int w, int h) { RuntimeEnvironment.setQualifiers("es-rMX-w" + w + "dp-h" + h + "dp-420dpi"); }
 
-    /** Las dos maneras de seguir al tema, cada una en su carpeta (tema y luces): los ocho temas y los tamanos que cuentan. */
-    private void temas(int variante, String carpeta) throws Exception {
-        JuegoRetro.variante = variante;
-        pre = carpeta + "/";
+    /** La mesa del color de cada tema: los ocho y los tamanos que cuentan. */
+    @Test
+    public void temasConLaMesaDelTema() throws Exception {
         for (Themes.Theme t : Themes.ALL) {
             tema = t.id;
             tamano(411, 960);
@@ -207,10 +205,4 @@ public class JuegoNaveFotosTest {
         miTurno();
         foto("mi_turno");
     }
-
-    @Test
-    public void temasConLaMesaDelTema() throws Exception { temas(JuegoRetro.TEMA, "tema"); }
-
-    @Test
-    public void temasConSoloLasLuces() throws Exception { temas(JuegoRetro.LUCES, "luces"); }
 }

@@ -15,13 +15,13 @@ import java.util.Random;
 
 /**
  * El acabado del Vintage Board: la mesa de juego de la sala comun de una nave de carga vieja. Toda la pagina es una sola
- * superficie de acero gastado y mate, con su burlete de goma alrededor; todo lo demas esta metido en ella. Nada es cristal.
+ * superficie de metal gastado y mate, con su burlete de goma alrededor; todo lo demas esta metido en ella. Nada es cristal.
  *
  * <ul>
  * <li>La zona de cada jugador no es una caja: la marca un canal de luz embutido en el metal, con las esquinas cortadas a
  * 45 grados. En reposo es una linea de pintura vieja que apenas se ve; se enciende en el acento del tema con el turno, en
  * verde para quien gana y en el color del aviso para quien pierde.</li>
- * <li>Las casillas son rebajes poco hondos; las cartas, placas delgadas con el canto de metal y la cara esmaltada: en hueso
+ * <li>Las casillas son rebajes poco hondos; las cartas, placas delgadas con el canto de metal y la cara esmaltada: en claro
  * las del mazo principal y en azul o en rojo las de mano.</li>
  * <li>El total va en un lector embutido: una ventana negra bajo una visera de metal, con los numerales en fosforo del color
  * del acento y unas lineas de barrido quietas. Dentro no hay nada mas que el total, su numero normal y el destello de quien va por delante.</li>
@@ -29,11 +29,9 @@ import java.util.Random;
  * <li>Los botones son teclas metidas en su marco (la principal, iluminada) y los accesos, dos pulsadores con bisel.</li>
  * </ul>
  *
- * <p>No se mueve nada. Sus colores siguen al tema del teclado, de una de estas dos maneras ({@link #variante}): con {@link #TEMA}
- * la mesa es del color del fondo del teclado y de el salen el metal, los rebajes y el burlete, mientras que el acento pone la
- * luz y, apagado, la pintura; con {@link #LUCES} los materiales son los de la casa (acero, hueso y oxido) y del tema es solo lo
- * que da luz. En las dos, ganar y perder llevan los colores de los otros tableros. En alto contraste las formas se quedan y
- * los materiales se van: negro, blanco y el acento del tema.
+ * <p>No se mueve nada. Sus colores siguen al tema del teclado: la mesa es del color de su fondo y de el salen el metal, los
+ * rebajes y el burlete, mientras que el acento pone la luz y, apagado, la pintura. Ganar y perder llevan los colores de los
+ * otros tableros. En alto contraste las formas se quedan y los materiales se van: negro, blanco y el acento del tema.
  */
 final class JuegoRetro {
 
@@ -45,25 +43,20 @@ final class JuegoRetro {
     /** El burlete que rodea la mesa: lo que se aparta del borde de la pagina, su grueso y el corte de sus esquinas, en dp. */
     private static final float BURLETE_APARTE_DP = 2f, BURLETE_DP = 3.5f, BURLETE_CORTE_DP = 11f;
 
-    /** De donde salen sus colores: la mesa entera, del tema; o solo sus luces, con los materiales de siempre. */
-    static final int TEMA = 0, LUCES = 1;
-    /** La que se usa. Se lee al hacer la paleta y al construir: quien la cambie tiene que volver a abrir la mesa. */
-    static int variante = TEMA;
-
     private final float dp;
     private final boolean contraste, oscuro;
 
     // Los materiales, opacos
-    final int mesa, mesaLuz;                     // el acero de la mesa, y donde le da la luz
+    final int mesa, mesaLuz;                     // el metal de la mesa, y donde le da la luz
     final int marco, marcoLuz, marcoSombra;      // el metal de lo que sobresale, y sus dos biseles
     final int chapa, chapaViva;                  // la zona de un jugador y la de quien tiene el turno
     final int hoja;                              // la placa de una hoja o de un cartel
     final int hueco, huecoSombra, huecoLuz;      // un rebaje: su fondo, su borde de arriba y el de abajo
-    final int ficha, fichaCanto, fichaTinta;     // el esmalte hueso de una carta, su canto y lo escrito en el
+    final int ficha, fichaCanto, fichaTinta;     // el esmalte claro de una carta, su canto y lo escrito en el
     final int tecla, teclaTinta;                 // la tecla secundaria y los pulsadores
     final int metal, metalSombra;                // el canto de cartas, biseles y remaches
-    final int oxido;                             // la pintura vieja: solo adorno
-    private final int oxidoLinea;                // la linea fina que acompana a la franja
+    final int pinturaVieja;                      // la pintura vieja: solo adorno
+    private final int pinturaLinea;              // la linea fina que acompana a la franja
     private final int goma, canalFondo, canalReposo, canalVivo;     // el burlete y el canal: su ranura, en reposo y con la luz dentro
     private final int ranura;                    // el hueco en el que van metidas las teclas
     private final int dorso, apagada;            // la cara de una carta boca abajo y el vidrio de una tesela sin luz
@@ -105,7 +98,7 @@ final class JuegoRetro {
             tecla = 0xFFFFFFFF;
             teclaTinta = 0xFF000000;
             metal = metalSombra = 0xFFFFFFFF;
-            oxido = goma = canalFondo = 0xFF000000;
+            pinturaVieja = goma = canalFondo = 0xFF000000;
             canalReposo = 0xFF8C8C8C;
             visor = 0xFF000000;
             visorTinta = 0xFFFFFFFF;
@@ -118,7 +111,7 @@ final class JuegoRetro {
             filoBien = visorBien;
             filoMal = visorMal;
             rombo = pal.accent;
-            oxidoLinea = canalVivo = ranura = 0xFF000000;
+            pinturaLinea = canalVivo = ranura = 0xFF000000;
             dorso = 0xFF161616;
             apagada = visor;
             brillo = 0xFFFFFFFF;
@@ -127,8 +120,8 @@ final class JuegoRetro {
             tintaLuz = 0xFF000000;
         } else {
             Themes.Theme t = Themes.byId(pal.themeId);   // el tema de verdad: la paleta que llega ya es la de la mesa
-            boolean suya = variante == TEMA, negra = suya && casiNegro(t.bg);
-            int metalico = suya ? metalDe(t, oscuro) : 0;
+            boolean negra = casiNegro(t.bg);
+            int metalico = metalDe(t, oscuro);
             mesa = pal.bg;
             marco = pal.theme.specialBg;
             chapa = pal.theme.keyBg;
@@ -137,75 +130,55 @@ final class JuegoRetro {
             fichaTinta = pal.theme.previewText;
             visor = pal.theme.pressed;
             visorTinta = pal.theme.glow;
-            brillo = suya && oscuro ? AppPalette.blend(0xFFFFFFFF, t.accent, 0.22f) : 0xFFFFFFFF;
-            sombra = !oscuro ? suya ? AppPalette.blend(t.glyph, 0xFF000000, 0.35f) : 0xFF1F2427 : 0xFF000000;
+            brillo = oscuro ? AppPalette.blend(0xFFFFFFFF, t.accent, 0.22f) : 0xFFFFFFFF;
+            sombra = oscuro ? 0xFF000000 : AppPalette.blend(t.glyph, 0xFF000000, 0.35f);
             fuerza = negra ? 1.9f : 1f;
-            mesaLuz = AppPalette.blend(mesa, brillo, oscuro ? negra ? 0.045f : 0.03f : suya ? 0.30f : 0.12f);
+            mesaLuz = AppPalette.blend(mesa, brillo, oscuro ? negra ? 0.045f : 0.03f : 0.30f);
             marcoLuz = AppPalette.blend(marco, 0xFFF1F4F4, oscuro ? 0.42f : 0.38f);
             marcoSombra = AppPalette.blend(marco, 0xFF000000, oscuro ? 0.70f : 0.52f);
-            chapaViva = AppPalette.blend(chapa, brillo, oscuro ? negra ? 0.025f : 0.008f : suya ? 0.40f : 0.18f);
-            hoja = AppPalette.blend(chapa, brillo, oscuro ? negra ? 0.025f : 0.008f : suya ? 0.50f : 0.30f);
+            chapaViva = AppPalette.blend(chapa, brillo, oscuro ? negra ? 0.025f : 0.008f : 0.40f);
+            hoja = AppPalette.blend(chapa, brillo, oscuro ? negra ? 0.025f : 0.008f : 0.50f);
             if (negra) {
                 // Sobre un negro no hay sombra que valga: el rebaje se hunde del todo y lo que se ve es su canto, del color del
                 // trazo de las teclas de ese tema
                 hueco = AppPalette.blend(mesa, 0xFF000000, 0.55f);
                 huecoSombra = t.keyStroke;
                 huecoLuz = AppPalette.blend(t.keyStroke, t.accent, 0.22f);
-            } else if (suya) {
+            } else {
                 hueco = oscuro ? AppPalette.blend(mesa, 0xFF000000, 0.40f) : AppPalette.blend(chapa, t.glyph, 0.20f);
                 huecoSombra = AppPalette.blend(chapa, sombra, oscuro ? 0.85f : 0.48f);
                 huecoLuz = AppPalette.blend(chapa, brillo, oscuro ? 0.26f : 0.80f);
-            } else {
-                hueco = AppPalette.blend(chapa, 0xFF000000, oscuro ? 0.33f : 0.12f);
-                huecoSombra = AppPalette.blend(chapa, 0xFF000000, oscuro ? 0.80f : 0.45f);
-                huecoLuz = AppPalette.blend(chapa, 0xFFFFFFFF, oscuro ? 0.26f : 0.75f);
             }
             metalSombra = AppPalette.blend(metal, 0xFF000000, 0.55f);
-            if (suya) {
-                fichaCanto = oscuro ? AppPalette.blend(metal, 0xFF000000, 0.06f) : metal;
-                // Las teclas que no son la principal, como las de ese teclado: en los claros, su color de tecla; en los oscuros, un metal
-                // con mas cuerpo que ella, que casi no se separa del fondo
-                tecla = oscuro ? AppPalette.blend(mesa, metalico, 0.20f) : t.keyBg;
-                teclaTinta = AppPalette.toward(t.glyph, oscuro ? 0xFFFFFFFF : 0xFF000000, 5.5, tecla);
-                // La pintura vieja: el acento, comido por los anos
-                oxido = pintura(t.accent, oscuro);
-                oxidoLinea = oscuro ? AppPalette.blend(ficha, mesa, 0.28f) : AppPalette.blend(metal, mesa, 0.35f);
-                goma = negra ? AppPalette.blend(mesa, metalico, 0.15f) : oscuro ? AppPalette.blend(mesa, 0xFF000000, 0.60f) : AppPalette.blend(t.glyph, mesa, 0.22f);
-                ranura = oscuro ? AppPalette.blend(mesa, 0xFF000000, 0.65f) : AppPalette.blend(t.glyph, 0xFF000000, 0.25f);
-                canalFondo = oscuro ? ranura : AppPalette.blend(mesa, sombra, 0.62f);
-                canalReposo = AppPalette.blend(oxido, canalFondo, oscuro ? 0.18f : 0f);
-                dorso = oscuro ? AppPalette.blend(mesa, metalico, 0.17f) : AppPalette.blend(t.glyph, 0xFF000000, 0.10f);
-                apagada = AppPalette.blend(visor, metalico, 0.05f);
-                filete = AppPalette.blend(0xFFFFFFFF, ficha, 0.5f);
-                tintaLuz = AppPalette.blend(0xFF000000, t.accent, 0.07f);
-            } else {
-                fichaCanto = oscuro ? 0xFF848D92 : 0xFF7A8388;
-                tecla = oscuro ? 0xFF3C4348 : 0xFFF1EADA;
-                teclaTinta = oscuro ? 0xFFF1EADA : fichaTinta;
-                oxido = oscuro ? 0xFFA04E30 : 0xFFAE5836;
-                oxidoLinea = oscuro ? 0xFFB9B3A4 : 0xFFF4EEDF;
-                goma = oscuro ? 0xFF0E1011 : 0xFF41484C;
-                ranura = oscuro ? 0xFF0C0E0F : 0xFF33393D;
-                canalFondo = oscuro ? 0xFF0F1112 : 0xFF3A4145;
-                canalReposo = oscuro ? 0xFF6E3C2A : 0xFF9C5A40;
-                dorso = oscuro ? 0xFF2F3539 : 0xFF3D454A;
-                apagada = oscuro ? 0xFF131516 : 0xFF1C2022;
-                filete = 0xFFEDE6D6;
-                tintaLuz = 0xFF17110A;
-            }
+            fichaCanto = oscuro ? AppPalette.blend(metal, 0xFF000000, 0.06f) : metal;
+            // Las teclas que no son la principal, como las de ese teclado: en los claros, su color de tecla; en los oscuros, un metal
+            // con mas cuerpo que ella, que casi no se separa del fondo
+            tecla = oscuro ? AppPalette.blend(mesa, metalico, 0.20f) : t.keyBg;
+            teclaTinta = AppPalette.toward(t.glyph, oscuro ? 0xFFFFFFFF : 0xFF000000, 5.5, tecla);
+            // La pintura vieja: el acento, comido por los anos
+            pinturaVieja = pintura(t.accent, oscuro);
+            pinturaLinea = oscuro ? AppPalette.blend(ficha, mesa, 0.28f) : AppPalette.blend(metal, mesa, 0.35f);
+            goma = negra ? AppPalette.blend(mesa, metalico, 0.15f) : oscuro ? AppPalette.blend(mesa, 0xFF000000, 0.60f) : AppPalette.blend(t.glyph, mesa, 0.22f);
+            ranura = oscuro ? AppPalette.blend(mesa, 0xFF000000, 0.65f) : AppPalette.blend(t.glyph, 0xFF000000, 0.25f);
+            canalFondo = oscuro ? ranura : AppPalette.blend(mesa, sombra, 0.62f);
+            canalReposo = AppPalette.blend(pinturaVieja, canalFondo, oscuro ? 0.18f : 0f);
+            dorso = oscuro ? AppPalette.blend(mesa, metalico, 0.17f) : AppPalette.blend(t.glyph, 0xFF000000, 0.10f);
+            apagada = AppPalette.blend(visor, metalico, 0.05f);
+            filete = AppPalette.blend(0xFFFFFFFF, ficha, 0.5f);
+            tintaLuz = AppPalette.blend(0xFF000000, t.accent, 0.07f);
             // Con la mesa clara la luz es color sobre claro, no brillo sobre negro: su ranura tambien se aclara
             canalVivo = oscuro ? canalFondo : AppPalette.blend(mesa, sombra, 0.22f);
             visorTenue = AppPalette.toward(AppPalette.blend(visor, visorTinta, 0.60f), visorTinta, 5.6, AppPalette.blend(visor, visorTinta, 0.10f));
             // En el vidrio, que siempre es negro, el bien y el aviso que los otros tableros llevan sobre fondo oscuro
             visorMal = MAL_OSCURO;
             visorBien = BIEN_OSCURO;
-            visorNeutro = suya ? AppPalette.blend(0xFFE9E3D5, ficha, 0.75f) : 0xFFE9E3D5;
+            visorNeutro = AppPalette.blend(0xFFE9E3D5, ficha, 0.75f);
             // Alrededor de una zona, los mismos que alli: el acento lo justo de claro para verse, y el bien y el aviso
             visorTurno = fosforo(t.accent, tintaLuz, 5.1);
             filoTurno = oscuro ? fosforo(t.accent, chapa, 3.3) : AppPalette.toward(t.accent, 0xFF000000, 3.1, chapa, mesa);
             filoBien = oscuro ? BIEN_OSCURO : BIEN_CLARO;
             filoMal = oscuro ? MAL_OSCURO : MAL_CLARO;
-            rombo = suya ? fosforo(oxido, dorso, 3.5) : AppPalette.toward(oscuro ? 0xFFC8663D : 0xFFD98A62, 0xFFFFFFFF, 3.5, dorso);
+            rombo = fosforo(pinturaVieja, dorso, 3.5);
         }
         luzJusta = !contraste && AppPalette.contrast(visorTinta, mesa) < 3.0;
         trazo.setStyle(Paint.Style.STROKE);
@@ -228,23 +201,13 @@ final class JuegoRetro {
     static final int BIEN_OSCURO = 0xFF7BE0A0, BIEN_CLARO = 0xFF1B7A43, MAL_OSCURO = 0xFFFF8A80, MAL_CLARO = 0xFFC62828;
 
     /**
-     * Los colores de la mesa, con la forma de un tema (y el nombre del que lo pide). Con {@link #TEMA}, el fondo del teclado, su
-     * tinta y su acento, y un metal tenido de ellos. Con {@link #LUCES}, los materiales de la casa: acero carbon con lo escrito en
-     * hueso para los temas oscuros, hueso y gris claro con lo escrito en acero para los claros; del tema, el acento. El de alto
-     * contraste se queda con los suyos.
+     * Los colores de la mesa, con la forma de un tema (y el nombre del que lo pide): el fondo del teclado, su tinta y su acento,
+     * y un metal tenido de ellos. El de alto contraste se queda con los suyos.
      */
     static AppPalette paleta(AppPalette de) {
         if (Themes.CONTRASTE.id.equals(de.themeId)) return de;
         Themes.Theme t = de.theme;
-        if (variante == TEMA) return paletaDelTema(t, de.dark);
-        return new AppPalette(de.dark
-                ? new Themes.Theme(t.id, t.name, 0xFF22262A, 0xFF25292C, 0xFF8B949A, 0xFFEDE6D6, fosforo(t.accent, 0xFF0A0B0B, FOSFORO), 0xFFEDE6D6,
-                        t.accent, t.onAccent, 0xFF535C62, 0xFF25292C, 0xFF0A0B0B, 0xFFE9E0CC, 0xFF1D2123, 0xFF1D2123, 0xFFB5B4AC, t.radiusDp, false)
-                : new Themes.Theme(t.id, t.name, 0xFFCBC8BE, 0xFFD3D0C6, 0xFF7D868B, 0xFF1F2427, fosforo(t.accent, 0xFF0B0C0C, FOSFORO), 0xFF1F2427,
-                        t.accent, t.onAccent, 0xFF626C72, 0xFFD3D0C6, 0xFF0B0C0C, 0xFFF9F4E7, 0xFF1D2123, 0xFF1D2123, 0xFF4A5256, t.radiusDp, false));
-    }
-
-    private static AppPalette paletaDelTema(Themes.Theme t, boolean oscuro) {
+        boolean oscuro = de.dark;
         boolean negra = casiNegro(t.bg);
         int metalico = metalDe(t, oscuro);
         int chapa = AppPalette.blend(t.bg, oscuro ? metalico : 0xFFFFFFFF, !oscuro ? 0.10f : negra || AppPalette.luminance(t.bg) > 0.01 ? 0.05f : 0.09f);
@@ -296,7 +259,7 @@ final class JuegoRetro {
         return android.graphics.Color.HSVToColor(hsv);
     }
 
-    /** El esmalte de las cartas que suman (azul) y de las que restan (rojo: carmin, lejos del oxido), en una mesa oscura o en una clara. */
+    /** El esmalte de las cartas que suman (azul) y de las que restan (rojo: carmin), en una mesa oscura o en una clara. */
     static int esmalte(boolean oscuro, boolean suma) { return suma ? oscuro ? 0xFF3D72C6 : 0xFF28589C : oscuro ? 0xFFD43B42 : 0xFFAE2430; }
 
     /** La luz que pega en el metal, con esa transparencia (de 0 a 255). */
@@ -375,13 +338,13 @@ final class JuegoRetro {
 
     // ------------------------------------------------------------------ la mesa
 
-    private Paint grano;                                 // el cepillado del acero: un mapa de bits pequeno que se repite
-    private final Path costuras = new Path(), rocesHondos = new Path(), rocesLuz = new Path(), pintura = new Path(), hueso = new Path(), saltada = new Path();
+    private Paint grano;                                 // el cepillado del metal: un mapa de bits pequeno que se repite
+    private final Path costuras = new Path(), rocesHondos = new Path(), rocesLuz = new Path(), pintura = new Path(), lineaFina = new Path(), saltada = new Path();
     private float mesaW, mesaH;
     private final RectF mesaLibre = new RectF();
     private boolean mesaJuntos;
 
-    /** El grano del acero, rayado de lado a lado: tan leve que no le quita nada a lo escrito. */
+    /** El grano del metal, rayado de lado a lado: tan leve que no le quita nada a lo escrito. */
     private void cepillar(Canvas cv, Path donde) {
         if (contraste) return;
         if (grano == null) {
@@ -427,10 +390,10 @@ final class JuegoRetro {
         trazo.setColor(sombra(oscuro ? 0x99 : 0x4D));
         cv.drawPath(costuras, trazo);
         // La pintura vieja, con sus desconchones
-        lleno.setColor(oxido);
+        lleno.setColor(pinturaVieja);
         cv.drawPath(pintura, lleno);
-        lleno.setColor(oxidoLinea);
-        cv.drawPath(hueso, lleno);
+        lleno.setColor(pinturaLinea);
+        cv.drawPath(lineaFina, lleno);
         // Los roces
         trazo.setStrokeWidth(Math.max(1f, 0.5f * dp));
         trazo.setColor(sombra(oscuro ? 0x40 : 0x1F));
@@ -462,7 +425,7 @@ final class JuegoRetro {
         rocesHondos.rewind();
         rocesLuz.rewind();
         pintura.rewind();
-        hueso.rewind();
+        lineaFina.rewind();
         saltada.rewind();
         Random azar = new Random(20);
         float borde = (BURLETE_APARTE_DP + BURLETE_DP) * dp + 1f, g = 7f * dp;
@@ -483,7 +446,7 @@ final class JuegoRetro {
         }
         // Donde salto la pintura se ve el metal: se quita de la franja aqui, de una vez
         pintura.op(saltada, Path.Op.DIFFERENCE);
-        hueso.op(saltada, Path.Op.DIFFERENCE);
+        lineaFina.op(saltada, Path.Op.DIFFERENCE);
         // Donde se apoyan las manos: abajo y a los lados
         for (int i = 0; i < 26; i++) {
             float x, y;
@@ -501,17 +464,17 @@ final class JuegoRetro {
         }
     }
 
-    /** Un tramo de la franja pintada, de un lado de la mesa al tanteo: oxido y, debajo, una linea fina de hueso; el lado del tanteo, a 45 grados. */
+    /** Un tramo de la franja pintada, de un lado de la mesa al tanteo, y su linea fina debajo; el lado del tanteo, a 45 grados. */
     private void tramo(float x0, float x1, float cy, float g, boolean derecha, Random azar) {
         if (x1 - x0 < 24f * dp) return;
         float a = cy - g * 0.9f, b = a + g, fino = 1.6f * dp, c = b + 2.6f * dp, ab = c + fino - a;
         // El corte sigue de la franja a la linea: las dos acaban en la misma diagonal
         if (derecha) {
             cuadro(pintura, x0 + ab, x1, x0 + ab - g, a, b, false);
-            cuadro(hueso, x0 + ab - (c - a), x1, x0, c, c + fino, false);
+            cuadro(lineaFina, x0 + ab - (c - a), x1, x0, c, c + fino, false);
         } else {
             cuadro(pintura, x0, x1 - ab, x1 - ab + g, a, b, true);
-            cuadro(hueso, x0, x1 - ab + (c - a), x1, c, c + fino, true);
+            cuadro(lineaFina, x0, x1 - ab + (c - a), x1, c, c + fino, true);
         }
         int n = Math.round((x1 - x0) / (19f * dp));
         for (int i = 0; i < n; i++) desconchon(x0 + azar.nextFloat() * (x1 - x0 - ab), azar.nextInt(3) == 0 ? b : a, 2.6f * dp, azar);

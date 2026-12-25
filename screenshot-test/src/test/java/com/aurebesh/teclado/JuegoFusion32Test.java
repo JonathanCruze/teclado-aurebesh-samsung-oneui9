@@ -27,14 +27,13 @@ import java.util.Locale;
 import java.util.Random;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 /**
  * Lo que se cruza entre el Vintage Board, que sigue al tema, y el resto de la 3.2: el dialogo de abandonar, los colores de estado de
  * los temas claros, el fondo de la pagina y las barras al salir por cualquier camino (tambien tras cambiar de pantalla) y el
- * total en una ventana estrecha y baja. Siempre con sus dos variantes.
+ * total en una ventana estrecha y baja.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 35, qualifiers = "es-rMX-w411dp-h960dp-port-420dpi")
@@ -43,9 +42,7 @@ public class JuegoFusion32Test {
 
     private static final int H = JuegoPartida.HUMANO, EL = JuegoPartida.RIVAL;
     private static final int CLASICO = JuegoBanco.TABLERO_CLASICO, VINTAGE = JuegoBanco.TABLERO_VINTAGE;
-    private static final int[] VARIANTES = {JuegoRetro.TEMA, JuegoRetro.LUCES};
     private static final String FLIP = "w411dp-h960dp-port", TAPA = "w360dp-h400dp-port", GIRO = "w914dp-h411dp-land", FOLD = "w750dp-h832dp-port";
-    private final int deSerie = JuegoRetro.variante;
     private final List<String> mal = new ArrayList<>();
     private Application app;
     private ActivityController<MainActivity> ctl;
@@ -61,7 +58,6 @@ public class JuegoFusion32Test {
         cerrar();
         JuegoPantalla.azarFijo = null;
         JuegoBanco.borrarTodo(app);
-        JuegoRetro.variante = deSerie;
         RuntimeEnvironment.setFontScale(1f);
     }
 
@@ -81,7 +77,6 @@ public class JuegoFusion32Test {
     private MainActivity act() { return ctl.get(); }
     private JuegoPantalla juego() { return JuegoVistaArnes.paginador(act()).juego(); }
     private void nadaMal() { assertTrue(mal.size() + " mal:\n" + String.join("\n", mal), mal.isEmpty()); }
-    private static String nombre(int variante) { return variante == JuegoRetro.TEMA ? "TEMA" : "LUCES"; }
 
     private void contraste(String que, int encima, int debajo, double minimo) {
         double c = AppPalette.contrast(encima | 0xFF000000, debajo | 0xFF000000);
@@ -134,9 +129,8 @@ public class JuegoFusion32Test {
 
     @Test
     public void elDialogoDeAbandonarSeLeeConLaPaletaDeLaMesaEnLosOchoTemas() {
-        for (int variante : VARIANTES) for (Themes.Theme t : Themes.ALL) {
-            JuegoRetro.variante = variante;
-            String d = nombre(variante) + ", " + t.id;
+        for (Themes.Theme t : Themes.ALL) {
+            String d = t.id;
             JuegoMesa m = mesa(VINTAGE, t.id, FLIP, "9,4", "9,3", false);
             m.abandonar.performClick();
             JuegoVistaArnes.idle();
@@ -167,9 +161,8 @@ public class JuegoFusion32Test {
     /** Lo corregido para el cristal de los temas claros se queda alli: el metal lleva los suyos, y su aviso se lee en la hoja del cartel. */
     @Test
     public void losEstadosDeLosTemasClarosNoTocanElRetro() {
-        for (int variante : VARIANTES) for (Themes.Theme t : Themes.ALL) {
-            JuegoRetro.variante = variante;
-            String d = nombre(variante) + ", " + t.id;
+        for (Themes.Theme t : Themes.ALL) {
+            String d = t.id;
             Prefs.get(app).edit().putString(Prefs.THEME, t.id).commit();
             JuegoUi casa = new JuegoUi(app, AppPalette.of(app));
             JuegoCristal k = casa.conAcabado(JuegoCristal.ACABADO_RETRO).k;
@@ -197,11 +190,9 @@ public class JuegoFusion32Test {
     /** Las salidas de la mesa del Vintage: la flecha, Atras, abandonar, las reglas y los ajustes. */
     @Test
     public void alSalirDeLaMesaPorCualquierCaminoVuelvenElFondoYLasBarras() {
-        for (int variante : VARIANTES) for (String tema : new String[]{Themes.NOCHE.id, Themes.ARENA.id}) for (int cambio = 0; cambio < 3; cambio++) for (int salida = 0; salida < 5; salida++) {
-            JuegoRetro.variante = variante;
-            String d = nombre(variante) + ", " + tema + ", cambio " + cambio + ", salida " + salida;
+        for (String tema : new String[]{Themes.NOCHE.id, Themes.ARENA.id}) for (int cambio = 0; cambio < 3; cambio++) for (int salida = 0; salida < 5; salida++) {
+            String d = tema + ", cambio " + cambio + ", salida " + salida;
             mesa(VINTAGE, tema, FLIP, "9,4", "9,3", false);
-            int distinta = juego().mesa.k().fondo;
             vestida(d + ", al entrar", true);
             if (cambio > 0) {
                 cambiar(FOLD, cambio == 1);
@@ -237,16 +228,14 @@ public class JuegoFusion32Test {
             JuegoVistaArnes.idle();
             assertEquals(d, JuegoPantalla.VESTIBULO, juego().pantalla());
             vestida(d + ", fuera", false);
-            if (variante == JuegoRetro.LUCES) assertNotEquals(d + ": eran otros", distinta, act().getWindow().getStatusBarColor());
         }
     }
 
     /** El cartel del final sigue al girar, con la mesa y las barras del Vintage; y al continuar vuelve todo a lo de siempre. */
     @Test
     public void elCartelDelFinalSigueAlGirarConElVintage() {
-        for (int variante : VARIANTES) for (String tema : new String[]{Themes.NOCHE.id, Themes.ESTELAR.id}) for (int g = 0; g < 2; g++) {
-            JuegoRetro.variante = variante;
-            String d = nombre(variante) + ", " + tema + (g == 0 ? ", ganada" : ", perdida");
+        for (String tema : new String[]{Themes.NOCHE.id, Themes.ESTELAR.id}) for (int g = 0; g < 2; g++) {
+            String d = tema + (g == 0 ? ", ganada" : ", perdida");
             JuegoMesa m = mesa(VINTAGE, tema, FLIP, g == 0 ? "10,9" : "10,9,3", g == 0 ? "10,6" : "10,9", true);
             (g == 0 ? m.plantar : m.terminar).performClick();
             JuegoVistaArnes.pasar(1500);
@@ -275,11 +264,10 @@ public class JuegoFusion32Test {
     /** La pantalla de tapa no es una de esas ventanas: en los ocho temas su tanteo sigue en fila y su total, legible. */
     @Test
     public void enLaTapaElTanteoSigueEnFila() {
-        for (int variante : VARIANTES) for (Themes.Theme t : Themes.ALL) {
-            JuegoRetro.variante = variante;
+        for (Themes.Theme t : Themes.ALL) {
             JuegoMesa m = mesa(VINTAGE, t.id, TAPA, "10,8", "9,3", false);
             for (int j = 0; j < 2; j++) {
-                String d = nombre(variante) + ", " + t.id + ", panel " + j;
+                String d = t.id + ", panel " + j;
                 assertTrue(d, m.panel[j].rectRonda(1).left > m.panel[j].rectRonda(0).right);
                 assertTrue(d + ": " + m.panel[j].rectContador().height(), m.panel[j].rectContador().height() >= 20 * m.ui().dp);
             }
